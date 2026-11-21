@@ -146,6 +146,26 @@ def _statement(text: str, conv: _Bound) -> Any:
         return lean_prop(" ".join(text.split()))
 
 
+def _top_arrows(typ: str) -> list[str]:
+    """``A → (B → C) → D`` -> ``[A, (B → C), D]`` (arrows at bracket depth 0)."""
+    out, depth, cur = [], 0, ""
+    k = 0
+    while k < len(typ):
+        ch = typ[k]
+        if ch in "([{⟨":
+            depth += 1
+        elif ch in ")]}⟩":
+            depth -= 1
+        if ch == "→" and depth == 0:
+            out.append(cur.strip())
+            cur = ""
+        else:
+            cur += ch
+        k += 1
+    out.append(cur.strip())
+    return out
+
+
 def _block(s: Step) -> str:
     """The step's source text with its own indentation removed (a tactic block)."""
     lines = s.text.split("\n")
@@ -175,10 +195,6 @@ def rewrite(p: LeanProof, *, mode: str = "faithful", imports: tuple[str, ...] | 
     if g is None:
         raise ValueError(f"{p.name}: only tactic proofs (`:= by …`) can be rewritten")
     notes: list[str] = []
-    if any("✝" in n for n in g.names):
-        notes.append("the statement has anonymous instance arguments ([…] binders); they are "
-                     "not expressible as PyLeanX variables")
-        raise ValueError(f"{p.name}: " + notes[-1])
     taken: set[str] = set()
     names: dict[int, str] = {}
     bound: dict[str, Any] = {}
@@ -189,16 +205,56 @@ def rewrite(p: LeanProof, *, mode: str = "faithful", imports: tuple[str, ...] | 
     from .. import expr as E
     from .. import types
 
+    # type variables {W : Type*} and their anonymous instances [NormedSpace ℝ W]
+    tvars = [n for h in g.hyps for n in h.names
+             if h.type.strip().startswith(("Type", "Sort")) and "✝" not in n]
+    classes: dict[str, list[str]] = {t: [] for t in tvars}
+    for h in g.hyps:
+        if not any("✝" in n for n in h.names):
+            continue
+        typ = h.type.strip()
+        last = typ.rsplit(" ", 1)
+        if len(last) != 2 or last[1] not in classes:
+            raise ValueError(f"{p.name}: the instance argument `{typ}` is not a structure on "
+                             "a type variable; not expressible as a PyLeanX type parameter")
+        classes[last[1]].append(last[0])
+    params: dict[str, Any] = {}
+    for t in tvars:
+        py = _ident(t, taken)
+        args = "".join(f", {c!r}" for c in classes[t])
+        lines.append(f"{py} = pl.type_param({t!r}{args})")
+        params[t] = (py, types.type_param(t, *classes[t]))
+
+    def sort_of(typ: str) -> tuple[str, Any]:
+        """(Python source, Sort) of a Lean type over ℕ ℤ ℚ ℝ, the type variables, → ."""
+        parts = _top_arrows(typ)
+        if len(parts) > 1:
+            srcs = [sort_of(x) for x in parts]
+            return (f"pl.Fn({', '.join(s for s, _ in srcs)})",
+                    types.Fn(*(o for _, o in srcs)))
+        t = parts[0].strip()
+        if t.startswith("(") and t.endswith(")"):
+            return sort_of(t[1:-1])
+        if t in _SORTS:
+            return f"pl.{_SORTS[t]}", getattr(types, _SORTS[t])
+        if t in params:
+            return params[t]
+        deps = [v for v in params if re.search(rf"(?<![\w.]){re.escape(v)}(?![\w.'])", t)]
+        if deps:       # `Set V`, `Measure α`: Lean text that mentions type parameters
+            src = f"pl.Type({t!r}, depends_on=[{', '.join(params[v][0] for v in deps)}])"
+            return src, types.lean_type(t, depends_on=[params[v][1] for v in deps])
+        return f"pl.Type({t!r})", types.lean_type(t)
+
     variables: list[str] = []
     for h in g.hyps:
-        if h.value is not None or all(is_fact(n, h.type) for n in h.names):
+        if h.value is not None or all(is_fact(n, h.type) for n in h.names) or \
+                any("✝" in n for n in h.names) or set(h.names) <= set(tvars):
             continue
-        sort = _SORTS.get(h.type.strip())
+        sort_src, sort_obj = sort_of(h.type)
         for n in h.names:
             py = _ident(n, taken)
-            sort_src = f"pl.{sort}" if sort else f"pl.Type({h.type!r})"
             lines.append(f"{py} = pl.var({n!r}, {sort_src})")
-            v = E.Var(n, getattr(types, sort) if sort else types.lean_type(h.type))
+            v = E.Var(n, sort_obj)
             names[id(v)] = py
             bound[n] = v
             variables.append(py)

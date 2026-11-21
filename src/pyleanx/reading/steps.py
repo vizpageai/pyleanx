@@ -168,11 +168,13 @@ def is_fact(name: str, typ: str) -> bool:
     makes it a fact, and so does Lean's naming convention ``h…`` for anything that is not a
     type, a set or a function space."""
     t = typ.strip()
+    if t in _TYPES or t.startswith(("Type", "Sort")) or t == "Prop" or \
+            t.split(" ", 1)[0] in _TYPE_HEADS:
+        return False                     # a type (ℝ≥0∞ has a ≥ in its name, not a relation)
     if any(r in t for r in _RELATIONS):
         return True
-    if t.startswith(("Type", "Sort")) or t in ("Prop",) or "→" in t or t in _TYPES or \
-            t.split(" ", 1)[0] in _TYPE_HEADS:
-        return False
+    if "→" in t:
+        return False                     # a function space (an implication has a relation)
     # Lean's convention: hypotheses are named h, h₁, hx, hABC, …
     return len(name) > 1 and name[0] == "h"
 

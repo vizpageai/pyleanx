@@ -94,7 +94,11 @@ def minimal_imports(text: str, project: Any = None) -> list[str]:
     index = load_index(project)
     body = re.sub(r"--[^\n]*|/-.*?-/", " ", text, flags=re.S)
     names = set(_IDENT.findall(body))
-    mods = modules_for(names, index, _opens(text))
+    opens = _opens(text)
+    mods = modules_for(names, index, opens)
+    mods |= namespace_modules([ns for ns in opens if not ns.startswith(("OAI", "_root_"))
+                               and any(k.startswith(ns + ".") for k in index.get("names", {}))
+                               ], index)
     tactics = {m for t, m in TACTIC_MODULES.items() if m and re.search(rf"\b{re.escape(t)}\b",
                                                                         body)}
     keep = [ln.split()[1] for ln in text.splitlines()
@@ -124,10 +128,20 @@ def unknown_names(messages: list[dict[str, Any]]) -> set[str]:
     for m in messages:
         if m.get("severity") != "error":
             continue
-        for pat in (r"unknown (?:identifier|constant) '([^']+)'",
-                    r"unknown constant '([^']+)'", r"Unknown identifier `([^`]+)`",
-                    r"unknown namespace '([^']+)'"):
-            out.update(re.findall(pat, str(m.get("data", ""))))
+        out.update(re.findall(r"[Uu]nknown (?:identifier|constant|namespace) [`'‘]([^`'’]+)[`'’]",
+                              str(m.get("data", ""))))
+    return out
+
+
+def namespace_modules(namespaces: list[str], index: dict[str, Any]) -> set[str]:
+    """For each namespace, one module that declares names in it (so ``open X`` works)."""
+    table = index.get("names", {})
+    out: set[str] = set()
+    for ns in namespaces:
+        prefix = ns + "."
+        mods = sorted({v[0] for k, v in table.items() if k.startswith(prefix)}, key=len)
+        if mods:
+            out.add(mods[0])
     return out
 
 

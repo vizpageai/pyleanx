@@ -247,7 +247,13 @@ def _read_with_imports(source: str | Path, theorem: str | None, *, project: obje
     """read_lean with the ``import`` lines replaced (see read_lean), line numbers kept."""
     from ..mathlib_index import load_index
     from ..project import find_project
-    from .imports import minimal_imports, modules_by_suffix, unknown_names, with_imports
+    from .imports import (
+        minimal_imports,
+        modules_by_suffix,
+        namespace_modules,
+        unknown_names,
+        with_imports,
+    )
 
     proj = find_project(project)  # type: ignore[arg-type]
     original = Path(source).read_text(encoding="utf-8") if (
@@ -265,7 +271,9 @@ def _read_with_imports(source: str | Path, theorem: str | None, *, project: obje
         missing = unknown_names(msgs)
         if not missing:
             break
-        extra = modules_by_suffix(missing, load_index(proj)) - set(mods)
+        index = load_index(proj)
+        extra = (modules_by_suffix(missing, index) |
+                 namespace_modules(sorted(missing), index)) - set(mods)
         if not extra:
             break
         mods = sorted({*mods, *extra})

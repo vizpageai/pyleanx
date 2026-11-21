@@ -173,15 +173,21 @@ def _intern(t: LeanType) -> LeanType:
 
 def lean_type(text: str, imports: tuple[str, ...] | list[str] = (), *, latex: str = "",
               fields: tuple[tuple[str, Sort], ...] = (),
-              definitions: tuple[object, ...] = ()) -> LeanType:
-    """An arbitrary Lean type given as Lean text (validated, then checked by Lean)."""
+              definitions: tuple[object, ...] = (),
+              depends_on: tuple[Sort, ...] | list[Sort] = ()) -> LeanType:
+    """An arbitrary Lean type given as Lean text (validated, then checked by Lean).
+
+    ``depends_on`` lists the type parameters (:func:`type_param`) the text mentions
+    (``pl.Type("Set V", depends_on=[V])``), so that a theorem binds them first.
+    """
     from .names import validate_qualified_name
 
     text = validate_type_text(text)
     imps = tuple(validate_qualified_name(i, "import module") for i in imports)
     return _intern(LeanType(text, text, numeric=False, rank=-2, imports=imps, latex=latex,
                             opaque=True, kind="struct" if fields else "type",
-                            fields=tuple(fields), definitions=tuple(definitions)))
+                            fields=tuple(fields), definitions=tuple(definitions),
+                            parts=tuple(depends_on)))
 
 
 def _compound(kind: str, sorts: tuple[Sort, ...]) -> LeanType:
