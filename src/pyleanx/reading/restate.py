@@ -24,6 +24,7 @@ run, and nothing is claimed.
 from __future__ import annotations
 
 import dataclasses
+import re
 from dataclasses import dataclass, field
 from typing import Any
 
@@ -65,13 +66,56 @@ def goal_of(decl: Declaration) -> GoalState:
     """The declaration's binders and type as a goal (hypotheses ⊢ statement)."""
     hyps: list[Hyp] = []
     k = 0
-    for names, typ, bracket in binder_groups(decl.binders):
+    groups = [*section_variables(decl), *binder_groups(decl.binders)]
+    used = {n for names, _, _ in groups for n in names.split()}
+    anon = 0
+    for names, typ, bracket in groups:
         if bracket == "[":
             k += 1
             hyps.append(Hyp((f"inst✝{'' if k == 1 else k}",), typ))
             continue
-        hyps.append(Hyp(tuple(names.split()), typ))
+        named = []
+        for n in names.split():
+            if n == "_":       # an anonymous hypothesis: any fresh name states the same
+                anon += 1
+                while (n := f"h_anon{anon if anon > 1 else ''}") in used:
+                    anon += 1
+                used.add(n)
+            named.append(n)
+        hyps.append(Hyp(tuple(named), typ))
     return GoalState(None, tuple(hyps), " ".join(decl.statement.split()))
+
+
+def section_variables(decl: Declaration) -> list[tuple[str, str, str]]:
+    """The section ``variable`` binders that are part of ``decl``'s statement, as Lean 4
+    includes them: those its arguments or type mention (and those their types mention),
+    and the instance arguments on them."""
+    groups = binder_groups(decl.variables) if decl.variables else []
+    if not groups:
+        return []
+
+    def mentions(text: str, name: str) -> bool:
+        return re.search(rf"(?<![\w.']){re.escape(name)}(?![\w'₀-₉])", text) is not None
+
+    text = f"{decl.binders} {decl.statement}"
+    keep = [False] * len(groups)
+    changed = True
+    while changed:
+        changed = False
+        for k, (names, typ, bracket) in enumerate(groups):
+            if keep[k] or bracket == "[":
+                continue
+            if any(mentions(text, n) for n in names.split()):
+                keep[k] = True
+                text += " " + typ
+                changed = True
+    kept = {n for k, (names, _, _) in enumerate(groups) if keep[k] for n in names.split()}
+    every = {n for names, _, b in groups if b != "[" for n in names.split()}
+    for k, (_, typ, bracket) in enumerate(groups):
+        if bracket == "[":
+            used = {n for n in every if mentions(typ, n)}
+            keep[k] = bool(used) and used <= kept
+    return [g for k, g in enumerate(groups) if keep[k]]
 
 
 def namespaces(decl: Declaration) -> list[str]:
@@ -85,6 +129,7 @@ def namespaces(decl: Declaration) -> list[str]:
     for o in decl.opens:
         if o not in out:
             out.append(o)
+    out += [f"scoped {o}" for o in decl.scoped if o not in out]
     return out
 
 
@@ -95,21 +140,72 @@ def restate(decl: Declaration | str, index: SourceIndex | None = None, *, name: 
         if index is None:
             raise ValueError("give the SourceIndex to look the name up in")
         decl = index[decl]
+    st = statement_parts(decl, imports)
+    cite = f"pl.ref({decl.name!r}, imports={[decl.module]!r})"
+    proof = f"pl.exact({cite}({', '.join(st.args)}))" if st.args else f"pl.exact({cite})"
+    label = name or f"{decl.short}_restated"
+    script = st.script(label, f"{decl.name} ({decl.module}, line {decl.line}), restated by "
+                              f"pyleanx.reading.restate: the proof cites it", proof)
+    ns: dict[str, Any] = {}
+    exec(compile(script, f"<restatement of {decl.name}>", "exec"), ns)  # noqa: S102
+    return Restatement(decl, script, ns["theorem"], decl.name, tuple(st.imports),
+                       tuple(st.opens), paper)
+
+
+@dataclass
+class StatementParts:
+    """A theorem's statement as PyLeanX script parts (see :func:`statement_parts`)."""
+
+    variable_lines: list[str]      # ``x = pl.var('x', pl.Real)`` …
+    variables: list[str]           # their Python identifiers, in order
+    assumptions: str               # the ``assumptions={…}`` dictionary's items
+    conclusion: str                # Python source of the conclusion
+    args: list[str]                # Python sources of the explicit arguments, in order
+    imports: list[str]
+    opens: list[str]
+    names: dict[int, str]          # variable object id -> identifier
+    bound: dict[str, Any]          # Lean name -> variable
+
+    def script(self, label: str, comment: str, proof: str) -> str:
+        """The whole script: ``theorem = pl.Theorem(label, …, proof=<proof>)``."""
+        head = ["import pyleanx as pl", "from fractions import Fraction", "",
+                *(f"# {c}" if c else "#" for c in comment.split("\n")), ""]
+        return "\n".join([
+            *head, *self.variable_lines, "", "theorem = pl.Theorem(",
+            f"    {label!r}, [{', '.join(self.variables)}],",
+            f"    assumptions={{{self.assumptions}}},", f"    conclusion={self.conclusion},",
+            f"    imports={self.imports!r},", f"    opens={self.opens!r},",
+            f"    proof={proof})", ""])
+
+
+def statement_parts(decl: Declaration, imports: tuple[str, ...] | list[str] = (), *,
+                    verbatim: bool = False) -> StatementParts:
+    """The statement of ``decl`` (a theorem) as PyLeanX script parts: its variables,
+    hypotheses and conclusion, the imports (its module) and the namespaces it opens.
+
+    ``verbatim=True`` keeps each hypothesis and the conclusion as written in the source
+    unless the PyLeanX expression renders back to the same text (up to spaces and
+    parentheses): a proof kept as Lean text may depend on how its goal is written
+    (``x⁻¹`` and ``1 / x`` are equal, but ``apply`` and ``rw`` see different terms)."""
+    from ..terms import lean_prop
+
     if decl.kind != "theorem":
         raise ValueError(f"{decl.name} is a {decl.kind}, not a theorem")
     g = goal_of(decl)
     taken: set[str] = set()
     names: dict[int, str] = {}
     bound: dict[str, Any] = {}
-    label = name or f"{decl.short}_restated"
-    lines = ["import pyleanx as pl", "from fractions import Fraction", "",
-             f"# {decl.name} ({decl.module}, line {decl.line}), restated by "
-             f"pyleanx.reading.restate: the proof cites it", ""]
+    lines: list[str] = []
     variables, assumptions, conclusion = statement_script(g, decl.name, lines, taken, names,
                                                           bound)
+    if verbatim:
+        types = {n: h.type for h in g.hyps for n in h.names}
+        assumptions = [(n, _as_written(e, types.get(n, ""), lean_prop))
+                       for n, e in assumptions]
+        conclusion = _as_written(conclusion, g.target, lean_prop)
     # the explicit arguments of the declaration, in order, for `exact decl args`
     args: list[str] = []
-    for names_, typ, bracket in binder_groups(decl.binders):
+    for names_, typ, bracket in [*section_variables(decl), *binder_groups(decl.binders)]:
         if bracket != "(":
             continue
         for n in names_.split():
@@ -120,19 +216,26 @@ def restate(decl: Declaration | str, index: SourceIndex | None = None, *, name: 
             else:
                 args.append(f"pl.lean_term({n!r})")
     mods = list(dict.fromkeys([*imports, decl.module]))
-    opens = namespaces(decl)
     hyp_src = ", ".join(f"{n!r}: {_py(e, names)}" for n, e in assumptions)
-    cite = f"pl.ref({decl.name!r}, imports={[decl.module]!r})"
-    proof = f"pl.exact({cite}({', '.join(args)}))" if args else f"pl.exact({cite})"
-    lines += ["", "theorem = pl.Theorem(", f"    {label!r}, [{', '.join(variables)}],",
-              f"    assumptions={{{hyp_src}}},", f"    conclusion={_py(conclusion, names)},",
-              f"    imports={mods!r},", f"    opens={opens!r},",
-              f"    proof={proof})", ""]
-    script = "\n".join(lines)
-    ns: dict[str, Any] = {}
-    exec(compile(script, f"<restatement of {decl.name}>", "exec"), ns)  # noqa: S102
-    return Restatement(decl, script, ns["theorem"], decl.name, tuple(mods), tuple(opens),
-                       paper)
+    return StatementParts(lines, variables, hyp_src, _py(conclusion, names), args, mods,
+                          namespaces(decl), names, bound)
+
+
+def _as_written(e: Any, text: str, lean_prop: Any) -> Any:
+    """``e`` if it renders as ``text`` (up to spaces and parentheses), else ``text``."""
+    from ..render.lean import render_expr
+
+    def key(s: str) -> str:
+        return "".join(ch for ch in s if not ch.isspace() and ch not in "()")
+
+    if not text.strip():
+        return e
+    try:
+        if key(render_expr(e)) == key(text):
+            return e
+    except Exception:  # noqa: BLE001 - kept as written
+        pass
+    return lean_prop(" ".join(text.split()))
 
 
 def with_name(r: Restatement, name: str) -> Restatement:
@@ -140,5 +243,6 @@ def with_name(r: Restatement, name: str) -> Restatement:
     return restate(r.decl, name=name, paper=r.paper, imports=r.imports)
 
 
-__all__ = ["Restatement", "goal_of", "namespaces", "restate", "with_name"]
+__all__ = ["Restatement", "StatementParts", "goal_of", "namespaces", "restate",
+           "statement_parts", "with_name"]
 del dataclasses, _ident

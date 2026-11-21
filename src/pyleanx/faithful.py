@@ -70,7 +70,9 @@ def render_check(thm: Any, declaration: str, imports: Iterable[str] = (),
     for d in theorem_definitions(thm):
         lines += [*d.render(unicode_types), ""]
     if getattr(thm, "opens", ()):
-        lines.append(f"open {' '.join(thm.opens)} in")
+        from .theorem import open_lines
+
+        lines += open_lines(thm.opens)
     lines += [f"theorem {_CHECK} :", f"    ({statement_term(thm, unicode_types)}) =",
               f"      type_of% @{declaration} := rfl", "", f"#print axioms {_CHECK}", ""]
     return "\n".join(lines)

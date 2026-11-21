@@ -10,7 +10,11 @@ Three things, none of which re-implements OpenAI's 90,000 lines of Lean:
    (``pyleanx.reading.restate``): each statement written from the Lean declaration, its
    proof ``exact OAI.RVM.<lemma> …``. With the library built, Lean checks each citation
    and that the PyLeanX statement *is* OpenAI's (``same_statement``).
-3. **The key elementary steps, proved in PyLeanX** (Mathlib only): the closing of the
+3. **OpenAI's proofs rewritten in PyLeanX** (``pyleanx.reading.restructure``): each proof's
+   top-level steps as PyLeanX constructs (``pl.obtain``, ``pl.claim``, ``pl.apply``, …)
+   citing OpenAI's lemmas by full name, each step's own proof kept as Lean text. With the
+   library built, Lean checks the rewritten proofs.
+4. **The key elementary steps, proved in PyLeanX** (Mathlib only): the closing of the
    bootstrap (the paper's ``eq:closure-improvement``) and the dichotomy behind
    "no blow-up at dyadic times" (the proof of ``thm:global``), as written proofs whose
    arithmetic steps carry certificates that Lean replays.
@@ -37,6 +41,7 @@ Run:
     python examples/vlasov_maxwell_paper.py --oai math/lean --paper math/preprints/…/main.tex
     python examples/vlasov_maxwell_paper.py … --verify          # Lean checks (minutes)
     python examples/vlasov_maxwell_paper.py … --markdown bp.md  # the whole blueprint page
+    python examples/vlasov_maxwell_paper.py … --html vm.html     # the interactive explorer
 """
 
 from __future__ import annotations
@@ -46,9 +51,10 @@ import os
 from pathlib import Path
 
 import pyleanx as pl
-from pyleanx.reading import Blueprint, SourceIndex, restate
+from pyleanx.reading import Blueprint, SourceIndex, restate, restructure
 from pyleanx.reading.notation import register_notation
 from pyleanx.reading.paper import Paper
+from pyleanx.reading.structure import verify_rewrites
 
 MAIN = "OAI.RVM.global_classical_solution"
 DEVELOPMENT = "OAI/Analysis/VlasovMaxwell"
@@ -142,6 +148,7 @@ def main() -> None:
                     help="the paper's main.tex")
     ap.add_argument("--verify", action="store_true", help="run the Lean checks")
     ap.add_argument("--markdown", help="write the blueprint page here")
+    ap.add_argument("--html", help="write the interactive explorer page here")
     ap.add_argument("--depth", type=int, default=2)
     args = ap.parse_args()
 
@@ -169,6 +176,9 @@ def main() -> None:
     if args.markdown:
         Path(args.markdown).write_text(bp.to_markdown(depth=args.depth), encoding="utf-8")
         print(f"(blueprint page written to {args.markdown})")
+    if args.html:
+        bp.to_html(args.html)
+        print(f"(explorer page written to {args.html}; open it in a browser)")
 
     # 2. the paper's statements, citing OpenAI's proofs
     print("\n== 2. The paper's statements as PyLeanX theorems citing OpenAI's proofs")
@@ -190,8 +200,27 @@ def main() -> None:
             print(f"  Lean: {r.theorem.name}: citation verified={v.verified}; "
                   f"same statement as {r.citation}={bool(same)}")
 
-    # 3. the key elementary steps, proved in PyLeanX
-    print("\n== 3. Key steps proved in PyLeanX (Mathlib only)")
+    # 3. OpenAI's proofs rewritten in PyLeanX
+    print("\n== 3. OpenAI's proofs rewritten in PyLeanX (top-level structure)")
+    print(bp.restructure(bp.target).script)
+    rewrites = []
+    for d in idx:
+        if d.kind == "theorem" and d.module in built and not d.private:
+            try:
+                rewrites.append(restructure(d, idx))
+            except ValueError as e:        # a statement PyLeanX cannot write yet
+                print(f"  not rewritten: {d.short}: {e}")
+    if rewrites:
+        a = sum(r.coverage()[0] for r in rewrites)
+        b = sum(r.coverage()[1] for r in rewrites)
+        print(f"{len(rewrites)} theorems of the built modules rewritten; {a} of {b} steps "
+              "as PyLeanX constructs")
+        if args.verify:
+            ok = sum(bool(v.verified) for v in verify_rewrites(rewrites))
+            print(f"  Lean: {ok} of {len(rewrites)} rewritten proofs verified")
+
+    # 4. the key elementary steps, proved in PyLeanX
+    print("\n== 4. Key steps proved in PyLeanX (Mathlib only)")
     keys = key_ideas()
     for thm in keys:
         print(f"\n{thm.name}:")

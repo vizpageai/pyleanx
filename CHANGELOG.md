@@ -50,6 +50,30 @@ Explaining whole Lean developments, and connecting them to their paper and to Py
   `256·C² ≤ A`, which needs the negated goal times itself); `P ∨ Q` and `P ∧ Q` goals by
   certifying their parts.
 - `examples/vlasov_maxwell_paper.py` and the tutorial *Explaining a Lean development*.
+- `pyleanx.reading.structure.restructure`: a library proof rewritten in PyLeanX: the
+  statement as in `restate` (kept as written unless PyLeanX writes it identically), and the
+  proof's top-level steps as PyLeanX constructs (`pl.intro`, `pl.obtain`, `pl.claim`,
+  `pl.exact`/`pl.apply` with `pl.ref(<full name>)(args)`, `pl.branches` for bullets), each
+  step's own proof and the other steps kept as Lean text; `.outline()`, `.citations`,
+  `.coverage()`, `.verify()`, `.same_statement()`, and `verify_rewrites` (many in one Lean
+  process). On OpenAI's Vlasov–Maxwell development 3,404 of 3,436 theorems are rewritten;
+  Lean verified all 154 rewrites of the 11 vendored modules.
+- `pyleanx.reading.explorer` / `Blueprint.to_html(path)`: an interactive, self-contained
+  page for a development: the dominator outline, a map of the development to scale, each
+  theorem's neighbourhood in the citation graph, and per theorem its statement in words and
+  Lean, the definitions it uses, its paper link, its proof in words, its proof rewritten in
+  PyLeanX and its source; search and deep links. `detail=N` for very large developments.
+- `SourceIndex.roots()` (candidate main theorems: used by nothing, ranked by what they
+  need) and `SourceIndex.overview()` (sizes, `sorry`/`admit` left in proofs, declared
+  axioms); `Blueprint.restructure`, `Blueprint.weights`, `Blueprint.to_mermaid(around=…)`.
+  CLI: `pyleanx blueprint DIR --roots`, `--html PAGE [--detail N]`, `--restructure NAME`,
+  `--mermaid --around NAME`.
+- Source reading: section `variable`s are recorded and enter a statement as Lean 4 includes
+  them (mentioned ones, transitively, and the instances on them); `open scoped` is told
+  apart from `open` (`Declaration.scoped`; `pl.Theorem(opens=["scoped X"])` renders
+  `open scoped X in`); a sketch step keeps its full source (`SketchStep.source`).
+- Identifiers may use Lean's letter-like symbols (`ℓ`, `𝒜`, `𝕜`, subscript letters `aₜ`).
+- `examples/vlasov_maxwell_explorer.ipynb`.
 
 ### Fixed
 
@@ -57,6 +81,16 @@ Explaining whole Lean developments, and connecting them to their paper and to Py
   Python to the float 0.5 and rejected; `1024^2` to 1048576).
 - `minimal_imports` no longer hard-codes one development's namespace: the namespaces a
   file declares are skipped.
+- Reading Lean statements: an operand kept as Lean text is parenthesised unless it is a
+  plain name (`2*A*(b-a)*P` was rendered `2 * A * b-a * P`); `t-s` is a subtraction, not
+  one name (`2 * t-s` was read as `2 * (t-s)`); `=ᶠ[…]`/`≤ᶠ[…]` stay Lean text; bundled-map
+  arrows (`E →L[ℝ] F`, `→ₗ`, `→+`, …) are not function arrows; `(A) → (B)` is not
+  unwrapped as one parenthesis. `same_statement` would have rejected the affected
+  restatements; they are now right.
+- A statement starting with an absolute value (`|x| ≤ …`) is no longer taken for a match
+  alternative; continuation lines of a bullet's first step stay in that step.
+- Lean type text: forbidden words are matched as words (`initialConeLabels` contains no
+  `elab`); `sorry` anywhere is still rejected.
 
 ## [0.2.0] - 2026-11-20
 

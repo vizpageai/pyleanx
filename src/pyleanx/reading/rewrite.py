@@ -36,7 +36,7 @@ from typing import Any
 from .goals import GoalState
 from .proof import LeanProof
 from .steps import Step, is_fact
-from .terms import _LEAN, ParseError, _Converter, _needs_parens, parse
+from .terms import _LEAN, ParseError, _balanced_outer, _Converter, _needs_parens, parse
 
 _SORTS = {"ℕ": "Nat", "ℤ": "Int", "ℚ": "Rat", "ℝ": "Real"}
 
@@ -153,6 +153,11 @@ def _statement(text: str, conv: _Bound) -> Any:
         return lean_prop(" ".join(text.split()))
 
 
+#: what follows `→` in Mathlib's bundled-map notations (`E →L[ℝ] F`, `→ₗ[R]`, `→+`, `→*`,
+#: `→ᵇ`, `→₀`, `→ₘ[μ]`, …), which are types of their own, not function arrows
+_NOTATION_ARROW = re.compile(r"[ₗₐₘₛᵤ+*ᵇ₀ᵃᵈ⋆∞]|[Lo]\[|o\s")
+
+
 def _top_arrows(typ: str) -> list[str]:
     """``A → (B → C) → D`` -> ``[A, (B → C), D]`` (arrows at bracket depth 0)."""
     out, depth, cur = [], 0, ""
@@ -163,7 +168,7 @@ def _top_arrows(typ: str) -> list[str]:
             depth += 1
         elif ch in ")]}⟩":
             depth -= 1
-        if ch == "→" and depth == 0:
+        if ch == "→" and depth == 0 and not _NOTATION_ARROW.match(typ, k + 1):
             out.append(cur.strip())
             cur = ""
         else:
@@ -297,7 +302,7 @@ def statement_script(g: GoalState, label: str, lines: list[str], taken: set[str]
             return (f"pl.Fn({', '.join(s for s, _ in srcs)})",
                     types.Fn(*(o for _, o in srcs)))
         t = parts[0].strip()
-        if t.startswith("(") and t.endswith(")"):
+        if t.startswith("(") and t.endswith(")") and _balanced_outer(t):
             return sort_of(t[1:-1])
         if t in _SORTS:
             return f"pl.{_SORTS[t]}", getattr(types, _SORTS[t])

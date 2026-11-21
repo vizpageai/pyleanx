@@ -415,9 +415,12 @@ See [The core](core.md) for the design. The objects users meet:
 | `pyleanx.reading.rewrite.rewrite(proof, mode="faithful" \| "natural")` | the proof as a PyLeanX written proof script; `.verify()` |
 | `pyleanx.reading.paper.Paper.from_tex(main_tex)` | a paper's statements, proofs (`proof:<label>`) and labelled equations; `paper.connect(proof)` suggests passages |
 | `SourceIndex.load(dir, root=…)` (`pyleanx.reading`) | a Lean development read from its source (no Lean): `idx[name]`, `.uses(name)` (`.statement`, `.proof`, `.library`), `.used_by`, `.closure`, `.search` ([Explaining a Lean development](tutorials/blueprint.md)) |
-| `Blueprint(idx, target, paper=…, links={name: label})` | the development explained: `.outline()` (dominator tree), `.to_markdown(depth=…)`, `.explain(name)`, `.key_lemmas()`, `.chain(a, b)`, `.paper_map()`, `.attach(readings)`, `.to_mermaid()`, `.to_json()`; CLI `pyleanx blueprint` |
+| `Blueprint(idx, target, paper=…, links={name: label})` | the development explained: `.outline()` (dominator tree), `.to_markdown(depth=…)`, `.explain(name)`, `.key_lemmas()`, `.chain(a, b)`, `.paper_map()`, `.attach(readings)`, `.to_mermaid(around=…)`, `.restructure(name)`, `.to_html()`, `.to_json()`; CLI `pyleanx blueprint` |
 | `statement_words(binders, statement)`, `sketch(decl, idx)` | a statement and a proof in words, from the source |
 | `restate(decl, name=…)` | a library theorem as a PyLeanX theorem citing it: `.script`, `.theorem`, `.verify()`, `.same_statement()` |
+| `restructure(decl, idx)` (`pyleanx.reading`) | a library proof rewritten in PyLeanX: its top-level steps as `pl.obtain`/`pl.claim`/`pl.apply`/… citing the development by full name, each step's own proof as Lean text: `.script`, `.theorem`, `.outline()`, `.citations`, `.coverage()`, `.verify()`, `.same_statement()`; `verify_rewrites(list)` checks many at once |
+| `Blueprint.to_html(path, detail=None)` | an interactive page: outline, map to scale, each theorem's dependencies and dependents, its statement, proof in words, PyLeanX rewrite and source; CLI `pyleanx blueprint … --html PAGE` |
+| `SourceIndex.roots(k)`, `.overview()` | candidate main theorems; sizes, `sorry`/`admit`, declared axioms; CLI `pyleanx blueprint DIR --roots` |
 | `pl.Theorem(..., opens=["A", "A.B"])` | namespaces opened for this theorem (`open … in`) |
 | `pyleanx add … --narrow-imports` | vendor a library whose files `import Mathlib`, compiling each with only the Mathlib modules it uses |
 | `pl.lean_term(text, sort)`, `pl.lean_prop(text)` | a term or proposition as Lean text (validated; Lean elaborates it) |

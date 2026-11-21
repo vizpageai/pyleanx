@@ -103,6 +103,7 @@ class Blueprint:
     """The development needed for ``target``, explained (see the module docstring)."""
 
     _idom: dict[str, str] | None = None
+    _weights: dict[str, int] | None = None
     _anchors: dict[str, str] = {}  # noqa: RUF012  (set per page)
 
     def __init__(self, index: SourceIndex, target: str, *, depth: int | None = None,
@@ -229,6 +230,31 @@ class Blueprint:
         self._idom = idom
         return idom
 
+    def dominator_children(self) -> dict[str, list[str]]:
+        """The dominator tree, as each theorem's children."""
+        kids: dict[str, list[str]] = {}
+        for n, d in self.dominators().items():
+            if n != d:
+                kids.setdefault(d, []).append(n)
+        return kids
+
+    def weights(self) -> dict[str, int]:
+        """For each theorem reached from the target, the lines of the part of the
+        development only it carries: itself and everything it dominates."""
+        if self._weights is None:
+            kids = self.dominator_children()
+            order: list[str] = []
+            stack = [self.target]
+            while stack:
+                n = stack.pop()
+                order.append(n)
+                stack.extend(kids.get(n, []))
+            weight: dict[str, int] = {}
+            for n in reversed(order):     # children before parents
+                weight[n] = self.nodes[n].decl.size + sum(weight[c] for c in kids.get(n, []))
+            self._weights = weight
+        return self._weights
+
     def outline(self, depth: int = 3, min_share: float = 0.01, collapse: float = 0.9
                 ) -> list[OutlineItem]:
         """The proof's outline from the dominator tree, pre-order, largest parts first.
@@ -237,21 +263,10 @@ class Blueprint:
         carries (it and everything it dominates). A theorem whose one sub-part carries at
         least ``collapse`` of its weight is merged with it into one item (a ``via`` chain),
         so levels are spent on real branchings. Parts below ``min_share`` are left out."""
-        idom = self.dominators()
-        kids: dict[str, list[str]] = {}
-        for n, d in idom.items():
-            if n != d:
-                kids.setdefault(d, []).append(n)
-        weight: dict[str, int] = {}
+        kids = self.dominator_children()
+        weight = self.weights()
 
         def w(n: str) -> int:
-            if n not in weight:
-                stack, total = [n], 0
-                while stack:
-                    m = stack.pop()
-                    total += self.nodes[m].decl.size
-                    stack.extend(kids.get(m, []))
-                weight[n] = total
             return weight[n]
 
         total = w(self.target) or 1
@@ -604,11 +619,42 @@ class Blueprint:
                                    "binders": n.decl.binders}
                           for n in self.nodes.values()}}
 
-    def to_mermaid(self, depth: int = 2, max_nodes: int = 40) -> str:
-        """The top of the dependency graph as a Mermaid flowchart."""
-        names = [n.name for n in sorted(self.nodes.values(),
-                                        key=lambda n: (n.depth, -n.support))
-                 if n.depth <= depth][:max_nodes]
+    def restructure(self, name: str, **kw: Any) -> Any:
+        """The proof of ``name`` with its top-level structure in PyLeanX
+        (:func:`~pyleanx.reading.structure.restructure`)."""
+        from .structure import restructure
+
+        return restructure(self[name].decl, self.index, **kw)
+
+    def to_html(self, path: str | Path | None = None, *, title: str = "",
+                scripts: bool = True, sources: bool = True, steps: bool = True,
+                detail: int | None = None) -> str:
+        """An interactive page for exploring the development (:mod:`.explorer`): the
+        outline, a map to scale, each theorem's neighbourhood in the citation graph, its
+        statement and proof in words, its proof rewritten in PyLeanX and its Lean source.
+        Written to ``path`` when given; the HTML is returned. For a very large development,
+        ``detail=500`` keeps the proofs, rewrites and sources of the 500 theorems carrying
+        the largest parts only (every theorem stays in the graph)."""
+        from .explorer import explorer_html
+
+        page = explorer_html(self, title=title, scripts=scripts, sources=sources,
+                             steps=steps, detail=detail)
+        if path is not None:
+            Path(path).write_text(page, encoding="utf-8")
+        return page
+
+    def to_mermaid(self, depth: int = 2, max_nodes: int = 40, *, around: str = "") -> str:
+        """The top of the dependency graph as a Mermaid flowchart; with ``around``, the
+        theorems that use ``around`` and those it uses."""
+        if around:
+            c = self[around].name
+            names = [c, *self.nodes[c].used_by[:max_nodes // 2],
+                     *[u for u in self.nodes[c].uses if u in self.nodes][:max_nodes // 2]]
+            names = list(dict.fromkeys(names))
+        else:
+            names = [n.name for n in sorted(self.nodes.values(),
+                                            key=lambda n: (n.depth, -n.support))
+                     if n.depth <= depth][:max_nodes]
         ids = {n: f"n{k}" for k, n in enumerate(names)}
         out = ["flowchart TD"]
         for n in names:

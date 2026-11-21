@@ -226,6 +226,29 @@ explained; to investigate on an idle machine before claiming batch speedups).
 - [ ] Benchmark re-run with the upgraded baseline proposer.
 - Unit tests: 248 passed; ruff and mypy clean.
 
+### Proofs rewritten in PyLeanX; the proof graph explorer (2026-11-21, third part)
+- Core: `reading.structure.restructure` (a proof's top-level steps as PyLeanX constructs
+  citing the development by full name; `verify_rewrites`), `reading.explorer` /
+  `Blueprint.to_html` (interactive page: outline, map, neighbourhood graph, per-theorem
+  words / PyLeanX / source), `SourceIndex.roots()` / `.overview()`; CLI `pyleanx blueprint
+  --roots | --html PAGE [--detail N] | --restructure NAME | --mermaid --around NAME`.
+  Source reading now tracks section `variable`s and `open scoped`.
+- Fixed statement-reading bugs found by Lean rejecting rewrites (operands without
+  spaces, `t-s` tokens, bundled-map arrows `→L[ℝ]`, `=ᶠ[…]`, `|x|` statements, bullet
+  continuation lines); Lean type text matches forbidden words as words; identifiers may use
+  Lean's letter-like symbols.
+- **Tested on openai/math**: 3,404 of 3,436 theorems rewritten; **Lean verified all 154
+  rewrites of the 11 vendored modules** (one process, ~1 min), with the six key statements
+  `rfl`-identical; explorer page for `global_classical_solution` (1,974 theorems) built in
+  ~35 s, its script run under Node over every theorem and tab without errors, and checked
+  in headless Edge screenshots. Notebook `examples/vlasov_maxwell_explorer.ipynb`.
+- Unit tests: `tests/unit/test_structure.py`; 530 unit tests pass; ruff, mypy, strict docs
+  build clean.
+- Known limits: rewrites keep each step's own proof as Lean text (deeper levels are not
+  rewritten); 32 statements are not expressible yet (structure-update syntax, instances on
+  terms); rewrites of theorems outside the vendored modules (the main theorem and its two
+  halves) are not checked here (206 modules needed).
+
 ### Explaining whole developments (2026-11-21, second part)
 - Core: `reading.source` (a development indexed from its text, no Lean), `reading.sketch`
   (statements, definitions, proofs in words), `reading.blueprint` (outline by dominator

@@ -103,8 +103,8 @@ class Theorem:
         self.name = validate_identifier(name, "theorem name")
         #: namespaces opened for this theorem alone (``open A B in``), so that a statement
         #: written in a library's own terms (``Datum``, its scoped notation) elaborates
-        self.opens: tuple[str, ...] = tuple(
-            validate_qualified_name(o, "opened namespace") for o in opens)
+        #: (``"scoped X"`` opens only X's scoped notation and instances: ``open scoped X in``)
+        self.opens: tuple[str, ...] = tuple(_validate_open(o) for o in opens)
         self.variables: tuple[Var, ...] = tuple(variables)
         self.assumptions: tuple[Hypothesis, ...] = _normalize_assumptions(assumptions)
         if conclusion is None:
@@ -343,3 +343,19 @@ def theorem(
         return thm
 
     return build(fn) if fn is not None else build
+
+
+def _validate_open(o: str) -> str:
+    """``"A.B"`` or ``"scoped A.B"``."""
+    if isinstance(o, str) and o.startswith("scoped "):
+        return "scoped " + validate_qualified_name(o[len("scoped "):].strip(),
+                                                   "opened namespace")
+    return validate_qualified_name(o, "opened namespace")
+
+
+def open_lines(opens: Iterable[str]) -> list[str]:
+    """``open A B in`` / ``open scoped C in`` lines for a theorem's ``opens``."""
+    plain = [o for o in opens if not o.startswith("scoped ")]
+    scoped = [o[len("scoped "):] for o in opens if o.startswith("scoped ")]
+    return ([f"open {' '.join(plain)} in"] if plain else []) + (
+        [f"open scoped {' '.join(scoped)} in"] if scoped else [])

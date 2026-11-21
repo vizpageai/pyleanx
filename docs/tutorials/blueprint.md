@@ -27,6 +27,24 @@ $ pyleanx blueprint … --target global_classical_solution --paper main.tex \
 $ pyleanx blueprint … --target global_classical_solution --explain q_lipschitz
 ```
 
+## Starting with an unfamiliar repository
+
+```console
+$ pyleanx blueprint math/lean/OAI/Analysis/VlasovMaxwell --root math/lean --roots
+207 files, 4053 declarations, 78079 lines: 3436 theorem, 503 def, 99 field, 13 structure, 2 instance
+sorry/admit in: none; axioms declared: none
+candidate main theorems (used by nothing else; theorems each needs):
+  OAI.RVM.global_classical_solution  (1974)
+  OAI.RVM.bounded_momentum_particle_gradient_bound  (770)
+  …
+$ pyleanx blueprint … --target global_classical_solution --html vm.html
+```
+
+`idx.overview()` says what a reader must know before trusting anything (proofs left with
+`sorry`/`admit`, declared axioms; Lean's audit of a built theorem reports these too), and
+`idx.roots()` the candidate main results: theorems nothing else uses, by how much they
+need. `--html` writes the explorer page described [below](#the-explorer-page).
+
 ## The development, indexed
 
 `SourceIndex.load` splits each file into its declarations: kind, full name (namespaces
@@ -148,10 +166,82 @@ instances Lean could not find are added on a retry). The proofs are compiled and
 as written; only the import lines change, and the change is recorded in the library's
 manifest and content hash.
 
+## Proofs rewritten in PyLeanX
+
+`restate` cites a library proof; `restructure` rewrites it. The statement is built as by
+`restate`, and the proof's **top-level structure** becomes PyLeanX:
+
+| Lean (top level) | PyLeanX |
+|---|---|
+| `intro x h` | `pl.intro("x", "h")` |
+| `obtain ⟨x, hx⟩ := lemma a b` | `pl.obtain("x hx", pl.ref("NS.lemma")(a, b))` |
+| `have h : P := proof` | `pl.claim(P, because=[cited lemmas], name="h", proof=<Lean>)` |
+| `exact lemma a` / `apply lemma a` | `pl.exact(pl.ref("NS.lemma")(a))` / `pl.apply(…)` |
+| `·` bullets | `pl.branches(<each bullet, rewritten>)` |
+| anything else | `pl.raw_tactic(<Lean>)` (the last step: `pl.conclude(proof=…)`) |
+
+```python
+from pyleanx.reading import restructure
+
+r = restructure(idx["no_bounded_doubling_times"], idx)
+print(r.outline())
+```
+
+```text
+1. [lean] Define C := `log 1026 + N · log 2 + log 2`.  (line 93)
+2. [pl.claim] We have hC: `0 < C`.  (line 94)
+3. [lean] Define c := `min ((4*1024*M)²)⁻¹ (4*1024²*A*C)⁻¹`.  (line 99)
+4. [pl.claim] We have hc: `0 < c`, by `dsimp [c]; positivity`.  (line 100)
+5. [pl.apply] Apply `no_bounded_harmonic_gaps hc ht` (using [no_bounded_harmonic_gaps]) …
+6. [pl.intro] Let n be given (and assume what they satisfy).  (line 102)
+…
+```
+
+The development's own lemmas are cited by **full name** (`pl.ref("OAI.RVM.no_bounded_harmonic_gaps")`),
+so the script shows exactly what each step rests on (`r.citations`). Each step's own proof
+stays Lean text, comments removed: the rewrite reorganises the proof for reading and
+leaves what Lean checks unchanged. A statement is kept exactly as written unless PyLeanX writes it
+identically, because a proof's tactics depend on how its goal is written (`x⁻¹` and
+`1 / x` are equal, but `apply` and `rw` see different terms).
+
+With the library built, Lean checks the rewritten proof (`r.verify()`, raw Lean text
+allowed for this theorem only; many at once with `verify_rewrites`) and that the statement
+is the library's (`r.same_statement()`). On OpenAI's development, 3,404 of 3,436 theorems
+are rewritten (the others have statements PyLeanX cannot write yet: structure-update
+syntax, instance arguments on terms). Lean verified all 154 rewrites of the 11 vendored
+modules. A proof that uses what only its file provides (`private` lemmas, local
+notation) cannot be checked outside the file; the rewrite's `notes` say so.
+Section `variable`s are handled: a statement includes the ones it mentions, as in Lean 4.
+
+## The explorer page
+
+`bp.to_html("page.html")` (CLI `--html`) writes one self-contained page (no network)
+for a whole development:
+
+* **Outline**: the dominator tree, each part with its share of the lines; tiny parts are
+  folded behind one row.
+* **Map**: the same tree drawn to scale (an icicle chart). Click to zoom.
+* **Neighbourhood**: the selected theorem with the theorems that use it and those it
+  uses. Click any of them to move there.
+* **Details**: the statement in words and in Lean, the dominator chain from the main
+  theorem, the definitions used, the paper link, and tabs for the proof in words, the
+  proof rewritten in PyLeanX, the Lean source, and the full lists of uses and users.
+* **Files**, **Foundations** (the most-needed lemmas), **About** (`sorry`/axiom report,
+  paper links), search (`/`), and deep links (`page.html#OAI.RVM.q_lipschitz`).
+
+The page for OpenAI's development (1,974 theorems) is about 12 MB with everything included;
+`detail=500` keeps the proofs, rewrites and sources for the 500 theorems carrying the
+largest parts only (5 MB at `detail=300`), and every theorem stays in the graph. In
+Jupyter, `IFrame("page.html", width="100%", height=820)` shows it inline;
+`bp.to_mermaid(around=name)` gives one theorem's neighbourhood as a Mermaid diagram.
+
 ## A worked example
 
 [`examples/vlasov_maxwell_paper.py`](https://github.com/vizpageai/pyleanx/blob/main/examples/vlasov_maxwell_paper.py)
 puts the three together for OpenAI's paper: the blueprint, the paper's statements
 restated with citations of OpenAI's proofs, and the paper's elementary key steps (the
 closing of the bootstrap, the dichotomy behind "no blow-up at dyadic times") proved
-natively in PyLeanX. See the [case study](../case-studies/vlasov-maxwell.md).
+natively in PyLeanX. The notebook
+[`examples/vlasov_maxwell_explorer.ipynb`](https://github.com/vizpageai/pyleanx/blob/main/examples/vlasov_maxwell_explorer.ipynb)
+surveys the repository, opens the explorer page, rewrites the proof top-down and has Lean
+check the rewrites. See the [case study](../case-studies/vlasov-maxwell.md).

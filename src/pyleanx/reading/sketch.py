@@ -206,6 +206,8 @@ class SketchStep:
     label: str = ""            # the name a step introduces (have h …)
     claim: str = ""            # the proposition a step states, when written
     number: str = ""
+    source: str = ""           # the step's full Lean text (nested proof included), its
+    #                            lines re-indented relative to the step's first line
 
     def walk(self) -> list[SketchStep]:
         out = [self]
@@ -266,22 +268,26 @@ def _block(lines: list[str], o_lines: list[str], first_line: int, decl: Declarat
             items[-1][2].append(ln)
             items[-1][3].append(ol)
     out: list[SketchStep] = []
-    for line, _, masked, orig in items:
-        out.extend(_steps_of(masked, orig, line, decl, index))
+    for line, ind, masked, orig in items:
+        out.extend(_steps_of(masked, orig, line, decl, index, ind))
     return out
 
 
 def _steps_of(masked: list[str], orig: list[str], line: int, decl: Declaration,
-              index: SourceIndex | None) -> list[SketchStep]:
+              index: SourceIndex | None, ind: int = 0) -> list[SketchStep]:
     first = masked[0]
+    source = "\n".join([orig[0], *(ln[ind:] if not ln[:ind].strip() else ln.lstrip()
+                                   for ln in orig[1:])]).rstrip()
     if first.startswith(("·", ".")) and not first.startswith(".."):
         # a case: its own block, indented by the bullet
-        inner_first = first[1:].strip()
-        rest = masked[1:]
-        rest_o = orig[1:]
-        steps = _block([inner_first, *rest], [orig[0][1:].strip(), *rest_o], line, decl,
-                       index)
-        return [SketchStep("cases", "·", _short(orig[0]), "Case:", line, children=steps)]
+        # the bullet's content keeps its column, so that continuation lines of its first
+        # step stay inside that step
+        after = first[1:]
+        col = " " * (ind + 1 + len(after) - len(after.lstrip()))
+        steps = _block(["", col + after.strip(), *masked[1:]],
+                       ["", col + orig[0][1:].strip(), *orig[1:]], line - 1, decl, index)
+        return [SketchStep("cases", "·", _short(orig[0]), "Case:", line, children=steps,
+                           source=source)]
     text = "\n".join(masked)
     otext = "\n".join(orig)
     # a nested proof after `:= by` / `by` at the end of the first line
@@ -291,7 +297,9 @@ def _steps_of(masked: list[str], orig: list[str], line: int, decl: Declaration,
     if m and len(masked) > 1:
         nested = _block(["", *masked[1:]], ["", *orig[1:]], line, decl, index)
         head_text = orig[0]
-    return [_classify(text, head_text, line, decl, index, nested)]
+    out = _classify(text, head_text, line, decl, index, nested)
+    out.source = source
+    return [out]
 
 
 def _short(s: str, n: int = 160) -> str:

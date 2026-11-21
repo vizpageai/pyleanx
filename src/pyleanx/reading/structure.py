@@ -1,0 +1,477 @@
+"""A Lean proof's structure, rewritten as a PyLeanX proof, from its source text.
+
+    idx = SourceIndex.load("lean/OAI/Analysis/VlasovMaxwell", root="lean")
+    s = restructure(idx["no_bounded_doubling_times"], idx)
+    print(s.script)          # the PyLeanX theorem: statement + the proof's top-level steps
+    print(s.outline())       # the steps, one line each, with what they cite
+    s.verify()               # Lean checks the rewritten proof (the library must be built)
+    s.same_statement()       # ... and that the statement is the library's, by `rfl`
+
+:func:`.restate` cites a library theorem; this rewrites its *proof*. The statement is
+built as in :func:`.restate`; the proof becomes ``pl.proof(…)`` with one PyLeanX step per
+top-level Lean step:
+
+==========================================  ==================================================
+Lean (top level)                             PyLeanX
+==========================================  ==================================================
+``intro x h``                                ``pl.intro("x", "h")``
+``obtain ⟨x, hx⟩ := lemma a b``              ``pl.obtain("x hx", pl.ref("NS.lemma")(a, b))``
+``have h : P := proof``                      ``pl.claim(P, because=[cited lemmas], name="h",
+                                             proof=<proof as Lean text>)``
+``exact lemma a b`` / ``apply lemma``        ``pl.exact(pl.ref("NS.lemma")(a, b))`` / ``pl.apply``
+``· …`` (one bullet per goal)                ``pl.branches(<each bullet, rewritten>)``
+anything else (the last step)                ``pl.raw_tactic(<Lean>)`` (``pl.conclude(proof=…)``)
+==========================================  ==================================================
+
+Cited declarations of the project are written by their full names (``pl.ref``), so the
+script shows exactly which results each step rests on. Statements PyLeanX can read become
+PyLeanX expressions, the rest stays Lean text (``pl.lean_prop``). The proofs *inside* a
+step (the tactic block of a ``have``) are kept as Lean text, comments removed: the
+rewrite changes how the proof is organised for reading, not what Lean checks.
+
+Nothing is claimed without Lean. :meth:`Restructured.verify` lets Lean check the rewritten
+proof against the compiled library (raw tactic text allowed for this theorem only; the
+axiom audit applies as always), :meth:`Restructured.same_statement` that the statement is
+the library's. A proof that uses what only its file provides (``private`` lemmas, section
+``variable``s, local notation) does not check outside its file; the notes say so.
+"""
+
+from __future__ import annotations
+
+import re
+import textwrap
+from dataclasses import dataclass, field
+from typing import Any
+
+from .restate import StatementParts, statement_parts
+from .rewrite import _Bound, _py, _statement
+from .sketch import SketchStep, sketch
+from .source import Declaration, SourceIndex, body_local_types, local_types, mask
+
+_IDENT = r"[^\W\d][\w'₀-₉!?]*"
+_UNSUPPORTED = re.compile(r"(?<![\w.])(termination_by|decreasing_by|where)(?![\w'])")
+
+
+@dataclass
+class StructuredStep:
+    """One top-level step of the rewritten proof."""
+
+    number: str
+    kind: str                    # the sketch's kind (obtain, claim, conclude, …)
+    code: str                    # the PyLeanX step (Python source)
+    lean: str                    # the step's Lean text
+    words: str                   # the step in words (from the sketch)
+    line: int
+    cites: tuple[str, ...] = ()  # project declarations the step cites
+    structured: bool = False     # a PyLeanX construct, not Lean text
+    children: list[StructuredStep] = field(default_factory=list)   # bullets
+
+    def walk(self) -> list[StructuredStep]:
+        out = [self]
+        for c in self.children:
+            out.extend(c.walk())
+        return out
+
+
+@dataclass
+class Restructured:
+    """A library theorem whose proof's structure is rewritten in PyLeanX."""
+
+    decl: Declaration
+    script: str
+    steps: list[StructuredStep]
+    imports: tuple[str, ...]
+    opens: tuple[str, ...]
+    notes: list[str] = field(default_factory=list)
+    name: str = ""
+    _theorem: Any = None
+
+    @property
+    def theorem(self) -> Any:
+        """The PyLeanX theorem, built by running :attr:`script`."""
+        if self._theorem is None:
+            ns: dict[str, Any] = {}
+            exec(compile(self.script, f"<structure of {self.decl.name}>", "exec"), ns)  # noqa: S102
+            self._theorem = ns["theorem"]
+        return self._theorem
+
+    @property
+    def citations(self) -> list[str]:
+        """The project declarations the proof cites, in order of first use."""
+        return list(dict.fromkeys(c for s in self.steps for t in s.walk() for c in t.cites))
+
+    def coverage(self) -> tuple[int, int]:
+        """(steps written as PyLeanX constructs, all steps); a group of cases counts as
+        its steps."""
+        every = [t for s in self.steps for t in s.walk() if not t.children]
+        return sum(t.structured for t in every), len(every)
+
+    def outline(self) -> str:
+        """The proof's steps, one per line: number, PyLeanX construct, words."""
+        out = []
+        for s in self.steps:
+            for t in s.walk():
+                if t.children and t.code.startswith("pl.branches"):
+                    continue          # the group; its cases follow
+                depth = t.number.count(".")
+                head = t.code.split("(", 1)[0] if t.structured else "lean"
+                out.append(f"{'  ' * depth}{t.number}. [{head}] {t.words}  (line {t.line})")
+        return "\n".join(out)
+
+    def verify(self, project: object = None, **kw: Any) -> Any:
+        """Lean checks the rewritten proof (raw tactic text allowed for it alone)."""
+        import dataclasses
+
+        from ..project import find_project
+
+        proj = find_project(project)  # type: ignore[arg-type]
+        if not proj.policy.allow_raw_tactics:
+            proj = proj.with_(policy=dataclasses.replace(proj.policy, allow_raw_tactics=True))
+        return self.theorem.verify(proj, **kw)
+
+    def same_statement(self, project: object = None, **kw: Any) -> Any:
+        """Lean checks that the PyLeanX statement is the library's, by ``rfl``."""
+        return self.theorem.same_statement_as(self.decl.name, imports=self.imports,
+                                              project=project, **kw)
+
+
+def strip_comments(text: str) -> str:
+    """``text`` without ``--`` and ``/- -/`` comments (string literals kept)."""
+    out: list[str] = []
+    i, n = 0, len(text)
+    while i < n:
+        if text.startswith("--", i):
+            j = text.find("\n", i)
+            i = n if j < 0 else j
+        elif text.startswith("/-", i):
+            depth, j = 1, i + 2
+            while j < n and depth:
+                if text.startswith("/-", j):
+                    depth, j = depth + 1, j + 2
+                elif text.startswith("-/", j):
+                    depth, j = depth - 1, j + 2
+                else:
+                    j += 1
+            out.append("\n" * text.count("\n", i, j))
+            i = j
+        elif text[i] == '"':
+            j = i + 1
+            while j < n and text[j] != '"':
+                j += 2 if text[j] == "\\" else 1
+            out.append(text[i:j + 1])
+            i = j + 1
+        else:
+            out.append(text[i])
+            i += 1
+    lines = [ln.rstrip() for ln in "".join(out).split("\n")]
+    return "\n".join(ln for ln in lines if ln.strip())
+
+
+def _split_args(text: str) -> list[str] | None:
+    """``f a (g b) ⟨c, d⟩`` -> ``["f", "a", "(g b)", "⟨c, d⟩"]``; None when the term is not
+    a plain application (``fun``, ``by``, operators, named arguments at the top level)."""
+    parts: list[str] = []
+    depth, cur = 0, ""
+    for ch in text:
+        if ch in "([{⟨":
+            depth += 1
+        elif ch in ")]}⟩":
+            depth -= 1
+            if depth < 0:
+                return None
+        if ch.isspace() and depth == 0:
+            if cur:
+                parts.append(cur)
+            cur = ""
+        else:
+            cur += ch
+    if cur:
+        parts.append(cur)
+    if depth or not parts:
+        return None
+    for p in parts:
+        if not (re.fullmatch(_IDENT + r"(\." + _IDENT + r")*", p) or p[0] in "([{⟨‹"):
+            return None
+        if p[0] == "(" and re.search(r"^\(\s*" + _IDENT + r"\s*:=", p):
+            return None                # a named argument `(h := …)`
+        if p[0] == "{":
+            return None                # structure instance / implicit argument syntax
+    return parts
+
+
+class _Writer:
+    """Rewrites the steps of one declaration."""
+
+    def __init__(self, decl: Declaration, index: SourceIndex, st: StatementParts) -> None:
+        self.decl = decl
+        self.index = index
+        self.st = st
+        self.local = local_types(decl)
+        self.local.update(body_local_types(decl.body))
+        self.notes: list[str] = []
+
+    def builds(self, code: str) -> bool:
+        """Does the PyLeanX step ``code`` build (names, Lean text accepted by PyLeanX)?"""
+        import pyleanx as pl
+
+        ns: dict[str, Any] = {"pl": pl, "Fraction": __import__("fractions").Fraction}
+        ns.update({self.st.names[id(v)]: v for v in self.st.bound.values()})
+        try:
+            eval(compile(code, "<step>", "eval"), ns)  # noqa: S307 - our own text
+        except Exception:  # noqa: BLE001 - kept as Lean text
+            return False
+        return True
+
+    # ---- terms
+    def project_theorem(self, head: str) -> str | None:
+        """The full name of a project theorem ``head`` refers to (not by dot notation on a
+        local), if any."""
+        if head.split(".")[0] in self.local:
+            return None
+        for hit in self.index.resolve(head, self.decl, None):
+            d = self.index.decls.get(hit)
+            if d is not None and d.kind == "theorem" and not d.private and hit != \
+                    self.decl.name:
+                return hit
+        return None
+
+    def term(self, text: str) -> str:
+        """Python source for a Lean term: a citation ``pl.ref(full name)(args)`` when it
+        applies a project theorem, else Lean text."""
+        text = " ".join(text.split())
+        parts = _split_args(text)
+        if parts:
+            full = self.project_theorem(parts[0])
+            if full is not None:
+                mod = self.index.decls[full].module
+                ref = f"pl.ref({full!r}, imports={[mod]!r})"
+                if len(parts) == 1:
+                    return ref
+                return f"{ref}({', '.join(self.arg(a) for a in parts[1:])})"
+        return f"pl.lean_term({text!r})"
+
+    def arg(self, a: str) -> str:
+        from ..errors import PyLeanXError
+        from ..names import validate_identifier
+
+        if re.fullmatch(_IDENT, a):
+            try:
+                validate_identifier(a)
+                return f"pl.hyp({a!r})"
+            except PyLeanXError:
+                pass
+        if a.startswith("(") and a.endswith(")") and _balanced(a[1:-1]):
+            a = a[1:-1]
+        return f"pl.lean_term({a!r})"
+
+    def prop(self, text: str) -> str:
+        from ..terms import lean_prop
+        from .restate import _as_written
+
+        try:
+            e = _as_written(_statement(text, _Bound(None, self.st.bound)), text, lean_prop)
+            return _py(e, self.st.names)
+        except Exception:  # noqa: BLE001 - kept as Lean text
+            return f"pl.lean_prop({' '.join(text.split())!r})"
+
+    # ---- steps
+    def steps(self, steps: list[SketchStep], last_concludes: bool = True
+              ) -> list[StructuredStep]:
+        out: list[StructuredStep] = []
+        k = 0
+        while k < len(steps):
+            s = steps[k]
+            if s.tactic == "·":
+                group = []
+                while k < len(steps) and steps[k].tactic == "·":
+                    group.append(steps[k])
+                    k += 1
+                branches = [self.steps(b.children) for b in group]
+                codes = [_block_code(b, "        ") for b in branches]
+                kids = [StructuredStep(b.number, "cases", c, strip_comments(b.source),
+                                       f"Case {b.number}.", b.line, (), True, bs)
+                        for b, c, bs in zip(group, codes, branches, strict=True)]
+                code = "pl.branches(\n        " + ",\n        ".join(codes) + ")"
+                out.append(StructuredStep(group[0].number, "cases", code, "", "One proof per "
+                                          "remaining goal.", group[0].line, (), True, kids))
+                continue
+            out.append(self.step(s, last=last_concludes and k == len(steps) - 1))
+            k += 1
+        return out
+
+    def step(self, s: SketchStep, last: bool) -> StructuredStep:
+        lean = strip_comments(s.source)
+        one_line = "\n" not in lean
+
+        def done(code: str, structured: bool = True) -> StructuredStep:
+            if structured and not self.builds(code):
+                code, structured = f"pl.raw_tactic({lean!r})", False
+                if last:
+                    code = f"pl.conclude(proof={code})"
+            cites = tuple(dict.fromkeys(c for t in s.walk() for c in t.cites))
+            return StructuredStep(s.number, s.kind, code, lean, s.words, s.line, cites,
+                                  structured)
+
+        rest = lean[len(s.tactic):].strip() if lean.startswith(s.tactic) else ""
+        if s.tactic == "intro" and one_line:
+            names = rest.split()
+            if names and all(_ok_name(n) for n in names):
+                return done(f"pl.intro({', '.join(map(repr, names))})")
+        if s.tactic == "obtain" and one_line:
+            m = re.fullmatch(r"⟨([^⟨⟩()]*)⟩\s*:=\s*(.+)", rest)
+            if m:
+                names = [x.strip() for x in m.group(1).split(",")]
+                if all(_ok_name(n) for n in names):
+                    return done(f"pl.obtain({' '.join(names)!r}, {self.term(m.group(2))})")
+        if s.tactic == "have" and s.claim and \
+                s.label and _ok_name(s.label, allow_this=True):
+            masked, _ = mask(lean)
+            head, proof = _split_assign(lean, masked)
+            # `have h : P := …` with no arguments before the colon
+            if proof is not None and re.fullmatch(r"have\s+" + re.escape(s.label) + r"\s*:"
+                                                  r"[\s\S]*", head.strip()):
+                because = ", ".join(self.term(c) for c in s.cites)
+                extra = (f", because=[{because}]" if because else "") + (
+                    "" if s.label == "this" else f", name={s.label!r}")
+                return done(f"pl.claim({self.prop(s.claim)}{extra},\n"
+                            f"                 proof=pl.raw_tactic({proof!r}))")
+        if s.tactic in ("exact", "apply") and rest and (one_line or not re.search(
+                r"(?<![\w.])by(?![\w'])", mask(rest)[0])):
+            code = f"pl.{s.tactic}({self.term(rest)})"
+            return done(code)
+        raw = f"pl.raw_tactic({lean!r})"
+        if last:
+            return done(f"pl.conclude(proof={raw})", False)
+        return done(raw, False)
+
+
+def verify_rewrites(rewrites: list[Restructured], project: object = None, **kw: Any
+                    ) -> list[Any]:
+    """Lean checks many rewritten proofs in one process (:func:`pyleanx.verify_all`), raw
+    Lean text allowed for these theorems only; one result per rewrite, in order."""
+    import dataclasses
+
+    from ..backend.subprocess_backend import verify_all
+    from ..project import find_project
+
+    proj = find_project(project)  # type: ignore[arg-type]
+    if not proj.policy.allow_raw_tactics:
+        proj = proj.with_(policy=dataclasses.replace(proj.policy, allow_raw_tactics=True))
+    return verify_all([r.theorem for r in rewrites], proj, **kw)
+
+
+def _balanced(t: str) -> bool:
+    depth = 0
+    for ch in t:
+        if ch in "([{⟨":
+            depth += 1
+        elif ch in ")]}⟩":
+            depth -= 1
+            if depth < 0:
+                return False
+    return depth == 0
+
+
+def _ok_name(n: str, allow_this: bool = False) -> bool:
+    from ..errors import PyLeanXError
+    from ..names import validate_identifier
+
+    if n == "this":
+        return allow_this
+    try:
+        validate_identifier(n)
+    except PyLeanXError:
+        return False
+    return True
+
+
+def _split_assign(lean: str, masked: str) -> tuple[str, str | None]:
+    """``have h : P := by tac`` -> (``have h : P``, ``tac``); ``:= term`` -> ``exact term``."""
+    from .source import top_level
+
+    k = top_level(masked, re.compile(r":="))
+    if k < 0:
+        return lean, None
+    head, after = lean[:k], lean[k + 2:]
+    a = after.strip()
+    if a.startswith("by") and (len(a) == 2 or not (a[2].isalnum() or a[2] in "_'")):
+        body = a[2:]
+        first, _, more = body.partition("\n")
+        text = (first.strip() + "\n" + textwrap.dedent(more)).strip() if first.strip() else \
+            textwrap.dedent(more).strip()
+        return head, text or None
+    first, _, more = a.partition("\n")
+    return head, ("exact " + first + ("\n" + textwrap.indent(textwrap.dedent(more), "  ")
+                                      if more.strip() else "")).rstrip()
+
+
+def _block_code(steps: list[StructuredStep], indent: str) -> str:
+    if len(steps) == 1:
+        return steps[0].code
+    inner = (",\n" + indent + "    ").join(s.code for s in steps)
+    return f"pl.proof(\n{indent}    {inner})"
+
+
+def restructure(decl: Declaration | str, index: SourceIndex, *, name: str = "",
+                imports: tuple[str, ...] | list[str] = ()) -> Restructured:
+    """The proof of ``decl`` with its top-level structure in PyLeanX (module docstring)."""
+    if isinstance(decl, str):
+        decl = index[decl]
+    st = statement_parts(decl, imports, verbatim=True)
+    w = _Writer(decl, index, st)
+    label = name or decl.short.replace(".", "_") + "_rewritten"
+    masked_body, _ = mask(decl.body)
+    notes: list[str] = []
+    steps_: list[StructuredStep]
+    if _UNSUPPORTED.search(masked_body):
+        kw = _UNSUPPORTED.search(masked_body).group(1)  # type: ignore[union-attr]
+        notes.append(f"the proof uses `{kw}`: kept as one Lean block")
+        steps_ = [StructuredStep("1", "other", "", strip_comments(decl.body.strip()),
+                                 "The proof, as written in Lean.", decl.body_line)]
+        body = strip_comments(decl.body.strip())
+        tac = body[2:].strip() if body.startswith("by") else "exact " + body
+        steps_[0].code = f"pl.conclude(proof=pl.raw_tactic({textwrap.dedent(tac)!r}))"
+    else:
+        sk = sketch(decl, index)
+        if masked_body.lstrip().startswith("by"):
+            steps_ = w.steps(sk)
+        else:
+            body = " ".join(strip_comments(decl.body).split())
+            parts = _split_args(body)
+            code = (f"pl.exact({w.term(body)})" if parts and w.project_theorem(parts[0])
+                    else f"pl.conclude(proof=pl.raw_tactic({('exact ' + body)!r}))")
+            steps_ = [StructuredStep("1", "conclude", code, body, sk[0].words if sk else "",
+                                     decl.body_line, sk[0].cites if sk else (),
+                                     code.startswith("pl.exact"))]
+    if decl.private:
+        notes.append("the theorem is private to its file: Lean can check the rewrite only "
+                     "inside that file")
+    used_private = [c for s in steps_ for t in s.walk() for c in t.cites
+                    if c in index.decls and index.decls[c].private]
+    if used_private:
+        notes.append("cites private lemmas (" + ", ".join(sorted(set(used_private))[:3])
+                     + "): Lean can check the rewrite only inside its file")
+    notes += w.notes
+    if len(steps_) == 1 and not steps_[0].children:
+        proof = steps_[0].code
+    else:
+        proof = "pl.proof(\n        " + ",\n        ".join(
+            _with_comment(s) for s in steps_) + ")"
+    leaves = [t for s in steps_ for t in s.walk() if not t.children]
+    done_, total = sum(t.structured for t in leaves), len(leaves)
+    comment = (f"{decl.name} ({decl.module}, line {decl.line}): its proof's top-level "
+               f"structure in PyLeanX\n(pyleanx.reading.structure; {done_} of {total} "
+               f"steps as PyLeanX constructs, the rest and each step's own proof as Lean)")
+    script = st.script(label, comment, proof)
+    return Restructured(decl, script, steps_, tuple(st.imports), tuple(st.opens), notes,
+                        label)
+
+
+def _with_comment(s: StructuredStep) -> str:
+    words = " ".join(s.words.split())
+    if len(words) > 90:
+        words = words[:89] + "…"
+    return f"# {s.number}. {words} (line {s.line})\n        {s.code}" if words else s.code
+
+
+__all__ = ["Restructured", "StructuredStep", "restructure", "strip_comments", "verify_rewrites"]

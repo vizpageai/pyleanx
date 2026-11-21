@@ -498,7 +498,9 @@ def _statement_parts(thm: Theorem, r: _ExprRenderer) -> tuple[str, str]:
     head = f"theorem {thm.name}" + ((" " + " ".join(binders)) if binders else "") + " :"
     if getattr(thm, "opens", ()):
         # `open … in` scopes the namespaces to this one theorem
-        head = f"open {' '.join(thm.opens)} in\n{head}"
+        from ..theorem import open_lines
+
+        head = "\n".join([*open_lines(thm.opens), head])
     return head, r.render(thm.conclusion)[0]
 
 

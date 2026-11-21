@@ -24,9 +24,9 @@ _SORTS = {"ℕ": "Nat", "Nat": "Nat", "ℤ": "Int", "Int": "Int", "ℚ": "Rat", 
           "ℝ": "Real", "Real": "Real"}
 _TOKEN = re.compile(r"""
     (?P<num>\d+(?:\.\d+)?)
-  | (?P<op>⁻¹|≤|≥|≠|↔|→|∧|∨|¬|∣|∈|∉|⊆|=>|↦|[-+*/^%<>=(),:|‖↑√∀∃⟨⟩\[\]{}·•∘])
+  | (?P<op>[=≤]ᶠ|[=≤]ᵐ|⁻¹|≤|≥|≠|↔|→|∧|∨|¬|∣|∈|∉|⊆|=>|↦|[-+*/^%<>=(),:|‖↑√∀∃⟨⟩\[\]{}·•∘])
   | (?P<id>[^\s\d⁻≤≥≠↔→∧∨¬∣∈∉⊆+*/^%<>=(),:|‖↑√∀∃⟨⟩\[\]{}·•∘-]
-           [^\s⁻≤≥≠↔→∧∨¬∣∈∉⊆+*/^%<>=(),:|‖↑√∀∃⟨⟩\[\]{}·•∘]*)
+           [^\s⁻≤≥≠↔→∧∨¬∣∈∉⊆+*/^%<>=(),:|‖↑√∀∃⟨⟩\[\]{}·•∘-]*)
   | (?P<sp>\s+)
 """, re.X)
 _BINDERS = ("∫", "∫⁻", "∑", "∑'", "∏", "∏'", "⨆", "⨅", "fun", "λ", "∀", "∃", "∃!")
@@ -319,10 +319,17 @@ def _sort_of_type(typ: str) -> str | None:
     return _SORTS.get(typ.strip())
 
 
+_PLAIN = re.compile(r"[\w.'!?⁻¹]+")
+
+
 def _needs_parens(text: str) -> bool:
+    """Must Lean text standing for one operand be parenthesised? Yes unless it is a plain
+    name or number (``x``, ``h.le``, ``x⁻¹``) or one bracketed group (``(a+b)``, ``|x|``):
+    ``b-a`` written without spaces is still a subtraction."""
     t = text.strip()
-    return (any(t.startswith(b) for b in _BINDERS) or " " in t) and not (
-        t[:1] in "(|‖⟨[{" and _balanced_outer(t))
+    if t[:1] in "(|‖⟨[{" and _balanced_outer(t):
+        return False
+    return not _PLAIN.fullmatch(t)
 
 
 def _balanced_outer(t: str) -> bool:

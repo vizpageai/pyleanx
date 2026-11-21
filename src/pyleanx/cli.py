@@ -611,10 +611,19 @@ def cmd_blueprint(args: argparse.Namespace) -> int:
         for n in idx.search(args.search):
             print(n)
         return 0
-    if not args.target:
-        print("give --target NAME (or --search WORDS); "
-              f"{len(idx)} declarations in {len(idx.files)} files", file=sys.stderr)
-        return 2
+    if args.roots or not args.target:
+        ov = idx.overview()
+        print(f"{ov['files']} files, {ov['declarations']} declarations, {ov['lines']} lines: "
+              + ", ".join(f"{v} {k}" for k, v in ov["kinds"].items()))
+        print(f"sorry/admit in: {', '.join(ov['sorry']) or 'none'}; "
+              f"axioms declared: {', '.join(ov['axioms']) or 'none'}")
+        print("candidate main theorems (used by nothing else; theorems each needs):")
+        for name, need in idx.roots(args.roots or 10):
+            print(f"  {name}  ({need})")
+        if not args.target and not args.roots:
+            print("give --target NAME to explain one of them", file=sys.stderr)
+            return 2
+        return 0
     paper = None
     if args.paper:
         from .reading.paper import Paper
@@ -628,12 +637,22 @@ def cmd_blueprint(args: argparse.Namespace) -> int:
             return 2
         links[name] = label
     bp = Blueprint(idx, args.target, paper=paper, links=links)
-    if args.explain:
+    if args.html:
+        bp.to_html(args.html, detail=args.detail)
+        st = bp.stats()
+        print(f"wrote {args.html}: {st['theorems']} theorems of {st['files']} files; open it "
+              "in a browser")
+    elif args.restructure:
+        r = bp.restructure(args.restructure)
+        print(r.script)
+        for note in r.notes:
+            print(f"# note: {note}")
+    elif args.explain:
         print(bp.explain(args.explain))
     elif args.json:
         print(json.dumps(bp.to_json(), ensure_ascii=False, indent=1))
     elif args.mermaid:
-        print(bp.to_mermaid(depth=args.depth))
+        print(bp.to_mermaid(depth=args.depth, around=args.around or ""))
     elif args.outline:
         for it in bp.outline(args.depth):
             via = "".join(f" <= {bp.nodes[v].short}" for v in it.via)
@@ -857,6 +876,13 @@ def build_parser() -> argparse.ArgumentParser:
     s.add_argument("--outline", action="store_true", help="print only the outline")
     s.add_argument("--mermaid", action="store_true", help="the top of the graph (Mermaid)")
     s.add_argument("--search", help="list declarations whose names contain these words")
+    s.add_argument("--roots", type=int, nargs="?", const=10, default=0,
+                   help="overview and the N candidate main theorems (default 10)")
+    s.add_argument("--html", help="write an interactive explorer page (proof graph, "
+                                  "dependencies, each theorem explained and rewritten)")
+    s.add_argument("--detail", type=int, help="--html: full details for the N largest parts")
+    s.add_argument("--restructure", help="print one theorem's proof rewritten in PyLeanX")
+    s.add_argument("--around", help="--mermaid: the neighbourhood of this theorem")
     s.add_argument("--mathlib", action="store_true",
                    help="resolve citations of Mathlib names (uses the Mathlib index)")
     s.add_argument("--project")

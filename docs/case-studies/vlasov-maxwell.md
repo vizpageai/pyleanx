@@ -219,3 +219,47 @@ Proof.
   4. C(M + √A) + A/128 ≤ A/4.  (16 CM ≤ A (hCA), by step 2, 0 ≤ A (hA))
   …
 ```
+
+## The proofs rewritten in PyLeanX, and the proof graph (2026-11-21)
+
+The notebook
+[`examples/vlasov_maxwell_explorer.ipynb`](https://github.com/vizpageai/pyleanx/blob/main/examples/vlasov_maxwell_explorer.ipynb)
+treats the development as an unfamiliar repository ([tutorial](../tutorials/blueprint.md#proofs-rewritten-in-pyleanx)).
+
+**Survey.** `pyleanx blueprint … --roots`: 207 files, 4,053 declarations, 78,079 lines;
+no `sorry`/`admit`, no axioms declared; the largest root is `global_classical_solution`
+(1,974 theorems); the next ones (`bounded_momentum_particle_gradient_bound`, 770, …) are
+results the main proof does not use.
+
+**Proofs rewritten in PyLeanX** (`pyleanx.reading.restructure`). Each proof's top-level
+steps become PyLeanX constructs (`pl.obtain`, `pl.claim`, `pl.apply`, `pl.exact`, `pl.intro`,
+`pl.branches`) citing OpenAI's lemmas by full name; each step's own proof stays Lean text.
+The main theorem's proof becomes
+`pl.exact(pl.ref('OAI.RVM.global_classical_of_uniform_physical_increment')(pl.hyp('hd'), …))`,
+which states in one line that the proof is the two halves. 3,404 of the 3,436 theorems are
+rewritten. The other 32 have statements PyLeanX cannot write yet: structure-update syntax
+`{s with E := …}`, or instance arguments on terms (`μ.IsAddHaarMeasure`). **Lean verified
+all 154 rewrites of the theorems in the 11 vendored modules** (one Lean process, about a
+minute), and `same_statement` confirmed by `rfl` that the rewritten statements of the six
+key lemmas are OpenAI's.
+
+Getting there fixed real bugs in reading Lean statements, each found by Lean rejecting a
+rewrite:
+- `2*A*(b-a)*P` was rendered `2 * A * b-a * P`;
+- `2 * t-s` was read as `2 * (t-s)`;
+- `E →L[ℝ] E` was split as a function type;
+- `=ᶠ[𝓝 x]` was read as `=`;
+- a statement starting with `|x|` was taken for a match arm.
+
+Three context features also had to be tracked: section `variable`s, `open scoped` as
+distinct from `open` (a plain `open NNReal` changes which `summable_nat_add_iff` a proof
+gets), and continuation lines after a `·` bullet.
+
+**The proof graph** (`bp.to_html`). One self-contained page (12 MB with every proof,
+rewrite and source; 5 MB with `detail=300`). It has:
+- the dominator outline;
+- a map of the development to scale;
+- each theorem's neighbourhood (users ← theorem → uses);
+- for each theorem: its statement in words and in Lean, the dominator chain from the main
+  theorem, its definitions, its paper link, its proof in words, its PyLeanX rewrite and its
+  source.

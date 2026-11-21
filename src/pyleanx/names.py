@@ -14,9 +14,12 @@ import re
 from .errors import IdentifierError
 
 _GREEK = "α-κμ-ωΑ-ΟΡΤ-Ω"  # α-ω, Α-Ω minus λ Π Σ
-_SUB = "₀-₉"  # subscript digits ₀ … ₉
-_LETTER = f"A-Za-z{_GREEK}"
-_REST = f"A-Za-z0-9_'{_GREEK}{_SUB}"
+# letter-like symbols Lean reads as identifier letters (ℓ, 𝒜, 𝕜, ...); not ℂ ℕ ℚ ℝ ℤ,
+# which Mathlib uses as notation
+_LETTERLIKE = "ℓ℘𝒜-𝖟"  # ℓ ℘ and U+1D49C-1D59F (𝒜 … 𝖟)
+_SUB = "₀-₉ₐ-ₜᵢ-ᵪⱼ"  # subscript digits ₀ … ₉ and the subscript letters Lean accepts
+_LETTER = f"A-Za-z{_GREEK}{_LETTERLIKE}"
+_REST = f"A-Za-z0-9_'{_GREEK}{_LETTERLIKE}{_SUB}"
 _IDENT = re.compile(rf"[{_LETTER}][{_REST}]*\Z|_[{_LETTER}0-9][{_REST}]*\Z")
 
 # Lean 4 keywords/commands plus names whose shadowing would change the meaning

@@ -7,6 +7,7 @@ allowed by :func:`can_cast`.
 
 from __future__ import annotations
 
+import re
 from dataclasses import dataclass
 
 __all__ = ["Sort", "Nat", "Int", "Rat", "Real", "Prop", "NUMERIC_SORTS", "can_cast", "LeanType",
@@ -99,7 +100,11 @@ def validate_type_text(text: str) -> str:
         raise IdentifierError(f"Lean type text {text!r} contains control characters/newlines")
     low = text.lower()
     for tok in _FORBIDDEN_TYPE_TOKENS:
-        if tok in low:
+        # words are matched as words (`initialConeLabels` does not contain `elab`); `sorry`
+        # anywhere (it also catches `sorryAx`)
+        found = re.search(rf"(?<![\w.']){re.escape(tok)}(?![\w'])", low) if \
+            tok.isalpha() and tok != "sorry" or "_" in tok else tok in low
+        if found:
             raise IdentifierError(f"Lean type text {text!r} contains forbidden token {tok!r}")
     stack: list[str] = []
     for c in text:

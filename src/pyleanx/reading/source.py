@@ -18,8 +18,9 @@ What a statement *means* and whether a proof is correct is Lean's business
 
 from __future__ import annotations
 
+import dataclasses
 import re
-from collections import defaultdict
+from collections import Counter, defaultdict
 from collections.abc import Iterable, Iterator, Mapping
 from dataclasses import dataclass, field
 from pathlib import Path
@@ -154,6 +155,8 @@ class Declaration:
     private: bool = False
     opens: tuple[str, ...] = ()
     body_line: int = 0        # the line the body starts on
+    variables: str = ""       # the section `variable` binders in scope
+    scoped: tuple[str, ...] = ()   # namespaces opened with `open scoped` (notation only)
 
     @property
     def short(self) -> str:
@@ -187,7 +190,8 @@ class Declaration:
                 "module": self.module, "file": self.file, "line": self.line,
                 "end_line": self.end_line, "binders": self.binders,
                 "statement": self.statement, "doc": self.doc,
-                "attributes": list(self.attributes), "private": self.private}
+                "attributes": list(self.attributes), "private": self.private,
+                "variables": self.variables}
 
 
 def binder_groups(binders: str) -> list[tuple[str, str, str]]:
@@ -242,6 +246,7 @@ def parse_source(text: str, module: str = "", path: str = "") -> SourceFile:
     sf = SourceFile(module, path, imports, " ".join(d.text for d in docs if d.module))
     stack: list[tuple[str, str]] = []           # ("ns"|"sec", name)
     opens: list[list[str]] = [[]]               # per scope
+    variables: list[list[str]] = [[]]           # `variable` binders, per scope
     pending: list[str] = []                     # `open … in`
     for idx, k in enumerate(merged):
         end = (merged[idx + 1] if idx + 1 < len(merged) else len(lines)) - 1
@@ -253,10 +258,12 @@ def parse_source(text: str, module: str = "", path: str = "") -> SourceFile:
             for part in m.group(1).split("."):
                 stack.append(("ns", part))
                 opens.append([])
+                variables.append([])
             continue
         if m := re.match(r"(?:noncomputable\s+)?section(?:\s+(\S+))?\s*$", head):
             stack.append(("sec", m.group(1) or ""))
             opens.append([])
+            variables.append([])
             continue
         if m := re.match(r"end(?:\s+(\S+))?\s*$", head):
             count = len(m.group(1).split(".")) if m.group(1) and stack and \
@@ -265,19 +272,22 @@ def parse_source(text: str, module: str = "", path: str = "") -> SourceFile:
                 if stack:
                     stack.pop()
                     opens.pop()
+                    variables.pop()
             continue
-        if m := re.match(r"open\s+(?:scoped\s+)?(.*)", head, re.S):
+        if m := re.match(r"open\s+(scoped\s+)?(.*)", head, re.S):
+            # `open scoped X` activates X's notation and instances, not its names
+            mark = "scoped " if m.group(1) else ""
             names: list[str] = []
-            for w in m.group(1).split():
+            for w in m.group(2).split():
                 if w in ("hiding", "renaming") or w.startswith("("):
                     break
                 if w == "in":
-                    pending = names
+                    pending = [mark + x for x in names]
                     names = []
                     break
                 names.append(w)
             ns_now = ".".join(n for kd, n in stack if kd == "ns")
-            opens[-1].extend(_qualify_open(w, ns_now) for w in names)
+            opens[-1].extend(mark + _qualify_open(w, ns_now) for w in names)
             if pending and "\n" in head.strip():
                 # `open X in` followed by the declaration on the next lines of the chunk
                 rest = head.split("\n", 1)[1]
@@ -286,17 +296,28 @@ def parse_source(text: str, module: str = "", path: str = "") -> SourceFile:
                 chunk = rest
             else:
                 continue
+        if m := re.match(r"variable\s+(.*)", head, re.S):
+            variables[-1].append(" ".join(m.group(1).split()))
+            continue
         dm = _DECL.match(head)
         if not dm:
             pending = []
             continue
         ns = ".".join(n for kd, n in stack if kd == "ns")
-        all_opens = tuple(o for scope in opens for o in scope) + tuple(
-            _qualify_open(w, ns) for w in pending)
+        every = [o for scope in opens for o in scope] + [
+            ("scoped " + _qualify_open(w[7:], ns)) if w.startswith("scoped ")
+            else _qualify_open(w, ns) for w in pending]
+        all_opens = tuple(dict.fromkeys(o for o in every if not o.startswith("scoped ")))
+        scoped = tuple(dict.fromkeys(o[7:] for o in every if o.startswith("scoped ")))
         pending = []
         decl = _declaration(dm, ns, module, path, k + 1, end + 1, all_opens, docs, lines)
         if decl is None:
             continue
+        if scoped:
+            decl = dataclasses.replace(decl, scoped=scoped)
+        in_scope = " ".join(v for scope in variables for v in scope)
+        if in_scope:
+            decl = dataclasses.replace(decl, variables=in_scope)
         # keep the original text (masked comments are gone, strings restored)
         sf.declarations.append(decl)
         if decl.kind == "structure":
@@ -326,7 +347,9 @@ def _declaration(dm: re.Match[str], ns: str, module: str, path: str, line: int, 
         if kw != "instance":
             return None
         name = f"instance@{line}"
-    stop = re.compile(r":=|\bwhere\b|^\s*\|", re.M)
+    # a match alternative `| pat => …` ends the header (an absolute value `|x| ≤ …` not)
+    stop = re.compile(r":=|\bwhere\b|^\s*\|(?=(?:[^()⟨⟩\[\]\n]|[(⟨\[][^()⟨⟩\[\]\n]*"
+                      r"[)⟩\]])*=>)", re.M)
     k = top_level(rest, stop)
     header, body = (rest, "") if k < 0 else (rest[:k], rest[k:])
     if body.startswith(":="):
@@ -601,6 +624,35 @@ class SourceIndex:
                         nxt.append(t)
             frontier = nxt
         return dist
+
+    def roots(self, k: int | None = 20) -> list[tuple[str, int]]:
+        """The development's candidate main results: theorems that no other declaration of
+        the index uses, with how many theorems each needs (largest first). In an unfamiliar
+        repository these are where to start reading."""
+        out = []
+        for d in self.decls.values():
+            if d.kind != "theorem" or self.used_by(d.name):
+                continue
+            need = sum(self.decls[n].kind == "theorem" for n in self.closure(d.name))
+            out.append((d.name, need))
+        out.sort(key=lambda x: (-x[1], x[0]))
+        return out[:k] if k is not None else out
+
+    def overview(self) -> dict[str, Any]:
+        """What the indexed source contains: files, lines, declarations by kind, and what a
+        reader must know before trusting it: ``sorry``/``admit`` left in proofs and the
+        ``axiom``s it declares (Lean's audit of a built theorem reports these as well)."""
+        kinds = Counter(d.kind for d in self.decls.values())
+        unfinished = []
+        for d in self.decls.values():
+            body, _ = mask(d.body)
+            if re.search(r"(?<![\w.'])(sorry|admit)(?![\w'])", body):
+                unfinished.append(d.name)
+        lines = sum(d.size for d in self.decls.values())
+        return {"files": len(self.files), "declarations": len(self.decls),
+                "lines": lines, "kinds": dict(kinds.most_common()),
+                "sorry": unfinished,
+                "axioms": [d.name for d in self.decls.values() if d.kind == "axiom"]}
 
     def to_json(self) -> dict[str, Any]:
         return {"files": {m: {"path": f.path, "imports": f.imports, "doc": f.doc,
