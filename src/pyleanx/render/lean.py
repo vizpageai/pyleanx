@@ -78,9 +78,9 @@ def _paren(text: str, prec: int, need: int) -> str:
 
 def _has_anchor(e: Expr) -> bool:
     """Does this arithmetic group contain a leaf that fixes its type for Lean?"""
-    from ..terms import Apply, Ascribe, BigOp, Const, Field, Norm
+    from ..terms import Apply, Ascribe, BigOp, Const, Field, LeanTerm, Norm
 
-    if isinstance(e, (Var, Cast, App, Const, Apply, Ascribe, BigOp, Field, Norm)):
+    if isinstance(e, (Var, Cast, App, Const, Apply, Ascribe, BigOp, Field, Norm, LeanTerm)):
         return True
     if isinstance(e, BinOp):
         if e.op == "pow":
@@ -167,6 +167,14 @@ class _ExprRenderer:
 
         if isinstance(e, Const):
             return e.name, MAX
+        from ..terms import LeanTerm
+
+        if isinstance(e, LeanTerm):
+            t = e.text
+            bracketed = t[:1] in "(⟨[{" and t[-1:] in ")⟩]}"
+            binder = t.startswith(("∀", "∃", "fun", "∫", "∑"))
+            simple = (" " not in t or bracketed) and not binder
+            return (t if simple else f"({t})"), MAX
         if isinstance(e, TypeTerm):
             text = self.type_text(e.type)
             simple = " " not in text or (text.startswith("(") and text.endswith(")"))

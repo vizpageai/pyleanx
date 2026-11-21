@@ -1,0 +1,254 @@
+{
+ "name": "Complex.sin_sq_add_cos_sq",
+ "module": "Mathlib.Analysis.Complex.Trigonometric",
+ "file": "Mathlib/Analysis/Complex/Trigonometric.lean",
+ "first_line": 464,
+ "last_line": 467,
+ "statement": "∀ (x : ℂ), Complex.sin x ^ 2 + Complex.cos x ^ 2 = 1",
+ "source": "@[simp]\ntheorem sin_sq_add_cos_sq : sin x ^ 2 + cos x ^ 2 = 1 :=\n  Eq.trans (by rw [cosh_mul_I, sinh_mul_I, mul_pow, I_sq, mul_neg_one, sub_neg_eq_add, add_comm])\n    (cosh_sq_sub_sinh_sq (x * I))",
+ "exact": true,
+ "evidence": {
+  "package": "mathlib",
+  "pinned": "d13f23b723b8a846827a245b89c10fc7d3f11612",
+  "revision": "d13f23b723b8a846827a245b89c10fc7d3f11612",
+  "modified": false,
+  "value_hash": "1926132902",
+  "replayed_value_hash": "1926132902",
+  "type_hash": "4207458577",
+  "replayed_type_hash": "4207458577",
+  "file_sha256": "b63dc0d49ca3deb88ffb47292745448b2611bf2d43b4ea05931628f8aa286b3b",
+  "replay_errors": [],
+  "reason": ""
+ },
+ "steps": [
+  {
+   "text": "rw [cosh_mul_I, sinh_mul_I, mul_pow, I_sq, mul_neg_one, sub_neg_eq_add, add_comm]",
+   "line": 466,
+   "column": 15,
+   "depth": 0,
+   "goals_before": [
+    "x : ℂ\n⊢ sin x ^ 2 + cos x ^ 2 = cosh (x * I) ^ 2 - sinh (x * I) ^ 2"
+   ],
+   "goals_after": [],
+   "uses": [
+    "Complex.sinh",
+    "Complex.cos",
+    "Complex.sin",
+    "add_comm",
+    "Complex.I_sq",
+    "mul_neg_one",
+    "Complex",
+    "mul_pow",
+    "Complex.sinh_mul_I",
+    "Complex.cosh_mul_I",
+    "sub_neg_eq_add",
+    "Complex.cosh",
+    "Complex.I"
+   ]
+  },
+  {
+   "text": "cosh_mul_I,",
+   "line": 466,
+   "column": 19,
+   "depth": 1,
+   "goals_before": [
+    "x : ℂ\n⊢ sin x ^ 2 + cos x ^ 2 = cosh (x * I) ^ 2 - sinh (x * I) ^ 2"
+   ],
+   "goals_after": [
+    "x : ℂ\n⊢ sin x ^ 2 + cos x ^ 2 = cos x ^ 2 - sinh (x * I) ^ 2"
+   ],
+   "uses": []
+  },
+  {
+   "text": "sinh_mul_I,",
+   "line": 466,
+   "column": 31,
+   "depth": 1,
+   "goals_before": [
+    "x : ℂ\n⊢ sin x ^ 2 + cos x ^ 2 = cos x ^ 2 - sinh (x * I) ^ 2"
+   ],
+   "goals_after": [
+    "x : ℂ\n⊢ sin x ^ 2 + cos x ^ 2 = cos x ^ 2 - (sin x * I) ^ 2"
+   ],
+   "uses": []
+  },
+  {
+   "text": "mul_pow,",
+   "line": 466,
+   "column": 43,
+   "depth": 1,
+   "goals_before": [
+    "x : ℂ\n⊢ sin x ^ 2 + cos x ^ 2 = cos x ^ 2 - (sin x * I) ^ 2"
+   ],
+   "goals_after": [
+    "x : ℂ\n⊢ sin x ^ 2 + cos x ^ 2 = cos x ^ 2 - sin x ^ 2 * I ^ 2"
+   ],
+   "uses": []
+  },
+  {
+   "text": "I_sq,",
+   "line": 466,
+   "column": 52,
+   "depth": 1,
+   "goals_before": [
+    "x : ℂ\n⊢ sin x ^ 2 + cos x ^ 2 = cos x ^ 2 - sin x ^ 2 * I ^ 2"
+   ],
+   "goals_after": [
+    "x : ℂ\n⊢ sin x ^ 2 + cos x ^ 2 = cos x ^ 2 - sin x ^ 2 * -1"
+   ],
+   "uses": []
+  },
+  {
+   "text": "mul_neg_one,",
+   "line": 466,
+   "column": 58,
+   "depth": 1,
+   "goals_before": [
+    "x : ℂ\n⊢ sin x ^ 2 + cos x ^ 2 = cos x ^ 2 - sin x ^ 2 * -1"
+   ],
+   "goals_after": [
+    "x : ℂ\n⊢ sin x ^ 2 + cos x ^ 2 = cos x ^ 2 - -sin x ^ 2"
+   ],
+   "uses": []
+  },
+  {
+   "text": "sub_neg_eq_add,",
+   "line": 466,
+   "column": 71,
+   "depth": 1,
+   "goals_before": [
+    "x : ℂ\n⊢ sin x ^ 2 + cos x ^ 2 = cos x ^ 2 - -sin x ^ 2"
+   ],
+   "goals_after": [
+    "x : ℂ\n⊢ sin x ^ 2 + cos x ^ 2 = cos x ^ 2 + sin x ^ 2"
+   ],
+   "uses": []
+  },
+  {
+   "text": "add_comm",
+   "line": 466,
+   "column": 87,
+   "depth": 1,
+   "goals_before": [
+    "x : ℂ\n⊢ sin x ^ 2 + cos x ^ 2 = cos x ^ 2 + sin x ^ 2"
+   ],
+   "goals_after": [
+    "x : ℂ\n⊢ cos x ^ 2 + sin x ^ 2 = cos x ^ 2 + sin x ^ 2"
+   ],
+   "uses": []
+  },
+  {
+   "text": "rfl (attempted by rw after the last rule)",
+   "line": 466,
+   "column": 95,
+   "depth": 1,
+   "goals_before": [
+    "x : ℂ\n⊢ cos x ^ 2 + sin x ^ 2 = cos x ^ 2 + sin x ^ 2"
+   ],
+   "goals_after": [],
+   "uses": []
+  }
+ ],
+ "cited": [
+  "Complex",
+  "Complex.sin",
+  "Complex.cos",
+  "Complex.cosh",
+  "Complex.I",
+  "Complex.sinh",
+  "Complex.cosh_mul_I",
+  "Complex.sinh_mul_I",
+  "mul_pow",
+  "Complex.I_sq",
+  "mul_neg_one",
+  "sub_neg_eq_add",
+  "add_comm",
+  "Complex.cosh_sq_sub_sinh_sq"
+ ],
+ "lemmas": {
+  "Complex": {
+   "kind": "inductive",
+   "module": "Mathlib.Basic.Complex.Basic",
+   "name": "Complex",
+   "type": "Type"
+  },
+  "Complex.sin": {
+   "kind": "def",
+   "module": "Mathlib.Analysis.Complex.Trigonometric",
+   "name": "Complex.sin",
+   "type": "ℂ → ℂ"
+  },
+  "Complex.cos": {
+   "kind": "def",
+   "module": "Mathlib.Analysis.Complex.Trigonometric",
+   "name": "Complex.cos",
+   "type": "ℂ → ℂ"
+  },
+  "Complex.cosh": {
+   "kind": "def",
+   "module": "Mathlib.Analysis.Complex.Trigonometric",
+   "name": "Complex.cosh",
+   "type": "ℂ → ℂ"
+  },
+  "Complex.I": {
+   "kind": "def",
+   "module": "Mathlib.Basic.Complex.Basic",
+   "name": "Complex.I",
+   "type": "ℂ"
+  },
+  "Complex.sinh": {
+   "kind": "def",
+   "module": "Mathlib.Analysis.Complex.Trigonometric",
+   "name": "Complex.sinh",
+   "type": "ℂ → ℂ"
+  },
+  "Complex.cosh_mul_I": {
+   "kind": "theorem",
+   "module": "Mathlib.Analysis.Complex.Trigonometric",
+   "name": "Complex.cosh_mul_I",
+   "type": "∀ (x : ℂ), Complex.cosh (x * Complex.I) = Complex.cos x"
+  },
+  "Complex.sinh_mul_I": {
+   "kind": "theorem",
+   "module": "Mathlib.Analysis.Complex.Trigonometric",
+   "name": "Complex.sinh_mul_I",
+   "type": "∀ (x : ℂ), Complex.sinh (x * Complex.I) = Complex.sin x * Complex.I"
+  },
+  "mul_pow": {
+   "kind": "theorem",
+   "module": "Mathlib.Algebra.Group.Basic",
+   "name": "mul_pow",
+   "type": "∀ {M : Type u_4} [inst : CommMonoid M] (a b : M) (n : ℕ), (a * b) ^ n = a ^ n * b ^ n"
+  },
+  "Complex.I_sq": {
+   "kind": "theorem",
+   "module": "Mathlib.Basic.Complex.Basic",
+   "name": "Complex.I_sq",
+   "type": "Complex.I ^ 2 = -1"
+  },
+  "mul_neg_one": {
+   "kind": "theorem",
+   "module": "Mathlib.Algebra.Ring.Defs",
+   "name": "mul_neg_one",
+   "type": "∀ {α : Type u} [inst : MulOneClass α] [inst_1 : HasDistribNeg α] (a : α), a * -1 = -a"
+  },
+  "sub_neg_eq_add": {
+   "kind": "theorem",
+   "module": "Mathlib.Algebra.Group.Basic",
+   "name": "sub_neg_eq_add",
+   "type": "∀ {α : Type u_1} [inst : SubtractionMonoid α] (a b : α), a - -b = a + b"
+  },
+  "add_comm": {
+   "kind": "theorem",
+   "module": "Mathlib.Algebra.Group.Semigroup",
+   "name": "add_comm",
+   "type": "∀ {G : Type u_1} [inst : AddCommMagma G] (a b : G), a + b = b + a"
+  },
+  "Complex.cosh_sq_sub_sinh_sq": {
+   "kind": "theorem",
+   "module": "Mathlib.Analysis.Complex.Trigonometric",
+   "name": "Complex.cosh_sq_sub_sinh_sq",
+   "type": "∀ (x : ℂ), Complex.cosh x ^ 2 - Complex.sinh x ^ 2 = 1"
+  }
+ }
+}

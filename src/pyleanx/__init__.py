@@ -140,6 +140,7 @@ from .proofs import (  # noqa: E402
     use,
 )
 from .prose import Prose, prose  # noqa: E402
+from .reading import LeanProof, read_lean, read_proof  # noqa: E402
 from .render.lean import render_module
 from .serialize import theorem_from_canonical
 from .session import Goals, ProofSession, StepResult
@@ -151,6 +152,8 @@ from .terms import (  # noqa: E402
     finset_range,
     fun,
     integral,
+    lean_prop,
+    lean_term,
     norm,
     pair,
     smul,
@@ -211,10 +214,12 @@ __all__ = [
     "CrossSystemError", "theorem_from_canonical",
     # library declarations, infoview-style
     "infoview", "DeclView", "proof_graph", "ProofGraph", "explain", "Explanation",
+    # reading Lean proofs
+    "read_lean", "read_proof", "LeanProof",
     # general Lean vocabulary
     "Type", "LeanType", "Fn", "Prod", "Fin", "EuclideanSpace", "UNKNOWN", "var", "const", "app",
     "fun", "sum", "prod", "integral", "finset_range", "union", "pair", "field", "ascribe",
-    "smul", "norm",
+    "smul", "norm", "lean_term", "lean_prop",
     "define", "define_type", "structure", "mk",
     # structured proofs
     "auto", "have", "calc", "show", "obtain", "cases", "induction", "unfold", "ext", "proof",

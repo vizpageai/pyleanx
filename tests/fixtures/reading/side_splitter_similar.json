@@ -1,0 +1,746 @@
+{
+ "name": "side_splitter_similar",
+ "module": "",
+ "file": "<PyLeanX theorem>",
+ "first_line": 86,
+ "last_line": 158,
+ "statement": "∀ (A B C D E : EuclideanSpace ℝ (Fin 2)),\n  ¬Collinear ℝ {A, B, C} →\n    Wbtw ℝ A D B → Wbtw ℝ A E C → line[ℝ, D, E].Parallel line[ℝ, B, C] → dist A D / dist A B = dist A E / dist A C",
+ "source": "theorem side_splitter_similar (A B C D E : EuclideanSpace Real (Fin 2)) (hABC : ¬Collinear Real (insert A (insert B (singleton C)))) (hD : Wbtw Real A D B) (hE : Wbtw Real A E C) (hP : AffineSubspace.Parallel (affineSpan Real (insert D (singleton E))) (affineSpan Real (insert B (singleton C)))) :\n    dist A D / dist A B = dist A E / dist A C := by\n  have step1 : EuclideanGeometry.angle A B C = EuclideanGeometry.angle A D E := by\n      first\n        | assumption\n        | exact PyLeanX.Geometry.corresponding_angles\n        | (apply PyLeanX.Geometry.corresponding_angles; all_goals (first | assumption | rfl | fun_prop | positivity | linarith | (simp_all; done)))\n        | rfl\n        | ring1\n        | positivity\n        | fun_prop\n        | linarith [PyLeanX.Geometry.corresponding_angles]\n        | (norm_num [PyLeanX.Geometry.corresponding_angles]; done)\n        | (simp [PyLeanX.Geometry.corresponding_angles]; done)\n        | (simp [PyLeanX.Geometry.corresponding_angles]; ring1)\n        | nlinarith [PyLeanX.Geometry.corresponding_angles]\n        | (field_simp; ring1)\n        | (simp_all [PyLeanX.Geometry.corresponding_angles]; done)\n        | (aesop; done)\n        | (intros; first | assumption | exact PyLeanX.Geometry.corresponding_angles | (apply PyLeanX.Geometry.corresponding_angles; all_goals (first | assumption | rfl | fun_prop | positivity | linarith | (simp_all; done))) | rfl | ring1 | positivity | fun_prop | linarith [PyLeanX.Geometry.corresponding_angles] | (norm_num [PyLeanX.Geometry.corresponding_angles]; done) | (simp [PyLeanX.Geometry.corresponding_angles]; done) | (simp [PyLeanX.Geometry.corresponding_angles]; ring1) | nlinarith [PyLeanX.Geometry.corresponding_angles] | (field_simp; ring1) | (simp_all [PyLeanX.Geometry.corresponding_angles]; done) | (aesop; done))\n  have step2 : EuclideanGeometry.angle B C A = EuclideanGeometry.angle D E A := by\n      first\n        | assumption\n        | exact PyLeanX.Geometry.corresponding_angles_2\n        | (apply PyLeanX.Geometry.corresponding_angles_2; all_goals (first | assumption | rfl | fun_prop | positivity | linarith | (simp_all; done)))\n        | rfl\n        | ring1\n        | positivity\n        | fun_prop\n        | linarith [PyLeanX.Geometry.corresponding_angles_2]\n        | (norm_num [PyLeanX.Geometry.corresponding_angles_2]; done)\n        | (simp [PyLeanX.Geometry.corresponding_angles_2]; done)\n        | (simp [PyLeanX.Geometry.corresponding_angles_2]; ring1)\n        | nlinarith [PyLeanX.Geometry.corresponding_angles_2]\n        | (field_simp; ring1)\n        | (simp_all [PyLeanX.Geometry.corresponding_angles_2]; done)\n        | (aesop; done)\n        | (intros; first | assumption | exact PyLeanX.Geometry.corresponding_angles_2 | (apply PyLeanX.Geometry.corresponding_angles_2; all_goals (first | assumption | rfl | fun_prop | positivity | linarith | (simp_all; done))) | rfl | ring1 | positivity | fun_prop | linarith [PyLeanX.Geometry.corresponding_angles_2] | (norm_num [PyLeanX.Geometry.corresponding_angles_2]; done) | (simp [PyLeanX.Geometry.corresponding_angles_2]; done) | (simp [PyLeanX.Geometry.corresponding_angles_2]; ring1) | nlinarith [PyLeanX.Geometry.corresponding_angles_2] | (field_simp; ring1) | (simp_all [PyLeanX.Geometry.corresponding_angles_2]; done) | (aesop; done))\n  have step3 : Similar (Matrix.vecCons A (Matrix.vecCons B (Matrix.vecCons C Matrix.vecEmpty))) (Matrix.vecCons A (Matrix.vecCons D (Matrix.vecCons E Matrix.vecEmpty))) := by\n      first\n        | assumption\n        | exact EuclideanGeometry.similar_of_angle_angle\n        | (apply EuclideanGeometry.similar_of_angle_angle; all_goals (first | assumption | rfl | fun_prop | positivity | linarith | (simp_all; done)))\n        | rfl\n        | ring1\n        | positivity\n        | fun_prop\n        | linarith [EuclideanGeometry.similar_of_angle_angle]\n        | (norm_num [EuclideanGeometry.similar_of_angle_angle]; done)\n        | (simp [EuclideanGeometry.similar_of_angle_angle]; done)\n        | (simp [EuclideanGeometry.similar_of_angle_angle]; ring1)\n        | nlinarith [EuclideanGeometry.similar_of_angle_angle]\n        | (field_simp; ring1)\n        | (simp_all [EuclideanGeometry.similar_of_angle_angle]; done)\n        | (aesop; done)\n        | (intros; first | assumption | exact EuclideanGeometry.similar_of_angle_angle | (apply EuclideanGeometry.similar_of_angle_angle; all_goals (first | assumption | rfl | fun_prop | positivity | linarith | (simp_all; done))) | rfl | ring1 | positivity | fun_prop | linarith [EuclideanGeometry.similar_of_angle_angle] | (norm_num [EuclideanGeometry.similar_of_angle_angle]; done) | (simp [EuclideanGeometry.similar_of_angle_angle]; done) | (simp [EuclideanGeometry.similar_of_angle_angle]; ring1) | nlinarith [EuclideanGeometry.similar_of_angle_angle] | (field_simp; ring1) | (simp_all [EuclideanGeometry.similar_of_angle_angle]; done) | (aesop; done))\n  first\n    | assumption\n    | exact PyLeanX.Geometry.similar_sides\n    | (apply PyLeanX.Geometry.similar_sides; all_goals (first | assumption | rfl | fun_prop | positivity | linarith | (simp_all; done)))\n    | rfl\n    | ring1\n    | positivity\n    | fun_prop\n    | linarith [PyLeanX.Geometry.similar_sides]\n    | (norm_num [PyLeanX.Geometry.similar_sides]; done)\n    | (simp [PyLeanX.Geometry.similar_sides]; done)\n    | (simp [PyLeanX.Geometry.similar_sides]; ring1)\n    | nlinarith [PyLeanX.Geometry.similar_sides]\n    | (field_simp; ring1)\n    | (simp_all [PyLeanX.Geometry.similar_sides]; done)\n    | (aesop; done)\n    | (intros; first | assumption | exact PyLeanX.Geometry.similar_sides | (apply PyLeanX.Geometry.similar_sides; all_goals (first | assumption | rfl | fun_prop | positivity | linarith | (simp_all; done))) | rfl | ring1 | positivity | fun_prop | linarith [PyLeanX.Geometry.similar_sides] | (norm_num [PyLeanX.Geometry.similar_sides]; done) | (simp [PyLeanX.Geometry.similar_sides]; done) | (simp [PyLeanX.Geometry.similar_sides]; ring1) | nlinarith [PyLeanX.Geometry.similar_sides] | (field_simp; ring1) | (simp_all [PyLeanX.Geometry.similar_sides]; done) | (aesop; done))",
+ "exact": true,
+ "evidence": {
+  "package": "PyLeanX theorem",
+  "source_sha256": "1ffbef6f194d28465e4bd784a09c1ab7567b6412009f223d2f612fbee69ef688",
+  "axioms": [
+   "propext",
+   "Classical.choice",
+   "Quot.sound"
+  ],
+  "replay_errors": [],
+  "reason": ""
+ },
+ "steps": [
+  {
+   "text": "have step1 : EuclideanGeometry.angle A B C = EuclideanGeometry.angle A D E := by\n      first\n        | assumption\n        | exact PyLeanX.Geometry.corresponding_angles\n        | (apply PyLeanX.Geometry.corresponding_angles; all_goals (first | assumption | rfl | fun_prop | positivity | linarith | (simp_all; done)))\n        | rfl\n        | ring1\n        | positivity\n        | fun_prop\n        | linarith [PyLeanX.Geometry.corresponding_angles]\n        | (norm_num [PyLeanX.Geometry.corresponding_angles]; done)\n        | (simp [PyLeanX.Geometry.corresponding_angles]; done)\n        | (simp [PyLeanX.Geometry.corresponding_angles]; ring1)\n        | nlinarith [PyLeanX.Geometry.corresponding_angles]\n        | (field_simp; ring1)\n        | (simp_all [PyLeanX.Geometry.corresponding_angles]; done)\n        | (aesop; done)\n        | (intros; first | assumption | exact PyLeanX.Geometry.corresponding_angles | (apply PyLeanX.Geometry.corresponding_angles; all_goals (first | assumption | rfl | fun_prop | positivity | linarith | (simp_all; done))) | rfl | ring1 | positivity | fun_prop | linarith [PyLeanX.Geometry.corresponding_angles] | (norm_num [PyLeanX.Geometry.corresponding_angles]; done) | (simp [PyLeanX.Geometry.corresponding_angles]; done) | (simp [PyLeanX.Geometry.corresponding_angles]; ring1) | nlinarith [PyLeanX.Geometry.corresponding_angles] | (field_simp; ring1) | (simp_all [PyLeanX.Geometry.corresponding_angles]; done) | (aesop; done))",
+   "line": 88,
+   "column": 2,
+   "depth": 0,
+   "goals_before": [
+    "A B C D E : EuclideanSpace ℝ (Fin 2)\nhABC : ¬Collinear ℝ {A, B, C}\nhD : Wbtw ℝ A D B\nhE : Wbtw ℝ A E C\nhP : line[ℝ, D, E].Parallel line[ℝ, B, C]\n⊢ dist A D / dist A B = dist A E / dist A C"
+   ],
+   "goals_after": [
+    "A B C D E : EuclideanSpace ℝ (Fin 2)\nhABC : ¬Collinear ℝ {A, B, C}\nhD : Wbtw ℝ A D B\nhE : Wbtw ℝ A E C\nhP : line[ℝ, D, E].Parallel line[ℝ, B, C]\nstep1 : EuclideanGeometry.angle A B C = EuclideanGeometry.angle A D E\n⊢ dist A D / dist A B = dist A E / dist A C"
+   ],
+   "uses": [
+    "Real",
+    "EuclideanSpace",
+    "ENNReal",
+    "EuclideanGeometry.angle",
+    "PyLeanX.Geometry.corresponding_angles"
+   ]
+  },
+  {
+   "text": "first\n        | assumption\n        | exact PyLeanX.Geometry.corresponding_angles\n        | (apply PyLeanX.Geometry.corresponding_angles; all_goals (first | assumption | rfl | fun_prop | positivity | linarith | (simp_all; done)))\n        | rfl\n        | ring1\n        | positivity\n        | fun_prop\n        | linarith [PyLeanX.Geometry.corresponding_angles]\n        | (norm_num [PyLeanX.Geometry.corresponding_angles]; done)\n        | (simp [PyLeanX.Geometry.corresponding_angles]; done)\n        | (simp [PyLeanX.Geometry.corresponding_angles]; ring1)\n        | nlinarith [PyLeanX.Geometry.corresponding_angles]\n        | (field_simp; ring1)\n        | (simp_all [PyLeanX.Geometry.corresponding_angles]; done)\n        | (aesop; done)\n        | (intros; first | assumption | exact PyLeanX.Geometry.corresponding_angles | (apply PyLeanX.Geometry.corresponding_angles; all_goals (first | assumption | rfl | fun_prop | positivity | linarith | (simp_all; done))) | rfl | ring1 | positivity | fun_prop | linarith [PyLeanX.Geometry.corresponding_angles] | (norm_num [PyLeanX.Geometry.corresponding_angles]; done) | (simp [PyLeanX.Geometry.corresponding_angles]; done) | (simp [PyLeanX.Geometry.corresponding_angles]; ring1) | nlinarith [PyLeanX.Geometry.corresponding_angles] | (field_simp; ring1) | (simp_all [PyLeanX.Geometry.corresponding_angles]; done) | (aesop; done))",
+   "line": 89,
+   "column": 6,
+   "depth": 1,
+   "goals_before": [
+    "A B C D E : EuclideanSpace ℝ (Fin 2)\nhABC : ¬Collinear ℝ {A, B, C}\nhD : Wbtw ℝ A D B\nhE : Wbtw ℝ A E C\nhP : line[ℝ, D, E].Parallel line[ℝ, B, C]\n⊢ EuclideanGeometry.angle A B C = EuclideanGeometry.angle A D E"
+   ],
+   "goals_after": [],
+   "uses": [
+    "Real",
+    "EuclideanSpace",
+    "ENNReal",
+    "PyLeanX.Geometry.corresponding_angles"
+   ]
+  },
+  {
+   "text": "assumption",
+   "line": 90,
+   "column": 10,
+   "depth": 2,
+   "goals_before": [
+    "A B C D E : EuclideanSpace ℝ (Fin 2)\nhABC : ¬Collinear ℝ {A, B, C}\nhD : Wbtw ℝ A D B\nhE : Wbtw ℝ A E C\nhP : line[ℝ, D, E].Parallel line[ℝ, B, C]\n⊢ EuclideanGeometry.angle A B C = EuclideanGeometry.angle A D E"
+   ],
+   "goals_after": [
+    "A B C D E : EuclideanSpace ℝ (Fin 2)\nhABC : ¬Collinear ℝ {A, B, C}\nhD : Wbtw ℝ A D B\nhE : Wbtw ℝ A E C\nhP : line[ℝ, D, E].Parallel line[ℝ, B, C]\n⊢ EuclideanGeometry.angle A B C = EuclideanGeometry.angle A D E"
+   ],
+   "uses": []
+  },
+  {
+   "text": "exact PyLeanX.Geometry.corresponding_angles",
+   "line": 91,
+   "column": 10,
+   "depth": 2,
+   "goals_before": [
+    "A B C D E : EuclideanSpace ℝ (Fin 2)\nhABC : ¬Collinear ℝ {A, B, C}\nhD : Wbtw ℝ A D B\nhE : Wbtw ℝ A E C\nhP : line[ℝ, D, E].Parallel line[ℝ, B, C]\n⊢ EuclideanGeometry.angle A B C = EuclideanGeometry.angle A D E"
+   ],
+   "goals_after": [
+    "A B C D E : EuclideanSpace ℝ (Fin 2)\nhABC : ¬Collinear ℝ {A, B, C}\nhD : Wbtw ℝ A D B\nhE : Wbtw ℝ A E C\nhP : line[ℝ, D, E].Parallel line[ℝ, B, C]\n⊢ EuclideanGeometry.angle A B C = EuclideanGeometry.angle A D E"
+   ],
+   "uses": []
+  },
+  {
+   "text": "(apply PyLeanX.Geometry.corresponding_angles; all_goals (first | assumption | rfl | fun_prop | positivity | linarith | (simp_all; done)))",
+   "line": 92,
+   "column": 10,
+   "depth": 2,
+   "goals_before": [
+    "A B C D E : EuclideanSpace ℝ (Fin 2)\nhABC : ¬Collinear ℝ {A, B, C}\nhD : Wbtw ℝ A D B\nhE : Wbtw ℝ A E C\nhP : line[ℝ, D, E].Parallel line[ℝ, B, C]\n⊢ EuclideanGeometry.angle A B C = EuclideanGeometry.angle A D E"
+   ],
+   "goals_after": [],
+   "uses": []
+  },
+  {
+   "text": "apply PyLeanX.Geometry.corresponding_angles",
+   "line": 92,
+   "column": 11,
+   "depth": 3,
+   "goals_before": [
+    "A B C D E : EuclideanSpace ℝ (Fin 2)\nhABC : ¬Collinear ℝ {A, B, C}\nhD : Wbtw ℝ A D B\nhE : Wbtw ℝ A E C\nhP : line[ℝ, D, E].Parallel line[ℝ, B, C]\n⊢ EuclideanGeometry.angle A B C = EuclideanGeometry.angle A D E"
+   ],
+   "goals_after": [
+    "case hABC\nA B C D E : EuclideanSpace ℝ (Fin 2)\nhABC : ¬Collinear ℝ {A, B, C}\nhD : Wbtw ℝ A D B\nhE : Wbtw ℝ A E C\nhP : line[ℝ, D, E].Parallel line[ℝ, B, C]\n⊢ ¬Collinear ℝ {A, B, C}",
+    "case hD\nA B C D E : EuclideanSpace ℝ (Fin 2)\nhABC : ¬Collinear ℝ {A, B, C}\nhD : Wbtw ℝ A D B\nhE : Wbtw ℝ A E C\nhP : line[ℝ, D, E].Parallel line[ℝ, B, C]\n⊢ Wbtw ℝ A D B",
+    "case hE\nA B C D E : EuclideanSpace ℝ (Fin 2)\nhABC : ¬Collinear ℝ {A, B, C}\nhD : Wbtw ℝ A D B\nhE : Wbtw ℝ A E C\nhP : line[ℝ, D, E].Parallel line[ℝ, B, C]\n⊢ Wbtw ℝ A E C",
+    "case hP\nA B C D E : EuclideanSpace ℝ (Fin 2)\nhABC : ¬Collinear ℝ {A, B, C}\nhD : Wbtw ℝ A D B\nhE : Wbtw ℝ A E C\nhP : line[ℝ, D, E].Parallel line[ℝ, B, C]\n⊢ line[ℝ, D, E].Parallel line[ℝ, B, C]"
+   ],
+   "uses": [
+    "Real",
+    "EuclideanSpace",
+    "ENNReal",
+    "PyLeanX.Geometry.corresponding_angles"
+   ]
+  },
+  {
+   "text": ";",
+   "line": 92,
+   "column": 54,
+   "depth": 3,
+   "goals_before": [
+    "case hABC\nA B C D E : EuclideanSpace ℝ (Fin 2)\nhABC : ¬Collinear ℝ {A, B, C}\nhD : Wbtw ℝ A D B\nhE : Wbtw ℝ A E C\nhP : line[ℝ, D, E].Parallel line[ℝ, B, C]\n⊢ ¬Collinear ℝ {A, B, C}",
+    "case hD\nA B C D E : EuclideanSpace ℝ (Fin 2)\nhABC : ¬Collinear ℝ {A, B, C}\nhD : Wbtw ℝ A D B\nhE : Wbtw ℝ A E C\nhP : line[ℝ, D, E].Parallel line[ℝ, B, C]\n⊢ Wbtw ℝ A D B",
+    "case hE\nA B C D E : EuclideanSpace ℝ (Fin 2)\nhABC : ¬Collinear ℝ {A, B, C}\nhD : Wbtw ℝ A D B\nhE : Wbtw ℝ A E C\nhP : line[ℝ, D, E].Parallel line[ℝ, B, C]\n⊢ Wbtw ℝ A E C",
+    "case hP\nA B C D E : EuclideanSpace ℝ (Fin 2)\nhABC : ¬Collinear ℝ {A, B, C}\nhD : Wbtw ℝ A D B\nhE : Wbtw ℝ A E C\nhP : line[ℝ, D, E].Parallel line[ℝ, B, C]\n⊢ line[ℝ, D, E].Parallel line[ℝ, B, C]"
+   ],
+   "goals_after": [
+    "case hABC\nA B C D E : EuclideanSpace ℝ (Fin 2)\nhABC : ¬Collinear ℝ {A, B, C}\nhD : Wbtw ℝ A D B\nhE : Wbtw ℝ A E C\nhP : line[ℝ, D, E].Parallel line[ℝ, B, C]\n⊢ ¬Collinear ℝ {A, B, C}",
+    "case hD\nA B C D E : EuclideanSpace ℝ (Fin 2)\nhABC : ¬Collinear ℝ {A, B, C}\nhD : Wbtw ℝ A D B\nhE : Wbtw ℝ A E C\nhP : line[ℝ, D, E].Parallel line[ℝ, B, C]\n⊢ Wbtw ℝ A D B",
+    "case hE\nA B C D E : EuclideanSpace ℝ (Fin 2)\nhABC : ¬Collinear ℝ {A, B, C}\nhD : Wbtw ℝ A D B\nhE : Wbtw ℝ A E C\nhP : line[ℝ, D, E].Parallel line[ℝ, B, C]\n⊢ Wbtw ℝ A E C",
+    "case hP\nA B C D E : EuclideanSpace ℝ (Fin 2)\nhABC : ¬Collinear ℝ {A, B, C}\nhD : Wbtw ℝ A D B\nhE : Wbtw ℝ A E C\nhP : line[ℝ, D, E].Parallel line[ℝ, B, C]\n⊢ line[ℝ, D, E].Parallel line[ℝ, B, C]"
+   ],
+   "uses": []
+  },
+  {
+   "text": "all_goals (first | assumption | rfl | fun_prop | positivity | linarith | (simp_all; done))",
+   "line": 92,
+   "column": 56,
+   "depth": 3,
+   "goals_before": [
+    "case hABC\nA B C D E : EuclideanSpace ℝ (Fin 2)\nhABC : ¬Collinear ℝ {A, B, C}\nhD : Wbtw ℝ A D B\nhE : Wbtw ℝ A E C\nhP : line[ℝ, D, E].Parallel line[ℝ, B, C]\n⊢ ¬Collinear ℝ {A, B, C}",
+    "case hD\nA B C D E : EuclideanSpace ℝ (Fin 2)\nhABC : ¬Collinear ℝ {A, B, C}\nhD : Wbtw ℝ A D B\nhE : Wbtw ℝ A E C\nhP : line[ℝ, D, E].Parallel line[ℝ, B, C]\n⊢ Wbtw ℝ A D B",
+    "case hE\nA B C D E : EuclideanSpace ℝ (Fin 2)\nhABC : ¬Collinear ℝ {A, B, C}\nhD : Wbtw ℝ A D B\nhE : Wbtw ℝ A E C\nhP : line[ℝ, D, E].Parallel line[ℝ, B, C]\n⊢ Wbtw ℝ A E C",
+    "case hP\nA B C D E : EuclideanSpace ℝ (Fin 2)\nhABC : ¬Collinear ℝ {A, B, C}\nhD : Wbtw ℝ A D B\nhE : Wbtw ℝ A E C\nhP : line[ℝ, D, E].Parallel line[ℝ, B, C]\n⊢ line[ℝ, D, E].Parallel line[ℝ, B, C]"
+   ],
+   "goals_after": [],
+   "uses": []
+  },
+  {
+   "text": "(first | assumption | rfl | fun_prop | positivity | linarith | (simp_all; done))",
+   "line": 92,
+   "column": 66,
+   "depth": 4,
+   "goals_before": [
+    "case hABC\nA B C D E : EuclideanSpace ℝ (Fin 2)\nhABC : ¬Collinear ℝ {A, B, C}\nhD : Wbtw ℝ A D B\nhE : Wbtw ℝ A E C\nhP : line[ℝ, D, E].Parallel line[ℝ, B, C]\n⊢ ¬Collinear ℝ {A, B, C}"
+   ],
+   "goals_after": [],
+   "uses": []
+  },
+  {
+   "text": "first | assumption | rfl | fun_prop | positivity | linarith | (simp_all; done)",
+   "line": 92,
+   "column": 67,
+   "depth": 5,
+   "goals_before": [
+    "case hABC\nA B C D E : EuclideanSpace ℝ (Fin 2)\nhABC : ¬Collinear ℝ {A, B, C}\nhD : Wbtw ℝ A D B\nhE : Wbtw ℝ A E C\nhP : line[ℝ, D, E].Parallel line[ℝ, B, C]\n⊢ ¬Collinear ℝ {A, B, C}"
+   ],
+   "goals_after": [],
+   "uses": []
+  },
+  {
+   "text": "assumption",
+   "line": 92,
+   "column": 75,
+   "depth": 6,
+   "goals_before": [
+    "case hABC\nA B C D E : EuclideanSpace ℝ (Fin 2)\nhABC : ¬Collinear ℝ {A, B, C}\nhD : Wbtw ℝ A D B\nhE : Wbtw ℝ A E C\nhP : line[ℝ, D, E].Parallel line[ℝ, B, C]\n⊢ ¬Collinear ℝ {A, B, C}"
+   ],
+   "goals_after": [],
+   "uses": []
+  },
+  {
+   "text": "have step2 : EuclideanGeometry.angle B C A = EuclideanGeometry.angle D E A := by\n      first\n        | assumption\n        | exact PyLeanX.Geometry.corresponding_angles_2\n        | (apply PyLeanX.Geometry.corresponding_angles_2; all_goals (first | assumption | rfl | fun_prop | positivity | linarith | (simp_all; done)))\n        | rfl\n        | ring1\n        | positivity\n        | fun_prop\n        | linarith [PyLeanX.Geometry.corresponding_angles_2]\n        | (norm_num [PyLeanX.Geometry.corresponding_angles_2]; done)\n        | (simp [PyLeanX.Geometry.corresponding_angles_2]; done)\n        | (simp [PyLeanX.Geometry.corresponding_angles_2]; ring1)\n        | nlinarith [PyLeanX.Geometry.corresponding_angles_2]\n        | (field_simp; ring1)\n        | (simp_all [PyLeanX.Geometry.corresponding_angles_2]; done)\n        | (aesop; done)\n        | (intros; first | assumption | exact PyLeanX.Geometry.corresponding_angles_2 | (apply PyLeanX.Geometry.corresponding_angles_2; all_goals (first | assumption | rfl | fun_prop | positivity | linarith | (simp_all; done))) | rfl | ring1 | positivity | fun_prop | linarith [PyLeanX.Geometry.corresponding_angles_2] | (norm_num [PyLeanX.Geometry.corresponding_angles_2]; done) | (simp [PyLeanX.Geometry.corresponding_angles_2]; done) | (simp [PyLeanX.Geometry.corresponding_angles_2]; ring1) | nlinarith [PyLeanX.Geometry.corresponding_angles_2] | (field_simp; ring1) | (simp_all [PyLeanX.Geometry.corresponding_angles_2]; done) | (aesop; done))",
+   "line": 106,
+   "column": 2,
+   "depth": 0,
+   "goals_before": [
+    "A B C D E : EuclideanSpace ℝ (Fin 2)\nhABC : ¬Collinear ℝ {A, B, C}\nhD : Wbtw ℝ A D B\nhE : Wbtw ℝ A E C\nhP : line[ℝ, D, E].Parallel line[ℝ, B, C]\nstep1 : EuclideanGeometry.angle A B C = EuclideanGeometry.angle A D E\n⊢ dist A D / dist A B = dist A E / dist A C"
+   ],
+   "goals_after": [
+    "A B C D E : EuclideanSpace ℝ (Fin 2)\nhABC : ¬Collinear ℝ {A, B, C}\nhD : Wbtw ℝ A D B\nhE : Wbtw ℝ A E C\nhP : line[ℝ, D, E].Parallel line[ℝ, B, C]\nstep1 : EuclideanGeometry.angle A B C = EuclideanGeometry.angle A D E\nstep2 : EuclideanGeometry.angle B C A = EuclideanGeometry.angle D E A\n⊢ dist A D / dist A B = dist A E / dist A C"
+   ],
+   "uses": [
+    "Real",
+    "EuclideanSpace",
+    "ENNReal",
+    "PyLeanX.Geometry.corresponding_angles_2",
+    "EuclideanGeometry.angle"
+   ]
+  },
+  {
+   "text": "first\n        | assumption\n        | exact PyLeanX.Geometry.corresponding_angles_2\n        | (apply PyLeanX.Geometry.corresponding_angles_2; all_goals (first | assumption | rfl | fun_prop | positivity | linarith | (simp_all; done)))\n        | rfl\n        | ring1\n        | positivity\n        | fun_prop\n        | linarith [PyLeanX.Geometry.corresponding_angles_2]\n        | (norm_num [PyLeanX.Geometry.corresponding_angles_2]; done)\n        | (simp [PyLeanX.Geometry.corresponding_angles_2]; done)\n        | (simp [PyLeanX.Geometry.corresponding_angles_2]; ring1)\n        | nlinarith [PyLeanX.Geometry.corresponding_angles_2]\n        | (field_simp; ring1)\n        | (simp_all [PyLeanX.Geometry.corresponding_angles_2]; done)\n        | (aesop; done)\n        | (intros; first | assumption | exact PyLeanX.Geometry.corresponding_angles_2 | (apply PyLeanX.Geometry.corresponding_angles_2; all_goals (first | assumption | rfl | fun_prop | positivity | linarith | (simp_all; done))) | rfl | ring1 | positivity | fun_prop | linarith [PyLeanX.Geometry.corresponding_angles_2] | (norm_num [PyLeanX.Geometry.corresponding_angles_2]; done) | (simp [PyLeanX.Geometry.corresponding_angles_2]; done) | (simp [PyLeanX.Geometry.corresponding_angles_2]; ring1) | nlinarith [PyLeanX.Geometry.corresponding_angles_2] | (field_simp; ring1) | (simp_all [PyLeanX.Geometry.corresponding_angles_2]; done) | (aesop; done))",
+   "line": 107,
+   "column": 6,
+   "depth": 1,
+   "goals_before": [
+    "A B C D E : EuclideanSpace ℝ (Fin 2)\nhABC : ¬Collinear ℝ {A, B, C}\nhD : Wbtw ℝ A D B\nhE : Wbtw ℝ A E C\nhP : line[ℝ, D, E].Parallel line[ℝ, B, C]\nstep1 : EuclideanGeometry.angle A B C = EuclideanGeometry.angle A D E\n⊢ EuclideanGeometry.angle B C A = EuclideanGeometry.angle D E A"
+   ],
+   "goals_after": [],
+   "uses": [
+    "Real",
+    "EuclideanSpace",
+    "ENNReal",
+    "PyLeanX.Geometry.corresponding_angles_2"
+   ]
+  },
+  {
+   "text": "assumption",
+   "line": 108,
+   "column": 10,
+   "depth": 2,
+   "goals_before": [
+    "A B C D E : EuclideanSpace ℝ (Fin 2)\nhABC : ¬Collinear ℝ {A, B, C}\nhD : Wbtw ℝ A D B\nhE : Wbtw ℝ A E C\nhP : line[ℝ, D, E].Parallel line[ℝ, B, C]\nstep1 : EuclideanGeometry.angle A B C = EuclideanGeometry.angle A D E\n⊢ EuclideanGeometry.angle B C A = EuclideanGeometry.angle D E A"
+   ],
+   "goals_after": [
+    "A B C D E : EuclideanSpace ℝ (Fin 2)\nhABC : ¬Collinear ℝ {A, B, C}\nhD : Wbtw ℝ A D B\nhE : Wbtw ℝ A E C\nhP : line[ℝ, D, E].Parallel line[ℝ, B, C]\nstep1 : EuclideanGeometry.angle A B C = EuclideanGeometry.angle A D E\n⊢ EuclideanGeometry.angle B C A = EuclideanGeometry.angle D E A"
+   ],
+   "uses": []
+  },
+  {
+   "text": "exact PyLeanX.Geometry.corresponding_angles_2",
+   "line": 109,
+   "column": 10,
+   "depth": 2,
+   "goals_before": [
+    "A B C D E : EuclideanSpace ℝ (Fin 2)\nhABC : ¬Collinear ℝ {A, B, C}\nhD : Wbtw ℝ A D B\nhE : Wbtw ℝ A E C\nhP : line[ℝ, D, E].Parallel line[ℝ, B, C]\nstep1 : EuclideanGeometry.angle A B C = EuclideanGeometry.angle A D E\n⊢ EuclideanGeometry.angle B C A = EuclideanGeometry.angle D E A"
+   ],
+   "goals_after": [
+    "A B C D E : EuclideanSpace ℝ (Fin 2)\nhABC : ¬Collinear ℝ {A, B, C}\nhD : Wbtw ℝ A D B\nhE : Wbtw ℝ A E C\nhP : line[ℝ, D, E].Parallel line[ℝ, B, C]\nstep1 : EuclideanGeometry.angle A B C = EuclideanGeometry.angle A D E\n⊢ EuclideanGeometry.angle B C A = EuclideanGeometry.angle D E A"
+   ],
+   "uses": []
+  },
+  {
+   "text": "(apply PyLeanX.Geometry.corresponding_angles_2; all_goals (first | assumption | rfl | fun_prop | positivity | linarith | (simp_all; done)))",
+   "line": 110,
+   "column": 10,
+   "depth": 2,
+   "goals_before": [
+    "A B C D E : EuclideanSpace ℝ (Fin 2)\nhABC : ¬Collinear ℝ {A, B, C}\nhD : Wbtw ℝ A D B\nhE : Wbtw ℝ A E C\nhP : line[ℝ, D, E].Parallel line[ℝ, B, C]\nstep1 : EuclideanGeometry.angle A B C = EuclideanGeometry.angle A D E\n⊢ EuclideanGeometry.angle B C A = EuclideanGeometry.angle D E A"
+   ],
+   "goals_after": [],
+   "uses": []
+  },
+  {
+   "text": "apply PyLeanX.Geometry.corresponding_angles_2",
+   "line": 110,
+   "column": 11,
+   "depth": 3,
+   "goals_before": [
+    "A B C D E : EuclideanSpace ℝ (Fin 2)\nhABC : ¬Collinear ℝ {A, B, C}\nhD : Wbtw ℝ A D B\nhE : Wbtw ℝ A E C\nhP : line[ℝ, D, E].Parallel line[ℝ, B, C]\nstep1 : EuclideanGeometry.angle A B C = EuclideanGeometry.angle A D E\n⊢ EuclideanGeometry.angle B C A = EuclideanGeometry.angle D E A"
+   ],
+   "goals_after": [
+    "case hABC\nA B C D E : EuclideanSpace ℝ (Fin 2)\nhABC : ¬Collinear ℝ {A, B, C}\nhD : Wbtw ℝ A D B\nhE : Wbtw ℝ A E C\nhP : line[ℝ, D, E].Parallel line[ℝ, B, C]\nstep1 : EuclideanGeometry.angle A B C = EuclideanGeometry.angle A D E\n⊢ ¬Collinear ℝ {A, B, C}",
+    "case hD\nA B C D E : EuclideanSpace ℝ (Fin 2)\nhABC : ¬Collinear ℝ {A, B, C}\nhD : Wbtw ℝ A D B\nhE : Wbtw ℝ A E C\nhP : line[ℝ, D, E].Parallel line[ℝ, B, C]\nstep1 : EuclideanGeometry.angle A B C = EuclideanGeometry.angle A D E\n⊢ Wbtw ℝ A D B",
+    "case hE\nA B C D E : EuclideanSpace ℝ (Fin 2)\nhABC : ¬Collinear ℝ {A, B, C}\nhD : Wbtw ℝ A D B\nhE : Wbtw ℝ A E C\nhP : line[ℝ, D, E].Parallel line[ℝ, B, C]\nstep1 : EuclideanGeometry.angle A B C = EuclideanGeometry.angle A D E\n⊢ Wbtw ℝ A E C",
+    "case hP\nA B C D E : EuclideanSpace ℝ (Fin 2)\nhABC : ¬Collinear ℝ {A, B, C}\nhD : Wbtw ℝ A D B\nhE : Wbtw ℝ A E C\nhP : line[ℝ, D, E].Parallel line[ℝ, B, C]\nstep1 : EuclideanGeometry.angle A B C = EuclideanGeometry.angle A D E\n⊢ line[ℝ, D, E].Parallel line[ℝ, B, C]"
+   ],
+   "uses": [
+    "Real",
+    "EuclideanSpace",
+    "ENNReal",
+    "PyLeanX.Geometry.corresponding_angles_2"
+   ]
+  },
+  {
+   "text": ";",
+   "line": 110,
+   "column": 56,
+   "depth": 3,
+   "goals_before": [
+    "case hABC\nA B C D E : EuclideanSpace ℝ (Fin 2)\nhABC : ¬Collinear ℝ {A, B, C}\nhD : Wbtw ℝ A D B\nhE : Wbtw ℝ A E C\nhP : line[ℝ, D, E].Parallel line[ℝ, B, C]\nstep1 : EuclideanGeometry.angle A B C = EuclideanGeometry.angle A D E\n⊢ ¬Collinear ℝ {A, B, C}",
+    "case hD\nA B C D E : EuclideanSpace ℝ (Fin 2)\nhABC : ¬Collinear ℝ {A, B, C}\nhD : Wbtw ℝ A D B\nhE : Wbtw ℝ A E C\nhP : line[ℝ, D, E].Parallel line[ℝ, B, C]\nstep1 : EuclideanGeometry.angle A B C = EuclideanGeometry.angle A D E\n⊢ Wbtw ℝ A D B",
+    "case hE\nA B C D E : EuclideanSpace ℝ (Fin 2)\nhABC : ¬Collinear ℝ {A, B, C}\nhD : Wbtw ℝ A D B\nhE : Wbtw ℝ A E C\nhP : line[ℝ, D, E].Parallel line[ℝ, B, C]\nstep1 : EuclideanGeometry.angle A B C = EuclideanGeometry.angle A D E\n⊢ Wbtw ℝ A E C",
+    "case hP\nA B C D E : EuclideanSpace ℝ (Fin 2)\nhABC : ¬Collinear ℝ {A, B, C}\nhD : Wbtw ℝ A D B\nhE : Wbtw ℝ A E C\nhP : line[ℝ, D, E].Parallel line[ℝ, B, C]\nstep1 : EuclideanGeometry.angle A B C = EuclideanGeometry.angle A D E\n⊢ line[ℝ, D, E].Parallel line[ℝ, B, C]"
+   ],
+   "goals_after": [
+    "case hABC\nA B C D E : EuclideanSpace ℝ (Fin 2)\nhABC : ¬Collinear ℝ {A, B, C}\nhD : Wbtw ℝ A D B\nhE : Wbtw ℝ A E C\nhP : line[ℝ, D, E].Parallel line[ℝ, B, C]\nstep1 : EuclideanGeometry.angle A B C = EuclideanGeometry.angle A D E\n⊢ ¬Collinear ℝ {A, B, C}",
+    "case hD\nA B C D E : EuclideanSpace ℝ (Fin 2)\nhABC : ¬Collinear ℝ {A, B, C}\nhD : Wbtw ℝ A D B\nhE : Wbtw ℝ A E C\nhP : line[ℝ, D, E].Parallel line[ℝ, B, C]\nstep1 : EuclideanGeometry.angle A B C = EuclideanGeometry.angle A D E\n⊢ Wbtw ℝ A D B",
+    "case hE\nA B C D E : EuclideanSpace ℝ (Fin 2)\nhABC : ¬Collinear ℝ {A, B, C}\nhD : Wbtw ℝ A D B\nhE : Wbtw ℝ A E C\nhP : line[ℝ, D, E].Parallel line[ℝ, B, C]\nstep1 : EuclideanGeometry.angle A B C = EuclideanGeometry.angle A D E\n⊢ Wbtw ℝ A E C",
+    "case hP\nA B C D E : EuclideanSpace ℝ (Fin 2)\nhABC : ¬Collinear ℝ {A, B, C}\nhD : Wbtw ℝ A D B\nhE : Wbtw ℝ A E C\nhP : line[ℝ, D, E].Parallel line[ℝ, B, C]\nstep1 : EuclideanGeometry.angle A B C = EuclideanGeometry.angle A D E\n⊢ line[ℝ, D, E].Parallel line[ℝ, B, C]"
+   ],
+   "uses": []
+  },
+  {
+   "text": "all_goals (first | assumption | rfl | fun_prop | positivity | linarith | (simp_all; done))",
+   "line": 110,
+   "column": 58,
+   "depth": 3,
+   "goals_before": [
+    "case hABC\nA B C D E : EuclideanSpace ℝ (Fin 2)\nhABC : ¬Collinear ℝ {A, B, C}\nhD : Wbtw ℝ A D B\nhE : Wbtw ℝ A E C\nhP : line[ℝ, D, E].Parallel line[ℝ, B, C]\nstep1 : EuclideanGeometry.angle A B C = EuclideanGeometry.angle A D E\n⊢ ¬Collinear ℝ {A, B, C}",
+    "case hD\nA B C D E : EuclideanSpace ℝ (Fin 2)\nhABC : ¬Collinear ℝ {A, B, C}\nhD : Wbtw ℝ A D B\nhE : Wbtw ℝ A E C\nhP : line[ℝ, D, E].Parallel line[ℝ, B, C]\nstep1 : EuclideanGeometry.angle A B C = EuclideanGeometry.angle A D E\n⊢ Wbtw ℝ A D B",
+    "case hE\nA B C D E : EuclideanSpace ℝ (Fin 2)\nhABC : ¬Collinear ℝ {A, B, C}\nhD : Wbtw ℝ A D B\nhE : Wbtw ℝ A E C\nhP : line[ℝ, D, E].Parallel line[ℝ, B, C]\nstep1 : EuclideanGeometry.angle A B C = EuclideanGeometry.angle A D E\n⊢ Wbtw ℝ A E C",
+    "case hP\nA B C D E : EuclideanSpace ℝ (Fin 2)\nhABC : ¬Collinear ℝ {A, B, C}\nhD : Wbtw ℝ A D B\nhE : Wbtw ℝ A E C\nhP : line[ℝ, D, E].Parallel line[ℝ, B, C]\nstep1 : EuclideanGeometry.angle A B C = EuclideanGeometry.angle A D E\n⊢ line[ℝ, D, E].Parallel line[ℝ, B, C]"
+   ],
+   "goals_after": [],
+   "uses": []
+  },
+  {
+   "text": "(first | assumption | rfl | fun_prop | positivity | linarith | (simp_all; done))",
+   "line": 110,
+   "column": 68,
+   "depth": 4,
+   "goals_before": [
+    "case hABC\nA B C D E : EuclideanSpace ℝ (Fin 2)\nhABC : ¬Collinear ℝ {A, B, C}\nhD : Wbtw ℝ A D B\nhE : Wbtw ℝ A E C\nhP : line[ℝ, D, E].Parallel line[ℝ, B, C]\nstep1 : EuclideanGeometry.angle A B C = EuclideanGeometry.angle A D E\n⊢ ¬Collinear ℝ {A, B, C}"
+   ],
+   "goals_after": [],
+   "uses": []
+  },
+  {
+   "text": "first | assumption | rfl | fun_prop | positivity | linarith | (simp_all; done)",
+   "line": 110,
+   "column": 69,
+   "depth": 5,
+   "goals_before": [
+    "case hABC\nA B C D E : EuclideanSpace ℝ (Fin 2)\nhABC : ¬Collinear ℝ {A, B, C}\nhD : Wbtw ℝ A D B\nhE : Wbtw ℝ A E C\nhP : line[ℝ, D, E].Parallel line[ℝ, B, C]\nstep1 : EuclideanGeometry.angle A B C = EuclideanGeometry.angle A D E\n⊢ ¬Collinear ℝ {A, B, C}"
+   ],
+   "goals_after": [],
+   "uses": []
+  },
+  {
+   "text": "assumption",
+   "line": 110,
+   "column": 77,
+   "depth": 6,
+   "goals_before": [
+    "case hABC\nA B C D E : EuclideanSpace ℝ (Fin 2)\nhABC : ¬Collinear ℝ {A, B, C}\nhD : Wbtw ℝ A D B\nhE : Wbtw ℝ A E C\nhP : line[ℝ, D, E].Parallel line[ℝ, B, C]\nstep1 : EuclideanGeometry.angle A B C = EuclideanGeometry.angle A D E\n⊢ ¬Collinear ℝ {A, B, C}"
+   ],
+   "goals_after": [],
+   "uses": []
+  },
+  {
+   "text": "have step3 : Similar (Matrix.vecCons A (Matrix.vecCons B (Matrix.vecCons C Matrix.vecEmpty))) (Matrix.vecCons A (Matrix.vecCons D (Matrix.vecCons E Matrix.vecEmpty))) := by\n      first\n        | assumption\n        | exact EuclideanGeometry.similar_of_angle_angle\n        | (apply EuclideanGeometry.similar_of_angle_angle; all_goals (first | assumption | rfl | fun_prop | positivity | linarith | (simp_all; done)))\n        | rfl\n        | ring1\n        | positivity\n        | fun_prop\n        | linarith [EuclideanGeometry.similar_of_angle_angle]\n        | (norm_num [EuclideanGeometry.similar_of_angle_angle]; done)\n        | (simp [EuclideanGeometry.similar_of_angle_angle]; done)\n        | (simp [EuclideanGeometry.similar_of_angle_angle]; ring1)\n        | nlinarith [EuclideanGeometry.similar_of_angle_angle]\n        | (field_simp; ring1)\n        | (simp_all [EuclideanGeometry.similar_of_angle_angle]; done)\n        | (aesop; done)\n        | (intros; first | assumption | exact EuclideanGeometry.similar_of_angle_angle | (apply EuclideanGeometry.similar_of_angle_angle; all_goals (first | assumption | rfl | fun_prop | positivity | linarith | (simp_all; done))) | rfl | ring1 | positivity | fun_prop | linarith [EuclideanGeometry.similar_of_angle_angle] | (norm_num [EuclideanGeometry.similar_of_angle_angle]; done) | (simp [EuclideanGeometry.similar_of_angle_angle]; done) | (simp [EuclideanGeometry.similar_of_angle_angle]; ring1) | nlinarith [EuclideanGeometry.similar_of_angle_angle] | (field_simp; ring1) | (simp_all [EuclideanGeometry.similar_of_angle_angle]; done) | (aesop; done))",
+   "line": 124,
+   "column": 2,
+   "depth": 0,
+   "goals_before": [
+    "A B C D E : EuclideanSpace ℝ (Fin 2)\nhABC : ¬Collinear ℝ {A, B, C}\nhD : Wbtw ℝ A D B\nhE : Wbtw ℝ A E C\nhP : line[ℝ, D, E].Parallel line[ℝ, B, C]\nstep1 : EuclideanGeometry.angle A B C = EuclideanGeometry.angle A D E\nstep2 : EuclideanGeometry.angle B C A = EuclideanGeometry.angle D E A\n⊢ dist A D / dist A B = dist A E / dist A C"
+   ],
+   "goals_after": [
+    "A B C D E : EuclideanSpace ℝ (Fin 2)\nhABC : ¬Collinear ℝ {A, B, C}\nhD : Wbtw ℝ A D B\nhE : Wbtw ℝ A E C\nhP : line[ℝ, D, E].Parallel line[ℝ, B, C]\nstep1 : EuclideanGeometry.angle A B C = EuclideanGeometry.angle A D E\nstep2 : EuclideanGeometry.angle B C A = EuclideanGeometry.angle D E A\nstep3 : Similar ![A, B, C] ![A, D, E]\n⊢ dist A D / dist A B = dist A E / dist A C"
+   ],
+   "uses": [
+    "Real",
+    "Similar",
+    "EuclideanSpace",
+    "EuclideanGeometry.similar_of_angle_angle",
+    "ENNReal",
+    "Matrix.vecEmpty",
+    "Matrix.vecCons"
+   ]
+  },
+  {
+   "text": "first\n        | assumption\n        | exact EuclideanGeometry.similar_of_angle_angle\n        | (apply EuclideanGeometry.similar_of_angle_angle; all_goals (first | assumption | rfl | fun_prop | positivity | linarith | (simp_all; done)))\n        | rfl\n        | ring1\n        | positivity\n        | fun_prop\n        | linarith [EuclideanGeometry.similar_of_angle_angle]\n        | (norm_num [EuclideanGeometry.similar_of_angle_angle]; done)\n        | (simp [EuclideanGeometry.similar_of_angle_angle]; done)\n        | (simp [EuclideanGeometry.similar_of_angle_angle]; ring1)\n        | nlinarith [EuclideanGeometry.similar_of_angle_angle]\n        | (field_simp; ring1)\n        | (simp_all [EuclideanGeometry.similar_of_angle_angle]; done)\n        | (aesop; done)\n        | (intros; first | assumption | exact EuclideanGeometry.similar_of_angle_angle | (apply EuclideanGeometry.similar_of_angle_angle; all_goals (first | assumption | rfl | fun_prop | positivity | linarith | (simp_all; done))) | rfl | ring1 | positivity | fun_prop | linarith [EuclideanGeometry.similar_of_angle_angle] | (norm_num [EuclideanGeometry.similar_of_angle_angle]; done) | (simp [EuclideanGeometry.similar_of_angle_angle]; done) | (simp [EuclideanGeometry.similar_of_angle_angle]; ring1) | nlinarith [EuclideanGeometry.similar_of_angle_angle] | (field_simp; ring1) | (simp_all [EuclideanGeometry.similar_of_angle_angle]; done) | (aesop; done))",
+   "line": 125,
+   "column": 6,
+   "depth": 1,
+   "goals_before": [
+    "A B C D E : EuclideanSpace ℝ (Fin 2)\nhABC : ¬Collinear ℝ {A, B, C}\nhD : Wbtw ℝ A D B\nhE : Wbtw ℝ A E C\nhP : line[ℝ, D, E].Parallel line[ℝ, B, C]\nstep1 : EuclideanGeometry.angle A B C = EuclideanGeometry.angle A D E\nstep2 : EuclideanGeometry.angle B C A = EuclideanGeometry.angle D E A\n⊢ Similar ![A, B, C] ![A, D, E]"
+   ],
+   "goals_after": [],
+   "uses": [
+    "Real",
+    "EuclideanSpace",
+    "EuclideanGeometry.similar_of_angle_angle",
+    "ENNReal"
+   ]
+  },
+  {
+   "text": "assumption",
+   "line": 126,
+   "column": 10,
+   "depth": 2,
+   "goals_before": [
+    "A B C D E : EuclideanSpace ℝ (Fin 2)\nhABC : ¬Collinear ℝ {A, B, C}\nhD : Wbtw ℝ A D B\nhE : Wbtw ℝ A E C\nhP : line[ℝ, D, E].Parallel line[ℝ, B, C]\nstep1 : EuclideanGeometry.angle A B C = EuclideanGeometry.angle A D E\nstep2 : EuclideanGeometry.angle B C A = EuclideanGeometry.angle D E A\n⊢ Similar ![A, B, C] ![A, D, E]"
+   ],
+   "goals_after": [
+    "A B C D E : EuclideanSpace ℝ (Fin 2)\nhABC : ¬Collinear ℝ {A, B, C}\nhD : Wbtw ℝ A D B\nhE : Wbtw ℝ A E C\nhP : line[ℝ, D, E].Parallel line[ℝ, B, C]\nstep1 : EuclideanGeometry.angle A B C = EuclideanGeometry.angle A D E\nstep2 : EuclideanGeometry.angle B C A = EuclideanGeometry.angle D E A\n⊢ Similar ![A, B, C] ![A, D, E]"
+   ],
+   "uses": []
+  },
+  {
+   "text": "exact EuclideanGeometry.similar_of_angle_angle",
+   "line": 127,
+   "column": 10,
+   "depth": 2,
+   "goals_before": [
+    "A B C D E : EuclideanSpace ℝ (Fin 2)\nhABC : ¬Collinear ℝ {A, B, C}\nhD : Wbtw ℝ A D B\nhE : Wbtw ℝ A E C\nhP : line[ℝ, D, E].Parallel line[ℝ, B, C]\nstep1 : EuclideanGeometry.angle A B C = EuclideanGeometry.angle A D E\nstep2 : EuclideanGeometry.angle B C A = EuclideanGeometry.angle D E A\n⊢ Similar ![A, B, C] ![A, D, E]"
+   ],
+   "goals_after": [
+    "A B C D E : EuclideanSpace ℝ (Fin 2)\nhABC : ¬Collinear ℝ {A, B, C}\nhD : Wbtw ℝ A D B\nhE : Wbtw ℝ A E C\nhP : line[ℝ, D, E].Parallel line[ℝ, B, C]\nstep1 : EuclideanGeometry.angle A B C = EuclideanGeometry.angle A D E\nstep2 : EuclideanGeometry.angle B C A = EuclideanGeometry.angle D E A\n⊢ Similar ![A, B, C] ![A, D, E]"
+   ],
+   "uses": []
+  },
+  {
+   "text": "(apply EuclideanGeometry.similar_of_angle_angle; all_goals (first | assumption | rfl | fun_prop | positivity | linarith | (simp_all; done)))",
+   "line": 128,
+   "column": 10,
+   "depth": 2,
+   "goals_before": [
+    "A B C D E : EuclideanSpace ℝ (Fin 2)\nhABC : ¬Collinear ℝ {A, B, C}\nhD : Wbtw ℝ A D B\nhE : Wbtw ℝ A E C\nhP : line[ℝ, D, E].Parallel line[ℝ, B, C]\nstep1 : EuclideanGeometry.angle A B C = EuclideanGeometry.angle A D E\nstep2 : EuclideanGeometry.angle B C A = EuclideanGeometry.angle D E A\n⊢ Similar ![A, B, C] ![A, D, E]"
+   ],
+   "goals_after": [],
+   "uses": []
+  },
+  {
+   "text": "apply EuclideanGeometry.similar_of_angle_angle",
+   "line": 128,
+   "column": 11,
+   "depth": 3,
+   "goals_before": [
+    "A B C D E : EuclideanSpace ℝ (Fin 2)\nhABC : ¬Collinear ℝ {A, B, C}\nhD : Wbtw ℝ A D B\nhE : Wbtw ℝ A E C\nhP : line[ℝ, D, E].Parallel line[ℝ, B, C]\nstep1 : EuclideanGeometry.angle A B C = EuclideanGeometry.angle A D E\nstep2 : EuclideanGeometry.angle B C A = EuclideanGeometry.angle D E A\n⊢ Similar ![A, B, C] ![A, D, E]"
+   ],
+   "goals_after": [
+    "case h_not_col\nA B C D E : EuclideanSpace ℝ (Fin 2)\nhABC : ¬Collinear ℝ {A, B, C}\nhD : Wbtw ℝ A D B\nhE : Wbtw ℝ A E C\nhP : line[ℝ, D, E].Parallel line[ℝ, B, C]\nstep1 : EuclideanGeometry.angle A B C = EuclideanGeometry.angle A D E\nstep2 : EuclideanGeometry.angle B C A = EuclideanGeometry.angle D E A\n⊢ ¬Collinear ℝ {A, B, C}",
+    "case h₁\nA B C D E : EuclideanSpace ℝ (Fin 2)\nhABC : ¬Collinear ℝ {A, B, C}\nhD : Wbtw ℝ A D B\nhE : Wbtw ℝ A E C\nhP : line[ℝ, D, E].Parallel line[ℝ, B, C]\nstep1 : EuclideanGeometry.angle A B C = EuclideanGeometry.angle A D E\nstep2 : EuclideanGeometry.angle B C A = EuclideanGeometry.angle D E A\n⊢ EuclideanGeometry.angle A B C = EuclideanGeometry.angle A D E",
+    "case h₂\nA B C D E : EuclideanSpace ℝ (Fin 2)\nhABC : ¬Collinear ℝ {A, B, C}\nhD : Wbtw ℝ A D B\nhE : Wbtw ℝ A E C\nhP : line[ℝ, D, E].Parallel line[ℝ, B, C]\nstep1 : EuclideanGeometry.angle A B C = EuclideanGeometry.angle A D E\nstep2 : EuclideanGeometry.angle B C A = EuclideanGeometry.angle D E A\n⊢ EuclideanGeometry.angle B C A = EuclideanGeometry.angle D E A"
+   ],
+   "uses": [
+    "Real",
+    "EuclideanSpace",
+    "EuclideanGeometry.similar_of_angle_angle",
+    "ENNReal"
+   ]
+  },
+  {
+   "text": ";",
+   "line": 128,
+   "column": 57,
+   "depth": 3,
+   "goals_before": [
+    "case h_not_col\nA B C D E : EuclideanSpace ℝ (Fin 2)\nhABC : ¬Collinear ℝ {A, B, C}\nhD : Wbtw ℝ A D B\nhE : Wbtw ℝ A E C\nhP : line[ℝ, D, E].Parallel line[ℝ, B, C]\nstep1 : EuclideanGeometry.angle A B C = EuclideanGeometry.angle A D E\nstep2 : EuclideanGeometry.angle B C A = EuclideanGeometry.angle D E A\n⊢ ¬Collinear ℝ {A, B, C}",
+    "case h₁\nA B C D E : EuclideanSpace ℝ (Fin 2)\nhABC : ¬Collinear ℝ {A, B, C}\nhD : Wbtw ℝ A D B\nhE : Wbtw ℝ A E C\nhP : line[ℝ, D, E].Parallel line[ℝ, B, C]\nstep1 : EuclideanGeometry.angle A B C = EuclideanGeometry.angle A D E\nstep2 : EuclideanGeometry.angle B C A = EuclideanGeometry.angle D E A\n⊢ EuclideanGeometry.angle A B C = EuclideanGeometry.angle A D E",
+    "case h₂\nA B C D E : EuclideanSpace ℝ (Fin 2)\nhABC : ¬Collinear ℝ {A, B, C}\nhD : Wbtw ℝ A D B\nhE : Wbtw ℝ A E C\nhP : line[ℝ, D, E].Parallel line[ℝ, B, C]\nstep1 : EuclideanGeometry.angle A B C = EuclideanGeometry.angle A D E\nstep2 : EuclideanGeometry.angle B C A = EuclideanGeometry.angle D E A\n⊢ EuclideanGeometry.angle B C A = EuclideanGeometry.angle D E A"
+   ],
+   "goals_after": [
+    "case h_not_col\nA B C D E : EuclideanSpace ℝ (Fin 2)\nhABC : ¬Collinear ℝ {A, B, C}\nhD : Wbtw ℝ A D B\nhE : Wbtw ℝ A E C\nhP : line[ℝ, D, E].Parallel line[ℝ, B, C]\nstep1 : EuclideanGeometry.angle A B C = EuclideanGeometry.angle A D E\nstep2 : EuclideanGeometry.angle B C A = EuclideanGeometry.angle D E A\n⊢ ¬Collinear ℝ {A, B, C}",
+    "case h₁\nA B C D E : EuclideanSpace ℝ (Fin 2)\nhABC : ¬Collinear ℝ {A, B, C}\nhD : Wbtw ℝ A D B\nhE : Wbtw ℝ A E C\nhP : line[ℝ, D, E].Parallel line[ℝ, B, C]\nstep1 : EuclideanGeometry.angle A B C = EuclideanGeometry.angle A D E\nstep2 : EuclideanGeometry.angle B C A = EuclideanGeometry.angle D E A\n⊢ EuclideanGeometry.angle A B C = EuclideanGeometry.angle A D E",
+    "case h₂\nA B C D E : EuclideanSpace ℝ (Fin 2)\nhABC : ¬Collinear ℝ {A, B, C}\nhD : Wbtw ℝ A D B\nhE : Wbtw ℝ A E C\nhP : line[ℝ, D, E].Parallel line[ℝ, B, C]\nstep1 : EuclideanGeometry.angle A B C = EuclideanGeometry.angle A D E\nstep2 : EuclideanGeometry.angle B C A = EuclideanGeometry.angle D E A\n⊢ EuclideanGeometry.angle B C A = EuclideanGeometry.angle D E A"
+   ],
+   "uses": []
+  },
+  {
+   "text": "all_goals (first | assumption | rfl | fun_prop | positivity | linarith | (simp_all; done))",
+   "line": 128,
+   "column": 59,
+   "depth": 3,
+   "goals_before": [
+    "case h_not_col\nA B C D E : EuclideanSpace ℝ (Fin 2)\nhABC : ¬Collinear ℝ {A, B, C}\nhD : Wbtw ℝ A D B\nhE : Wbtw ℝ A E C\nhP : line[ℝ, D, E].Parallel line[ℝ, B, C]\nstep1 : EuclideanGeometry.angle A B C = EuclideanGeometry.angle A D E\nstep2 : EuclideanGeometry.angle B C A = EuclideanGeometry.angle D E A\n⊢ ¬Collinear ℝ {A, B, C}",
+    "case h₁\nA B C D E : EuclideanSpace ℝ (Fin 2)\nhABC : ¬Collinear ℝ {A, B, C}\nhD : Wbtw ℝ A D B\nhE : Wbtw ℝ A E C\nhP : line[ℝ, D, E].Parallel line[ℝ, B, C]\nstep1 : EuclideanGeometry.angle A B C = EuclideanGeometry.angle A D E\nstep2 : EuclideanGeometry.angle B C A = EuclideanGeometry.angle D E A\n⊢ EuclideanGeometry.angle A B C = EuclideanGeometry.angle A D E",
+    "case h₂\nA B C D E : EuclideanSpace ℝ (Fin 2)\nhABC : ¬Collinear ℝ {A, B, C}\nhD : Wbtw ℝ A D B\nhE : Wbtw ℝ A E C\nhP : line[ℝ, D, E].Parallel line[ℝ, B, C]\nstep1 : EuclideanGeometry.angle A B C = EuclideanGeometry.angle A D E\nstep2 : EuclideanGeometry.angle B C A = EuclideanGeometry.angle D E A\n⊢ EuclideanGeometry.angle B C A = EuclideanGeometry.angle D E A"
+   ],
+   "goals_after": [],
+   "uses": []
+  },
+  {
+   "text": "(first | assumption | rfl | fun_prop | positivity | linarith | (simp_all; done))",
+   "line": 128,
+   "column": 69,
+   "depth": 4,
+   "goals_before": [
+    "case h_not_col\nA B C D E : EuclideanSpace ℝ (Fin 2)\nhABC : ¬Collinear ℝ {A, B, C}\nhD : Wbtw ℝ A D B\nhE : Wbtw ℝ A E C\nhP : line[ℝ, D, E].Parallel line[ℝ, B, C]\nstep1 : EuclideanGeometry.angle A B C = EuclideanGeometry.angle A D E\nstep2 : EuclideanGeometry.angle B C A = EuclideanGeometry.angle D E A\n⊢ ¬Collinear ℝ {A, B, C}"
+   ],
+   "goals_after": [],
+   "uses": []
+  },
+  {
+   "text": "first | assumption | rfl | fun_prop | positivity | linarith | (simp_all; done)",
+   "line": 128,
+   "column": 70,
+   "depth": 5,
+   "goals_before": [
+    "case h_not_col\nA B C D E : EuclideanSpace ℝ (Fin 2)\nhABC : ¬Collinear ℝ {A, B, C}\nhD : Wbtw ℝ A D B\nhE : Wbtw ℝ A E C\nhP : line[ℝ, D, E].Parallel line[ℝ, B, C]\nstep1 : EuclideanGeometry.angle A B C = EuclideanGeometry.angle A D E\nstep2 : EuclideanGeometry.angle B C A = EuclideanGeometry.angle D E A\n⊢ ¬Collinear ℝ {A, B, C}"
+   ],
+   "goals_after": [],
+   "uses": []
+  },
+  {
+   "text": "assumption",
+   "line": 128,
+   "column": 78,
+   "depth": 6,
+   "goals_before": [
+    "case h_not_col\nA B C D E : EuclideanSpace ℝ (Fin 2)\nhABC : ¬Collinear ℝ {A, B, C}\nhD : Wbtw ℝ A D B\nhE : Wbtw ℝ A E C\nhP : line[ℝ, D, E].Parallel line[ℝ, B, C]\nstep1 : EuclideanGeometry.angle A B C = EuclideanGeometry.angle A D E\nstep2 : EuclideanGeometry.angle B C A = EuclideanGeometry.angle D E A\n⊢ ¬Collinear ℝ {A, B, C}"
+   ],
+   "goals_after": [],
+   "uses": []
+  },
+  {
+   "text": "first\n    | assumption\n    | exact PyLeanX.Geometry.similar_sides\n    | (apply PyLeanX.Geometry.similar_sides; all_goals (first | assumption | rfl | fun_prop | positivity | linarith | (simp_all; done)))\n    | rfl\n    | ring1\n    | positivity\n    | fun_prop\n    | linarith [PyLeanX.Geometry.similar_sides]\n    | (norm_num [PyLeanX.Geometry.similar_sides]; done)\n    | (simp [PyLeanX.Geometry.similar_sides]; done)\n    | (simp [PyLeanX.Geometry.similar_sides]; ring1)\n    | nlinarith [PyLeanX.Geometry.similar_sides]\n    | (field_simp; ring1)\n    | (simp_all [PyLeanX.Geometry.similar_sides]; done)\n    | (aesop; done)\n    | (intros; first | assumption | exact PyLeanX.Geometry.similar_sides | (apply PyLeanX.Geometry.similar_sides; all_goals (first | assumption | rfl | fun_prop | positivity | linarith | (simp_all; done))) | rfl | ring1 | positivity | fun_prop | linarith [PyLeanX.Geometry.similar_sides] | (norm_num [PyLeanX.Geometry.similar_sides]; done) | (simp [PyLeanX.Geometry.similar_sides]; done) | (simp [PyLeanX.Geometry.similar_sides]; ring1) | nlinarith [PyLeanX.Geometry.similar_sides] | (field_simp; ring1) | (simp_all [PyLeanX.Geometry.similar_sides]; done) | (aesop; done))",
+   "line": 142,
+   "column": 2,
+   "depth": 0,
+   "goals_before": [
+    "A B C D E : EuclideanSpace ℝ (Fin 2)\nhABC : ¬Collinear ℝ {A, B, C}\nhD : Wbtw ℝ A D B\nhE : Wbtw ℝ A E C\nhP : line[ℝ, D, E].Parallel line[ℝ, B, C]\nstep1 : EuclideanGeometry.angle A B C = EuclideanGeometry.angle A D E\nstep2 : EuclideanGeometry.angle B C A = EuclideanGeometry.angle D E A\nstep3 : Similar ![A, B, C] ![A, D, E]\n⊢ dist A D / dist A B = dist A E / dist A C"
+   ],
+   "goals_after": [],
+   "uses": [
+    "Real",
+    "EuclideanSpace",
+    "ENNReal",
+    "PyLeanX.Geometry.similar_sides"
+   ]
+  },
+  {
+   "text": "assumption",
+   "line": 143,
+   "column": 6,
+   "depth": 1,
+   "goals_before": [
+    "A B C D E : EuclideanSpace ℝ (Fin 2)\nhABC : ¬Collinear ℝ {A, B, C}\nhD : Wbtw ℝ A D B\nhE : Wbtw ℝ A E C\nhP : line[ℝ, D, E].Parallel line[ℝ, B, C]\nstep1 : EuclideanGeometry.angle A B C = EuclideanGeometry.angle A D E\nstep2 : EuclideanGeometry.angle B C A = EuclideanGeometry.angle D E A\nstep3 : Similar ![A, B, C] ![A, D, E]\n⊢ dist A D / dist A B = dist A E / dist A C"
+   ],
+   "goals_after": [
+    "A B C D E : EuclideanSpace ℝ (Fin 2)\nhABC : ¬Collinear ℝ {A, B, C}\nhD : Wbtw ℝ A D B\nhE : Wbtw ℝ A E C\nhP : line[ℝ, D, E].Parallel line[ℝ, B, C]\nstep1 : EuclideanGeometry.angle A B C = EuclideanGeometry.angle A D E\nstep2 : EuclideanGeometry.angle B C A = EuclideanGeometry.angle D E A\nstep3 : Similar ![A, B, C] ![A, D, E]\n⊢ dist A D / dist A B = dist A E / dist A C"
+   ],
+   "uses": []
+  },
+  {
+   "text": "exact PyLeanX.Geometry.similar_sides",
+   "line": 144,
+   "column": 6,
+   "depth": 1,
+   "goals_before": [
+    "A B C D E : EuclideanSpace ℝ (Fin 2)\nhABC : ¬Collinear ℝ {A, B, C}\nhD : Wbtw ℝ A D B\nhE : Wbtw ℝ A E C\nhP : line[ℝ, D, E].Parallel line[ℝ, B, C]\nstep1 : EuclideanGeometry.angle A B C = EuclideanGeometry.angle A D E\nstep2 : EuclideanGeometry.angle B C A = EuclideanGeometry.angle D E A\nstep3 : Similar ![A, B, C] ![A, D, E]\n⊢ dist A D / dist A B = dist A E / dist A C"
+   ],
+   "goals_after": [
+    "A B C D E : EuclideanSpace ℝ (Fin 2)\nhABC : ¬Collinear ℝ {A, B, C}\nhD : Wbtw ℝ A D B\nhE : Wbtw ℝ A E C\nhP : line[ℝ, D, E].Parallel line[ℝ, B, C]\nstep1 : EuclideanGeometry.angle A B C = EuclideanGeometry.angle A D E\nstep2 : EuclideanGeometry.angle B C A = EuclideanGeometry.angle D E A\nstep3 : Similar ![A, B, C] ![A, D, E]\n⊢ dist A D / dist A B = dist A E / dist A C"
+   ],
+   "uses": []
+  },
+  {
+   "text": "(apply PyLeanX.Geometry.similar_sides; all_goals (first | assumption | rfl | fun_prop | positivity | linarith | (simp_all; done)))",
+   "line": 145,
+   "column": 6,
+   "depth": 1,
+   "goals_before": [
+    "A B C D E : EuclideanSpace ℝ (Fin 2)\nhABC : ¬Collinear ℝ {A, B, C}\nhD : Wbtw ℝ A D B\nhE : Wbtw ℝ A E C\nhP : line[ℝ, D, E].Parallel line[ℝ, B, C]\nstep1 : EuclideanGeometry.angle A B C = EuclideanGeometry.angle A D E\nstep2 : EuclideanGeometry.angle B C A = EuclideanGeometry.angle D E A\nstep3 : Similar ![A, B, C] ![A, D, E]\n⊢ dist A D / dist A B = dist A E / dist A C"
+   ],
+   "goals_after": [],
+   "uses": []
+  },
+  {
+   "text": "apply PyLeanX.Geometry.similar_sides",
+   "line": 145,
+   "column": 7,
+   "depth": 2,
+   "goals_before": [
+    "A B C D E : EuclideanSpace ℝ (Fin 2)\nhABC : ¬Collinear ℝ {A, B, C}\nhD : Wbtw ℝ A D B\nhE : Wbtw ℝ A E C\nhP : line[ℝ, D, E].Parallel line[ℝ, B, C]\nstep1 : EuclideanGeometry.angle A B C = EuclideanGeometry.angle A D E\nstep2 : EuclideanGeometry.angle B C A = EuclideanGeometry.angle D E A\nstep3 : Similar ![A, B, C] ![A, D, E]\n⊢ dist A D / dist A B = dist A E / dist A C"
+   ],
+   "goals_after": [
+    "case h\nA B C D E : EuclideanSpace ℝ (Fin 2)\nhABC : ¬Collinear ℝ {A, B, C}\nhD : Wbtw ℝ A D B\nhE : Wbtw ℝ A E C\nhP : line[ℝ, D, E].Parallel line[ℝ, B, C]\nstep1 : EuclideanGeometry.angle A B C = EuclideanGeometry.angle A D E\nstep2 : EuclideanGeometry.angle B C A = EuclideanGeometry.angle D E A\nstep3 : Similar ![A, B, C] ![A, D, E]\n⊢ Similar ![A, B, C] ![A, D, E]",
+    "case hT\nA B C D E : EuclideanSpace ℝ (Fin 2)\nhABC : ¬Collinear ℝ {A, B, C}\nhD : Wbtw ℝ A D B\nhE : Wbtw ℝ A E C\nhP : line[ℝ, D, E].Parallel line[ℝ, B, C]\nstep1 : EuclideanGeometry.angle A B C = EuclideanGeometry.angle A D E\nstep2 : EuclideanGeometry.angle B C A = EuclideanGeometry.angle D E A\nstep3 : Similar ![A, B, C] ![A, D, E]\n⊢ ¬Collinear ℝ {A, B, C}"
+   ],
+   "uses": [
+    "Real",
+    "EuclideanSpace",
+    "ENNReal",
+    "PyLeanX.Geometry.similar_sides"
+   ]
+  },
+  {
+   "text": ";",
+   "line": 145,
+   "column": 43,
+   "depth": 2,
+   "goals_before": [
+    "case h\nA B C D E : EuclideanSpace ℝ (Fin 2)\nhABC : ¬Collinear ℝ {A, B, C}\nhD : Wbtw ℝ A D B\nhE : Wbtw ℝ A E C\nhP : line[ℝ, D, E].Parallel line[ℝ, B, C]\nstep1 : EuclideanGeometry.angle A B C = EuclideanGeometry.angle A D E\nstep2 : EuclideanGeometry.angle B C A = EuclideanGeometry.angle D E A\nstep3 : Similar ![A, B, C] ![A, D, E]\n⊢ Similar ![A, B, C] ![A, D, E]",
+    "case hT\nA B C D E : EuclideanSpace ℝ (Fin 2)\nhABC : ¬Collinear ℝ {A, B, C}\nhD : Wbtw ℝ A D B\nhE : Wbtw ℝ A E C\nhP : line[ℝ, D, E].Parallel line[ℝ, B, C]\nstep1 : EuclideanGeometry.angle A B C = EuclideanGeometry.angle A D E\nstep2 : EuclideanGeometry.angle B C A = EuclideanGeometry.angle D E A\nstep3 : Similar ![A, B, C] ![A, D, E]\n⊢ ¬Collinear ℝ {A, B, C}"
+   ],
+   "goals_after": [
+    "case h\nA B C D E : EuclideanSpace ℝ (Fin 2)\nhABC : ¬Collinear ℝ {A, B, C}\nhD : Wbtw ℝ A D B\nhE : Wbtw ℝ A E C\nhP : line[ℝ, D, E].Parallel line[ℝ, B, C]\nstep1 : EuclideanGeometry.angle A B C = EuclideanGeometry.angle A D E\nstep2 : EuclideanGeometry.angle B C A = EuclideanGeometry.angle D E A\nstep3 : Similar ![A, B, C] ![A, D, E]\n⊢ Similar ![A, B, C] ![A, D, E]",
+    "case hT\nA B C D E : EuclideanSpace ℝ (Fin 2)\nhABC : ¬Collinear ℝ {A, B, C}\nhD : Wbtw ℝ A D B\nhE : Wbtw ℝ A E C\nhP : line[ℝ, D, E].Parallel line[ℝ, B, C]\nstep1 : EuclideanGeometry.angle A B C = EuclideanGeometry.angle A D E\nstep2 : EuclideanGeometry.angle B C A = EuclideanGeometry.angle D E A\nstep3 : Similar ![A, B, C] ![A, D, E]\n⊢ ¬Collinear ℝ {A, B, C}"
+   ],
+   "uses": []
+  },
+  {
+   "text": "all_goals (first | assumption | rfl | fun_prop | positivity | linarith | (simp_all; done))",
+   "line": 145,
+   "column": 45,
+   "depth": 2,
+   "goals_before": [
+    "case h\nA B C D E : EuclideanSpace ℝ (Fin 2)\nhABC : ¬Collinear ℝ {A, B, C}\nhD : Wbtw ℝ A D B\nhE : Wbtw ℝ A E C\nhP : line[ℝ, D, E].Parallel line[ℝ, B, C]\nstep1 : EuclideanGeometry.angle A B C = EuclideanGeometry.angle A D E\nstep2 : EuclideanGeometry.angle B C A = EuclideanGeometry.angle D E A\nstep3 : Similar ![A, B, C] ![A, D, E]\n⊢ Similar ![A, B, C] ![A, D, E]",
+    "case hT\nA B C D E : EuclideanSpace ℝ (Fin 2)\nhABC : ¬Collinear ℝ {A, B, C}\nhD : Wbtw ℝ A D B\nhE : Wbtw ℝ A E C\nhP : line[ℝ, D, E].Parallel line[ℝ, B, C]\nstep1 : EuclideanGeometry.angle A B C = EuclideanGeometry.angle A D E\nstep2 : EuclideanGeometry.angle B C A = EuclideanGeometry.angle D E A\nstep3 : Similar ![A, B, C] ![A, D, E]\n⊢ ¬Collinear ℝ {A, B, C}"
+   ],
+   "goals_after": [],
+   "uses": []
+  },
+  {
+   "text": "(first | assumption | rfl | fun_prop | positivity | linarith | (simp_all; done))",
+   "line": 145,
+   "column": 55,
+   "depth": 3,
+   "goals_before": [
+    "case h\nA B C D E : EuclideanSpace ℝ (Fin 2)\nhABC : ¬Collinear ℝ {A, B, C}\nhD : Wbtw ℝ A D B\nhE : Wbtw ℝ A E C\nhP : line[ℝ, D, E].Parallel line[ℝ, B, C]\nstep1 : EuclideanGeometry.angle A B C = EuclideanGeometry.angle A D E\nstep2 : EuclideanGeometry.angle B C A = EuclideanGeometry.angle D E A\nstep3 : Similar ![A, B, C] ![A, D, E]\n⊢ Similar ![A, B, C] ![A, D, E]"
+   ],
+   "goals_after": [],
+   "uses": []
+  },
+  {
+   "text": "first | assumption | rfl | fun_prop | positivity | linarith | (simp_all; done)",
+   "line": 145,
+   "column": 56,
+   "depth": 4,
+   "goals_before": [
+    "case h\nA B C D E : EuclideanSpace ℝ (Fin 2)\nhABC : ¬Collinear ℝ {A, B, C}\nhD : Wbtw ℝ A D B\nhE : Wbtw ℝ A E C\nhP : line[ℝ, D, E].Parallel line[ℝ, B, C]\nstep1 : EuclideanGeometry.angle A B C = EuclideanGeometry.angle A D E\nstep2 : EuclideanGeometry.angle B C A = EuclideanGeometry.angle D E A\nstep3 : Similar ![A, B, C] ![A, D, E]\n⊢ Similar ![A, B, C] ![A, D, E]"
+   ],
+   "goals_after": [],
+   "uses": []
+  },
+  {
+   "text": "assumption",
+   "line": 145,
+   "column": 64,
+   "depth": 5,
+   "goals_before": [
+    "case h\nA B C D E : EuclideanSpace ℝ (Fin 2)\nhABC : ¬Collinear ℝ {A, B, C}\nhD : Wbtw ℝ A D B\nhE : Wbtw ℝ A E C\nhP : line[ℝ, D, E].Parallel line[ℝ, B, C]\nstep1 : EuclideanGeometry.angle A B C = EuclideanGeometry.angle A D E\nstep2 : EuclideanGeometry.angle B C A = EuclideanGeometry.angle D E A\nstep3 : Similar ![A, B, C] ![A, D, E]\n⊢ Similar ![A, B, C] ![A, D, E]"
+   ],
+   "goals_after": [],
+   "uses": []
+  }
+ ],
+ "cited": [
+  "EuclideanSpace",
+  "Real",
+  "Collinear",
+  "ENNReal",
+  "Set",
+  "Wbtw",
+  "AffineSubspace.Parallel",
+  "affineSpan",
+  "EuclideanGeometry.angle",
+  "PyLeanX.Geometry.corresponding_angles",
+  "PyLeanX.Geometry.corresponding_angles_2",
+  "Similar",
+  "Matrix.vecCons",
+  "Matrix.vecEmpty",
+  "EuclideanGeometry.similar_of_angle_angle",
+  "PyLeanX.Geometry.similar_sides"
+ ],
+ "lemmas": {
+  "EuclideanSpace": {
+   "kind": "def",
+   "module": "Mathlib.Analysis.InnerProductSpace.PiL2",
+   "name": "EuclideanSpace",
+   "type": "Type u_7 → Type u_8 → Type (max u_7 u_8)"
+  },
+  "Real": {
+   "kind": "inductive",
+   "module": "Mathlib.Basic.Real.Basic",
+   "name": "Real",
+   "type": "Type"
+  },
+  "Collinear": {
+   "kind": "def",
+   "module": "Mathlib.LinearAlgebra.AffineSpace.FiniteDimensional",
+   "name": "Collinear",
+   "type": "(k : Type u_1) →\n  {V : Type u_2} →\n    {P : Type u_3} →\n      [inst : DivisionRing k] → [inst_1 : AddCommGroup V] → [_root_.Module k V] → [AddTorsor V P] → Set P → Prop"
+  },
+  "ENNReal": {
+   "kind": "def",
+   "module": "Mathlib.Basic.ENNReal.Basic",
+   "name": "ENNReal",
+   "type": "Type"
+  },
+  "Set": {
+   "kind": "def",
+   "module": "Mathlib.Data.Set.Defs",
+   "name": "Set",
+   "type": "Type u → Type u"
+  },
+  "Wbtw": {
+   "kind": "def",
+   "module": "Mathlib.Analysis.Convex.Between",
+   "name": "Wbtw",
+   "type": "(R : Type u_1) →\n  {V : Type u_2} →\n    {P : Type u_4} →\n      [inst : Ring R] →\n        [PartialOrder R] → [inst_2 : AddCommGroup V] → [_root_.Module R V] → [AddTorsor V P] → P → P → P → Prop"
+  },
+  "AffineSubspace.Parallel": {
+   "kind": "def",
+   "module": "Mathlib.LinearAlgebra.AffineSpace.AffineSubspace.Basic",
+   "name": "AffineSubspace.Parallel",
+   "type": "{k : Type u_1} →\n  {V : Type u_2} →\n    {P : Type u_4} →\n      [inst : Ring k] →\n        [inst_1 : AddCommGroup V] →\n          [inst_2 : _root_.Module k V] → [inst_3 : AddTorsor V P] → AffineSubspace k P → AffineSubspace k P → Prop"
+  },
+  "affineSpan": {
+   "kind": "def",
+   "module": "Mathlib.LinearAlgebra.AffineSpace.AffineSubspace.Defs",
+   "name": "affineSpan",
+   "type": "(k : Type u_1) →\n  {V : Type u_2} →\n    {P : Type u_3} →\n      [inst : Ring k] →\n        [inst_1 : AddCommGroup V] → [inst_2 : _root_.Module k V] → [inst_3 : AddTorsor V P] → Set P → AffineSubspace k P"
+  },
+  "EuclideanGeometry.angle": {
+   "kind": "def",
+   "module": "Mathlib.Geometry.Euclidean.Angle.Unoriented.Affine",
+   "name": "EuclideanGeometry.angle",
+   "type": "{V : Type u_1} →\n  {P : Type u_2} →\n    [inst : NormedAddCommGroup V] →\n      [InnerProductSpace ℝ V] → [inst_2 : MetricSpace P] → [NormedAddTorsor V P] → P → P → P → ℝ"
+  },
+  "PyLeanX.Geometry.corresponding_angles": {
+   "kind": "theorem",
+   "module": "[anonymous]",
+   "name": "PyLeanX.Geometry.corresponding_angles",
+   "type": "∀ {V : Type u_1} {P : Type u_2} [inst : NormedAddCommGroup V] [inst_1 : InnerProductSpace ℝ V] [inst_2 : MetricSpace P]\n  [inst_3 : NormedAddTorsor V P] {A B C D E : P},\n  ¬Collinear ℝ {A, B, C} →\n    Wbtw ℝ A D B →\n      Wbtw ℝ A E C →\n        line[ℝ, D, E].Parallel line[ℝ, B, C] → EuclideanGeometry.angle A B C = EuclideanGeometry.angle A D E"
+  },
+  "PyLeanX.Geometry.corresponding_angles_2": {
+   "kind": "theorem",
+   "module": "[anonymous]",
+   "name": "PyLeanX.Geometry.corresponding_angles_2",
+   "type": "∀ {V : Type u_1} {P : Type u_2} [inst : NormedAddCommGroup V] [inst_1 : InnerProductSpace ℝ V] [inst_2 : MetricSpace P]\n  [inst_3 : NormedAddTorsor V P] {A B C D E : P},\n  ¬Collinear ℝ {A, B, C} →\n    Wbtw ℝ A D B →\n      Wbtw ℝ A E C →\n        line[ℝ, D, E].Parallel line[ℝ, B, C] → EuclideanGeometry.angle B C A = EuclideanGeometry.angle D E A"
+  },
+  "Similar": {
+   "kind": "def",
+   "module": "Mathlib.Topology.MetricSpace.Similarity",
+   "name": "Similar",
+   "type": "{ι : Type u_1} →\n  {P₁ : Type u_3} → {P₂ : Type u_4} → [PseudoEMetricSpace P₁] → [PseudoEMetricSpace P₂] → (ι → P₁) → (ι → P₂) → Prop"
+  },
+  "Matrix.vecCons": {
+   "kind": "def",
+   "module": "Mathlib.Data.Fin.VecNotation",
+   "name": "Matrix.vecCons",
+   "type": "{α : Type u} → {n : ℕ} → α → (Fin n → α) → Fin n.succ → α"
+  },
+  "Matrix.vecEmpty": {
+   "kind": "def",
+   "module": "Mathlib.Data.Fin.VecNotation",
+   "name": "Matrix.vecEmpty",
+   "type": "{α : Type u} → Fin 0 → α"
+  },
+  "EuclideanGeometry.similar_of_angle_angle": {
+   "kind": "theorem",
+   "module": "Mathlib.Geometry.Euclidean.Similarity",
+   "name": "EuclideanGeometry.similar_of_angle_angle",
+   "type": "∀ {V₁ : Type u_1} {V₂ : Type u_2} {P₁ : Type u_3} {P₂ : Type u_4} [inst : NormedAddCommGroup V₁]\n  [inst_1 : NormedAddCommGroup V₂] [inst_2 : InnerProductSpace ℝ V₁] [inst_3 : InnerProductSpace ℝ V₂]\n  [inst_4 : MetricSpace P₁] [inst_5 : MetricSpace P₂] [inst_6 : NormedAddTorsor V₁ P₁] [inst_7 : NormedAddTorsor V₂ P₂]\n  {a b c : P₁} {a' b' c' : P₂},\n  ¬Collinear ℝ {a, b, c} →\n    EuclideanGeometry.angle a b c = EuclideanGeometry.angle a' b' c' →\n      EuclideanGeometry.angle b c a = EuclideanGeometry.angle b' c' a' → Similar ![a, b, c] ![a', b', c']"
+  },
+  "PyLeanX.Geometry.similar_sides": {
+   "kind": "theorem",
+   "module": "[anonymous]",
+   "name": "PyLeanX.Geometry.similar_sides",
+   "type": "∀ {V₁ : Type u_1} {V₂ : Type u_2} {P₁ : Type u_3} {P₂ : Type u_4} [inst : NormedAddCommGroup V₁]\n  [inst_1 : NormedAddCommGroup V₂] [inst_2 : InnerProductSpace ℝ V₁] [InnerProductSpace ℝ V₂] [inst_4 : MetricSpace P₁]\n  [inst_5 : MetricSpace P₂] [inst_6 : NormedAddTorsor V₁ P₁] [NormedAddTorsor V₂ P₂] {a b c : P₁} {a' b' c' : P₂},\n  Similar ![a, b, c] ![a', b', c'] → ¬Collinear ℝ {a, b, c} → dist a' b' / dist a b = dist a' c' / dist a c"
+  }
+ }
+}

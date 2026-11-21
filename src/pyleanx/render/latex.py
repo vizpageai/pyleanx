@@ -179,6 +179,17 @@ class _Latex:
             if e.latex:
                 return e.latex, MAX
             return _const_latex(e.name), MAX
+        from ..terms import LeanTerm
+
+        if isinstance(e, LeanTerm):
+            from ..reading.notation import math
+
+            text = math(e.text)
+            for ch, rep in (("\\", r"\textbackslash{}"), ("_", r"\_"), ("#", r"\#"),
+                            ("%", r"\%"), ("&", r"\&"), ("$", r"\$"), ("{", r"\{"),
+                            ("}", r"\}"), ("^", r"\^{}"), ("~", r"\~{}")):
+                text = text.replace(ch, rep)
+            return rf"\text{{{text}}}", MAX
         if isinstance(e, TypeTerm):
             return latex_sort(e.type), MAX
         if isinstance(e, Apply):

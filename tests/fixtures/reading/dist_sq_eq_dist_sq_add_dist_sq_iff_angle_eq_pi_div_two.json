@@ -1,0 +1,257 @@
+{
+ "name": "EuclideanGeometry.dist_sq_eq_dist_sq_add_dist_sq_iff_angle_eq_pi_div_two",
+ "module": "Mathlib.Geometry.Euclidean.Angle.Unoriented.RightAngle",
+ "file": "Mathlib/Geometry/Euclidean/Angle/Unoriented/RightAngle.lean",
+ "first_line": 328,
+ "last_line": 334,
+ "statement": "∀ {V : Type u_1} {P : Type u_2} [inst : NormedAddCommGroup V] [inst_1 : InnerProductSpace ℝ V] [inst_2 : MetricSpace P]\n  [inst_3 : NormedAddTorsor V P] (p₁ p₂ p₃ : P),\n  dist p₁ p₃ * dist p₁ p₃ = dist p₁ p₂ * dist p₁ p₂ + dist p₃ p₂ * dist p₃ p₂ ↔\n    EuclideanGeometry.angle p₁ p₂ p₃ = Real.pi / 2",
+ "source": "/-- **Pythagorean theorem**, if-and-only-if angle-at-point form. -/\ntheorem dist_sq_eq_dist_sq_add_dist_sq_iff_angle_eq_pi_div_two (p₁ p₂ p₃ : P) :\n    dist p₁ p₃ * dist p₁ p₃ = dist p₁ p₂ * dist p₁ p₂ + dist p₃ p₂ * dist p₃ p₂ ↔\n      ∠ p₁ p₂ p₃ = π / 2 := by\n  rw [dist_comm p₃ p₂, dist_eq_norm_vsub V p₁ p₃, dist_eq_norm_vsub V p₁ p₂,\n    dist_eq_norm_vsub V p₂ p₃, angle, ← norm_sub_sq_eq_norm_sq_add_norm_sq_iff_angle_eq_pi_div_two,\n    vsub_sub_vsub_cancel_right p₁, ← neg_vsub_eq_vsub_rev p₂ p₃, norm_neg]",
+ "exact": true,
+ "evidence": {
+  "package": "mathlib",
+  "pinned": "d13f23b723b8a846827a245b89c10fc7d3f11612",
+  "revision": "d13f23b723b8a846827a245b89c10fc7d3f11612",
+  "modified": false,
+  "value_hash": "4219965300",
+  "replayed_value_hash": "4219965300",
+  "type_hash": "3255170250",
+  "replayed_type_hash": "3255170250",
+  "file_sha256": "11ad351e6320dea37e3e3b31da923c20dc718168726fd3079b4312631e3300fe",
+  "replay_errors": [],
+  "reason": ""
+ },
+ "steps": [
+  {
+   "text": "rw [dist_comm p₃ p₂, dist_eq_norm_vsub V p₁ p₃, dist_eq_norm_vsub V p₁ p₂,\n    dist_eq_norm_vsub V p₂ p₃, angle, ← norm_sub_sq_eq_norm_sq_add_norm_sq_iff_angle_eq_pi_div_two,\n    vsub_sub_vsub_cancel_right p₁, ← neg_vsub_eq_vsub_rev p₂ p₃, norm_neg]",
+   "line": 332,
+   "column": 2,
+   "depth": 0,
+   "goals_before": [
+    "V : Type u_1\nP : Type u_2\ninst✝³ : NormedAddCommGroup V\ninst✝² : InnerProductSpace ℝ V\ninst✝¹ : MetricSpace P\ninst✝ : NormedAddTorsor V P\np₁ p₂ p₃ : P\n⊢ dist p₁ p₃ * dist p₁ p₃ = dist p₁ p₂ * dist p₁ p₂ + dist p₃ p₂ * dist p₃ p₂ ↔ ∠ p₁ p₂ p₃ = π / 2"
+   ],
+   "goals_after": [],
+   "uses": [
+    "Real",
+    "Real.pi",
+    "InnerProductGeometry.norm_sub_sq_eq_norm_sq_add_norm_sq_iff_angle_eq_pi_div_two",
+    "InnerProductGeometry.angle",
+    "dist_comm",
+    "vsub_sub_vsub_cancel_right",
+    "norm_neg",
+    "neg_vsub_eq_vsub_rev",
+    "propext",
+    "EuclideanGeometry.angle",
+    "dist_eq_norm_vsub"
+   ]
+  },
+  {
+   "text": "dist_comm p₃ p₂,",
+   "line": 332,
+   "column": 6,
+   "depth": 1,
+   "goals_before": [
+    "V : Type u_1\nP : Type u_2\ninst✝³ : NormedAddCommGroup V\ninst✝² : InnerProductSpace ℝ V\ninst✝¹ : MetricSpace P\ninst✝ : NormedAddTorsor V P\np₁ p₂ p₃ : P\n⊢ dist p₁ p₃ * dist p₁ p₃ = dist p₁ p₂ * dist p₁ p₂ + dist p₃ p₂ * dist p₃ p₂ ↔ ∠ p₁ p₂ p₃ = π / 2"
+   ],
+   "goals_after": [
+    "V : Type u_1\nP : Type u_2\ninst✝³ : NormedAddCommGroup V\ninst✝² : InnerProductSpace ℝ V\ninst✝¹ : MetricSpace P\ninst✝ : NormedAddTorsor V P\np₁ p₂ p₃ : P\n⊢ dist p₁ p₃ * dist p₁ p₃ = dist p₁ p₂ * dist p₁ p₂ + dist p₂ p₃ * dist p₂ p₃ ↔ ∠ p₁ p₂ p₃ = π / 2"
+   ],
+   "uses": []
+  },
+  {
+   "text": "dist_eq_norm_vsub V p₁ p₃,",
+   "line": 332,
+   "column": 23,
+   "depth": 1,
+   "goals_before": [
+    "V : Type u_1\nP : Type u_2\ninst✝³ : NormedAddCommGroup V\ninst✝² : InnerProductSpace ℝ V\ninst✝¹ : MetricSpace P\ninst✝ : NormedAddTorsor V P\np₁ p₂ p₃ : P\n⊢ dist p₁ p₃ * dist p₁ p₃ = dist p₁ p₂ * dist p₁ p₂ + dist p₂ p₃ * dist p₂ p₃ ↔ ∠ p₁ p₂ p₃ = π / 2"
+   ],
+   "goals_after": [
+    "V : Type u_1\nP : Type u_2\ninst✝³ : NormedAddCommGroup V\ninst✝² : InnerProductSpace ℝ V\ninst✝¹ : MetricSpace P\ninst✝ : NormedAddTorsor V P\np₁ p₂ p₃ : P\n⊢ ‖p₁ -ᵥ p₃‖ * ‖p₁ -ᵥ p₃‖ = dist p₁ p₂ * dist p₁ p₂ + dist p₂ p₃ * dist p₂ p₃ ↔ ∠ p₁ p₂ p₃ = π / 2"
+   ],
+   "uses": []
+  },
+  {
+   "text": "dist_eq_norm_vsub V p₁ p₂,",
+   "line": 332,
+   "column": 50,
+   "depth": 1,
+   "goals_before": [
+    "V : Type u_1\nP : Type u_2\ninst✝³ : NormedAddCommGroup V\ninst✝² : InnerProductSpace ℝ V\ninst✝¹ : MetricSpace P\ninst✝ : NormedAddTorsor V P\np₁ p₂ p₃ : P\n⊢ ‖p₁ -ᵥ p₃‖ * ‖p₁ -ᵥ p₃‖ = dist p₁ p₂ * dist p₁ p₂ + dist p₂ p₃ * dist p₂ p₃ ↔ ∠ p₁ p₂ p₃ = π / 2"
+   ],
+   "goals_after": [
+    "V : Type u_1\nP : Type u_2\ninst✝³ : NormedAddCommGroup V\ninst✝² : InnerProductSpace ℝ V\ninst✝¹ : MetricSpace P\ninst✝ : NormedAddTorsor V P\np₁ p₂ p₃ : P\n⊢ ‖p₁ -ᵥ p₃‖ * ‖p₁ -ᵥ p₃‖ = ‖p₁ -ᵥ p₂‖ * ‖p₁ -ᵥ p₂‖ + dist p₂ p₃ * dist p₂ p₃ ↔ ∠ p₁ p₂ p₃ = π / 2"
+   ],
+   "uses": []
+  },
+  {
+   "text": "dist_eq_norm_vsub V p₂ p₃,",
+   "line": 333,
+   "column": 4,
+   "depth": 1,
+   "goals_before": [
+    "V : Type u_1\nP : Type u_2\ninst✝³ : NormedAddCommGroup V\ninst✝² : InnerProductSpace ℝ V\ninst✝¹ : MetricSpace P\ninst✝ : NormedAddTorsor V P\np₁ p₂ p₃ : P\n⊢ ‖p₁ -ᵥ p₃‖ * ‖p₁ -ᵥ p₃‖ = ‖p₁ -ᵥ p₂‖ * ‖p₁ -ᵥ p₂‖ + dist p₂ p₃ * dist p₂ p₃ ↔ ∠ p₁ p₂ p₃ = π / 2"
+   ],
+   "goals_after": [
+    "V : Type u_1\nP : Type u_2\ninst✝³ : NormedAddCommGroup V\ninst✝² : InnerProductSpace ℝ V\ninst✝¹ : MetricSpace P\ninst✝ : NormedAddTorsor V P\np₁ p₂ p₃ : P\n⊢ ‖p₁ -ᵥ p₃‖ * ‖p₁ -ᵥ p₃‖ = ‖p₁ -ᵥ p₂‖ * ‖p₁ -ᵥ p₂‖ + ‖p₂ -ᵥ p₃‖ * ‖p₂ -ᵥ p₃‖ ↔ ∠ p₁ p₂ p₃ = π / 2"
+   ],
+   "uses": []
+  },
+  {
+   "text": "angle,",
+   "line": 333,
+   "column": 31,
+   "depth": 1,
+   "goals_before": [
+    "V : Type u_1\nP : Type u_2\ninst✝³ : NormedAddCommGroup V\ninst✝² : InnerProductSpace ℝ V\ninst✝¹ : MetricSpace P\ninst✝ : NormedAddTorsor V P\np₁ p₂ p₃ : P\n⊢ ‖p₁ -ᵥ p₃‖ * ‖p₁ -ᵥ p₃‖ = ‖p₁ -ᵥ p₂‖ * ‖p₁ -ᵥ p₂‖ + ‖p₂ -ᵥ p₃‖ * ‖p₂ -ᵥ p₃‖ ↔ ∠ p₁ p₂ p₃ = π / 2"
+   ],
+   "goals_after": [
+    "V : Type u_1\nP : Type u_2\ninst✝³ : NormedAddCommGroup V\ninst✝² : InnerProductSpace ℝ V\ninst✝¹ : MetricSpace P\ninst✝ : NormedAddTorsor V P\np₁ p₂ p₃ : P\n⊢ ‖p₁ -ᵥ p₃‖ * ‖p₁ -ᵥ p₃‖ = ‖p₁ -ᵥ p₂‖ * ‖p₁ -ᵥ p₂‖ + ‖p₂ -ᵥ p₃‖ * ‖p₂ -ᵥ p₃‖ ↔\n    InnerProductGeometry.angle (p₁ -ᵥ p₂) (p₃ -ᵥ p₂) = π / 2"
+   ],
+   "uses": []
+  },
+  {
+   "text": "← norm_sub_sq_eq_norm_sq_add_norm_sq_iff_angle_eq_pi_div_two,",
+   "line": 333,
+   "column": 38,
+   "depth": 1,
+   "goals_before": [
+    "V : Type u_1\nP : Type u_2\ninst✝³ : NormedAddCommGroup V\ninst✝² : InnerProductSpace ℝ V\ninst✝¹ : MetricSpace P\ninst✝ : NormedAddTorsor V P\np₁ p₂ p₃ : P\n⊢ ‖p₁ -ᵥ p₃‖ * ‖p₁ -ᵥ p₃‖ = ‖p₁ -ᵥ p₂‖ * ‖p₁ -ᵥ p₂‖ + ‖p₂ -ᵥ p₃‖ * ‖p₂ -ᵥ p₃‖ ↔\n    InnerProductGeometry.angle (p₁ -ᵥ p₂) (p₃ -ᵥ p₂) = π / 2"
+   ],
+   "goals_after": [
+    "V : Type u_1\nP : Type u_2\ninst✝³ : NormedAddCommGroup V\ninst✝² : InnerProductSpace ℝ V\ninst✝¹ : MetricSpace P\ninst✝ : NormedAddTorsor V P\np₁ p₂ p₃ : P\n⊢ ‖p₁ -ᵥ p₃‖ * ‖p₁ -ᵥ p₃‖ = ‖p₁ -ᵥ p₂‖ * ‖p₁ -ᵥ p₂‖ + ‖p₂ -ᵥ p₃‖ * ‖p₂ -ᵥ p₃‖ ↔\n    ‖p₁ -ᵥ p₂ - (p₃ -ᵥ p₂)‖ * ‖p₁ -ᵥ p₂ - (p₃ -ᵥ p₂)‖ = ‖p₁ -ᵥ p₂‖ * ‖p₁ -ᵥ p₂‖ + ‖p₃ -ᵥ p₂‖ * ‖p₃ -ᵥ p₂‖"
+   ],
+   "uses": []
+  },
+  {
+   "text": "vsub_sub_vsub_cancel_right p₁,",
+   "line": 334,
+   "column": 4,
+   "depth": 1,
+   "goals_before": [
+    "V : Type u_1\nP : Type u_2\ninst✝³ : NormedAddCommGroup V\ninst✝² : InnerProductSpace ℝ V\ninst✝¹ : MetricSpace P\ninst✝ : NormedAddTorsor V P\np₁ p₂ p₃ : P\n⊢ ‖p₁ -ᵥ p₃‖ * ‖p₁ -ᵥ p₃‖ = ‖p₁ -ᵥ p₂‖ * ‖p₁ -ᵥ p₂‖ + ‖p₂ -ᵥ p₃‖ * ‖p₂ -ᵥ p₃‖ ↔\n    ‖p₁ -ᵥ p₂ - (p₃ -ᵥ p₂)‖ * ‖p₁ -ᵥ p₂ - (p₃ -ᵥ p₂)‖ = ‖p₁ -ᵥ p₂‖ * ‖p₁ -ᵥ p₂‖ + ‖p₃ -ᵥ p₂‖ * ‖p₃ -ᵥ p₂‖"
+   ],
+   "goals_after": [
+    "V : Type u_1\nP : Type u_2\ninst✝³ : NormedAddCommGroup V\ninst✝² : InnerProductSpace ℝ V\ninst✝¹ : MetricSpace P\ninst✝ : NormedAddTorsor V P\np₁ p₂ p₃ : P\n⊢ ‖p₁ -ᵥ p₃‖ * ‖p₁ -ᵥ p₃‖ = ‖p₁ -ᵥ p₂‖ * ‖p₁ -ᵥ p₂‖ + ‖p₂ -ᵥ p₃‖ * ‖p₂ -ᵥ p₃‖ ↔\n    ‖p₁ -ᵥ p₃‖ * ‖p₁ -ᵥ p₃‖ = ‖p₁ -ᵥ p₂‖ * ‖p₁ -ᵥ p₂‖ + ‖p₃ -ᵥ p₂‖ * ‖p₃ -ᵥ p₂‖"
+   ],
+   "uses": []
+  },
+  {
+   "text": "← neg_vsub_eq_vsub_rev p₂ p₃,",
+   "line": 334,
+   "column": 35,
+   "depth": 1,
+   "goals_before": [
+    "V : Type u_1\nP : Type u_2\ninst✝³ : NormedAddCommGroup V\ninst✝² : InnerProductSpace ℝ V\ninst✝¹ : MetricSpace P\ninst✝ : NormedAddTorsor V P\np₁ p₂ p₃ : P\n⊢ ‖p₁ -ᵥ p₃‖ * ‖p₁ -ᵥ p₃‖ = ‖p₁ -ᵥ p₂‖ * ‖p₁ -ᵥ p₂‖ + ‖p₂ -ᵥ p₃‖ * ‖p₂ -ᵥ p₃‖ ↔\n    ‖p₁ -ᵥ p₃‖ * ‖p₁ -ᵥ p₃‖ = ‖p₁ -ᵥ p₂‖ * ‖p₁ -ᵥ p₂‖ + ‖p₃ -ᵥ p₂‖ * ‖p₃ -ᵥ p₂‖"
+   ],
+   "goals_after": [
+    "V : Type u_1\nP : Type u_2\ninst✝³ : NormedAddCommGroup V\ninst✝² : InnerProductSpace ℝ V\ninst✝¹ : MetricSpace P\ninst✝ : NormedAddTorsor V P\np₁ p₂ p₃ : P\n⊢ ‖p₁ -ᵥ p₃‖ * ‖p₁ -ᵥ p₃‖ = ‖p₁ -ᵥ p₂‖ * ‖p₁ -ᵥ p₂‖ + ‖p₂ -ᵥ p₃‖ * ‖p₂ -ᵥ p₃‖ ↔\n    ‖p₁ -ᵥ p₃‖ * ‖p₁ -ᵥ p₃‖ = ‖p₁ -ᵥ p₂‖ * ‖p₁ -ᵥ p₂‖ + ‖-(p₂ -ᵥ p₃)‖ * ‖-(p₂ -ᵥ p₃)‖"
+   ],
+   "uses": []
+  },
+  {
+   "text": "norm_neg",
+   "line": 334,
+   "column": 65,
+   "depth": 1,
+   "goals_before": [
+    "V : Type u_1\nP : Type u_2\ninst✝³ : NormedAddCommGroup V\ninst✝² : InnerProductSpace ℝ V\ninst✝¹ : MetricSpace P\ninst✝ : NormedAddTorsor V P\np₁ p₂ p₃ : P\n⊢ ‖p₁ -ᵥ p₃‖ * ‖p₁ -ᵥ p₃‖ = ‖p₁ -ᵥ p₂‖ * ‖p₁ -ᵥ p₂‖ + ‖p₂ -ᵥ p₃‖ * ‖p₂ -ᵥ p₃‖ ↔\n    ‖p₁ -ᵥ p₃‖ * ‖p₁ -ᵥ p₃‖ = ‖p₁ -ᵥ p₂‖ * ‖p₁ -ᵥ p₂‖ + ‖-(p₂ -ᵥ p₃)‖ * ‖-(p₂ -ᵥ p₃)‖"
+   ],
+   "goals_after": [
+    "V : Type u_1\nP : Type u_2\ninst✝³ : NormedAddCommGroup V\ninst✝² : InnerProductSpace ℝ V\ninst✝¹ : MetricSpace P\ninst✝ : NormedAddTorsor V P\np₁ p₂ p₃ : P\n⊢ ‖p₁ -ᵥ p₃‖ * ‖p₁ -ᵥ p₃‖ = ‖p₁ -ᵥ p₂‖ * ‖p₁ -ᵥ p₂‖ + ‖p₂ -ᵥ p₃‖ * ‖p₂ -ᵥ p₃‖ ↔\n    ‖p₁ -ᵥ p₃‖ * ‖p₁ -ᵥ p₃‖ = ‖p₁ -ᵥ p₂‖ * ‖p₁ -ᵥ p₂‖ + ‖p₂ -ᵥ p₃‖ * ‖p₂ -ᵥ p₃‖"
+   ],
+   "uses": []
+  },
+  {
+   "text": "rfl (attempted by rw after the last rule)",
+   "line": 334,
+   "column": 73,
+   "depth": 1,
+   "goals_before": [
+    "V : Type u_1\nP : Type u_2\ninst✝³ : NormedAddCommGroup V\ninst✝² : InnerProductSpace ℝ V\ninst✝¹ : MetricSpace P\ninst✝ : NormedAddTorsor V P\np₁ p₂ p₃ : P\n⊢ ‖p₁ -ᵥ p₃‖ * ‖p₁ -ᵥ p₃‖ = ‖p₁ -ᵥ p₂‖ * ‖p₁ -ᵥ p₂‖ + ‖p₂ -ᵥ p₃‖ * ‖p₂ -ᵥ p₃‖ ↔\n    ‖p₁ -ᵥ p₃‖ * ‖p₁ -ᵥ p₃‖ = ‖p₁ -ᵥ p₂‖ * ‖p₁ -ᵥ p₂‖ + ‖p₂ -ᵥ p₃‖ * ‖p₂ -ᵥ p₃‖"
+   ],
+   "goals_after": [],
+   "uses": []
+  }
+ ],
+ "cited": [
+  "Real",
+  "EuclideanGeometry.angle",
+  "Real.pi",
+  "dist_comm",
+  "dist_eq_norm_vsub",
+  "InnerProductGeometry.angle",
+  "propext",
+  "InnerProductGeometry.norm_sub_sq_eq_norm_sq_add_norm_sq_iff_angle_eq_pi_div_two",
+  "vsub_sub_vsub_cancel_right",
+  "neg_vsub_eq_vsub_rev",
+  "norm_neg"
+ ],
+ "lemmas": {
+  "Real": {
+   "kind": "inductive",
+   "module": "Mathlib.Basic.Real.Basic",
+   "name": "Real",
+   "type": "Type"
+  },
+  "EuclideanGeometry.angle": {
+   "kind": "def",
+   "module": "Mathlib.Geometry.Euclidean.Angle.Unoriented.Affine",
+   "name": "EuclideanGeometry.angle",
+   "type": "{V : Type u_1} →\n  {P : Type u_2} →\n    [inst : NormedAddCommGroup V] →\n      [InnerProductSpace ℝ V] → [inst_2 : MetricSpace P] → [NormedAddTorsor V P] → P → P → P → ℝ"
+  },
+  "Real.pi": {
+   "kind": "def",
+   "module": "Mathlib.Analysis.SpecialFunctions.Trigonometric.Basic",
+   "name": "Real.pi",
+   "type": "ℝ"
+  },
+  "dist_comm": {
+   "kind": "theorem",
+   "module": "Mathlib.Topology.MetricSpace.Pseudo.Defs",
+   "name": "dist_comm",
+   "type": "∀ {α : Type u} [inst : PseudoMetricSpace α] (x y : α), dist x y = dist y x"
+  },
+  "dist_eq_norm_vsub": {
+   "kind": "theorem",
+   "module": "Mathlib.Analysis.Normed.Group.AddTorsor",
+   "name": "dist_eq_norm_vsub",
+   "type": "∀ (V : Type u_2) {P : Type u_3} [inst : SeminormedAddCommGroup V] [inst_1 : PseudoMetricSpace P]\n  [inst_2 : NormedAddTorsor V P] (x y : P), dist x y = ‖x -ᵥ y‖"
+  },
+  "InnerProductGeometry.angle": {
+   "kind": "def",
+   "module": "Mathlib.Geometry.Euclidean.Angle.Unoriented.Basic",
+   "name": "InnerProductGeometry.angle",
+   "type": "{V : Type u_1} → [inst : NormedAddCommGroup V] → [InnerProductSpace ℝ V] → V → V → ℝ"
+  },
+  "propext": {
+   "kind": "axiom",
+   "module": "Init.Core",
+   "name": "propext",
+   "type": "∀ {a b : Prop}, (a ↔ b) → a = b"
+  },
+  "InnerProductGeometry.norm_sub_sq_eq_norm_sq_add_norm_sq_iff_angle_eq_pi_div_two": {
+   "kind": "theorem",
+   "module": "Mathlib.Geometry.Euclidean.Angle.Unoriented.RightAngle",
+   "name": "InnerProductGeometry.norm_sub_sq_eq_norm_sq_add_norm_sq_iff_angle_eq_pi_div_two",
+   "type": "∀ {V : Type u_1} [inst : NormedAddCommGroup V] [inst_1 : InnerProductSpace ℝ V] (x y : V),\n  ‖x - y‖ * ‖x - y‖ = ‖x‖ * ‖x‖ + ‖y‖ * ‖y‖ ↔ InnerProductGeometry.angle x y = Real.pi / 2"
+  },
+  "vsub_sub_vsub_cancel_right": {
+   "kind": "theorem",
+   "module": "Mathlib.Algebra.Torsor.Defs",
+   "name": "vsub_sub_vsub_cancel_right",
+   "type": "∀ {G : Type u_1} {P : Type u_2} [inst : AddGroup G] [T : AddTorsor G P] (p₁ p₂ p₃ : P), p₁ -ᵥ p₃ - (p₂ -ᵥ p₃) = p₁ -ᵥ p₂"
+  },
+  "neg_vsub_eq_vsub_rev": {
+   "kind": "theorem",
+   "module": "Mathlib.Algebra.Torsor.Defs",
+   "name": "neg_vsub_eq_vsub_rev",
+   "type": "∀ {G : Type u_1} {P : Type u_2} [inst : AddGroup G] [T : AddTorsor G P] (p₁ p₂ : P), -(p₁ -ᵥ p₂) = p₂ -ᵥ p₁"
+  },
+  "norm_neg": {
+   "kind": "theorem",
+   "module": "Mathlib.Analysis.Normed.Group.Basic",
+   "name": "norm_neg",
+   "type": "∀ {E : Type u_4} [inst : SeminormedAddGroup E] (a : E), ‖-a‖ = ‖a‖"
+  }
+ }
+}

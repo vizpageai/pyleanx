@@ -61,6 +61,45 @@ class Const(Expr):
 
 
 @dataclass(frozen=True, eq=False, repr=False)
+class LeanTerm(Expr):
+    """A term or proposition given as Lean text (``pl.lean_term``, ``pl.lean_prop``).
+
+    PyLeanX does not look inside it: Lean elaborates the text where it is used. The text is
+    validated like Lean type text (one line, balanced brackets, no command tokens), so it
+    cannot escape its place in the generated file. Used where a statement read from Lean
+    has parts PyLeanX has no vocabulary for.
+    """
+
+    text: str
+    sort: Sort
+    imports: tuple[str, ...] = ()
+
+    def __post_init__(self) -> None:
+        from .types import validate_type_text
+
+        object.__setattr__(self, "text", validate_type_text(self.text))
+
+    def _key(self) -> tuple:
+        return ("leanterm", self.text)
+
+    def canonical(self) -> Any:
+        return ["leanterm", self.text, self.sort.canonical(), list(self.imports)]
+
+
+def lean_term(text: str, sort: Sort = UNKNOWN, imports: Iterable[str] = ()) -> LeanTerm:
+    """A term given as Lean text, of ``sort`` (``pl.lean_term("Real.log (t / θ)", pl.Real)``)."""
+    imps = tuple(validate_qualified_name(i, "import module") for i in imports)
+    return LeanTerm(text, sort, imps)
+
+
+def lean_prop(text: str, imports: Iterable[str] = ()) -> LeanTerm:
+    """A proposition given as Lean text (``pl.lean_prop("Continuous H")``); Lean checks it."""
+    from .types import Prop
+
+    return lean_term(text, Prop, imports)
+
+
+@dataclass(frozen=True, eq=False, repr=False)
 class Apply(Expr):
     """``fn arg₁ … argₙ`` for any function-valued term."""
 

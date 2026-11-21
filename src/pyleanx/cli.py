@@ -544,8 +544,49 @@ def cmd_explain(args: argparse.Namespace) -> int:
 
     e = explain(args.name, imports=args.imports, project=args.project, timeout=args.timeout,
                 refresh=args.refresh)
-    print(json.dumps(e.to_json(), ensure_ascii=False, indent=2) if args.json else str(e))
+    if getattr(args, "prose", None):
+        from .reading import from_explanation
+
+        print(from_explanation(e).prose(level=args.prose))
+    else:
+        print(json.dumps(e.to_json(), ensure_ascii=False, indent=2) if args.json else str(e))
     return 0 if e.exact else 3
+
+
+# ------------------------------------------------------------------------------ read
+def cmd_read(args: argparse.Namespace) -> int:
+    """Read the proofs of a Lean file: in words, as a page, or rewritten for PyLeanX."""
+    from pathlib import Path
+
+    from .reading import read_lean
+
+    proofs = read_lean(Path(args.file), None, project=args.project, timeout=args.timeout,
+                       automation=not args.no_automation, refresh=args.refresh,
+                       imports="minimal" if args.minimal_imports else None)
+    if args.theorem:
+        proofs = {n: p for n, p in proofs.items() if args.theorem in (n, n.split(".")[-1])}
+        if not proofs:
+            print(f"no theorem {args.theorem!r} in {args.file}", file=sys.stderr)
+            return 2
+    if args.json:
+        print(json.dumps({n: p.to_json() for n, p in proofs.items()}, ensure_ascii=False,
+                         indent=2))
+    for p in proofs.values():
+        if args.json:
+            break
+        if args.rewrite:
+            from .reading.rewrite import rewrite
+
+            try:
+                print(rewrite(p, mode=args.rewrite).script)
+            except ValueError as exc:
+                print(f"# {p.name}: not rewritten ({exc})")
+        elif args.markdown:
+            print(p.to_markdown(level=args.level))
+        else:
+            print(p.prose(level=args.level, lean=args.lean))
+        print()
+    return 0 if all(p.exact for p in proofs.values()) else 3
 
 
 # ------------------------------------------------------------------------------ agent
@@ -723,7 +764,27 @@ def build_parser() -> argparse.ArgumentParser:
     s.add_argument("--timeout", type=float)
     s.add_argument("--refresh", action="store_true", help="ignore the cached explanation")
     s.add_argument("--json", action="store_true")
+    s.add_argument("--prose", choices=["outline", "detail", "full"],
+                   help="the proof in words (pyleanx.reading) instead of Lean's record")
     s.set_defaults(func=cmd_explain)
+
+    s = sub.add_parser("read", help="the proofs of a Lean file, in words (checked by Lean)")
+    s.add_argument("file", help="a .lean file")
+    s.add_argument("--theorem", help="only this theorem (short or full name)")
+    s.add_argument("--level", choices=["outline", "detail", "full"], default="detail")
+    s.add_argument("--lean", action="store_true", help="show each step's Lean text too")
+    s.add_argument("--markdown", action="store_true", help="a page per theorem")
+    s.add_argument("--rewrite", choices=["faithful", "natural"],
+                   help="print a PyLeanX written proof (a Python script) for each theorem")
+    s.add_argument("--minimal-imports", action="store_true",
+                   help="import only the Mathlib modules the file needs (not all of Mathlib)")
+    s.add_argument("--no-automation", action="store_true",
+                   help="do not search certificates for automation steps")
+    s.add_argument("--project")
+    s.add_argument("--timeout", type=float)
+    s.add_argument("--refresh", action="store_true")
+    s.add_argument("--json", action="store_true")
+    s.set_defaults(func=cmd_read)
 
     s = sub.add_parser("agent", help="proof-agent tools: benchmark, export problems, serve")
     s.add_argument("action", choices=["bench", "export", "serve"])

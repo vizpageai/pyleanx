@@ -1,0 +1,1158 @@
+{
+ "name": "residue_div_eq_fract_neg",
+ "module": "",
+ "file": "<PyLeanX theorem>",
+ "first_line": 19,
+ "last_line": 33,
+ "statement": "∀ (u N z h : ℕ), h < u → u * z = N + h → ↑h / ↑u = Int.fract (-↑N / ↑u)",
+ "source": "theorem residue_div_eq_fract_neg (u N z h : Nat) (hh : h < u) (heq : u * z = N + h) :\n    (↑h : Real) / (↑u : Real) = Int.fract (-(↑N : Real) / (↑u : Real)) := by\n  have hu0 : u > 0 := by omega\n  have hu : (↑u : Real) > 0 := by simp [hu0]\n  have heqR : (↑u : Real) * (↑z : Real) = (↑N : Real) + (↑h : Real) := by rw [← Nat.cast_mul, ← Nat.cast_add, heq]\n  apply Eq.symm\n  rw [Int.fract_eq_iff]\n  constructor\n  positivity\n  constructor\n  rw [div_lt_one hu, Nat.cast_lt]\n  exact hh\n  use -(↑z : Int)\n  rw [Int.cast_neg, Int.cast_natCast, ← sub_div, div_eq_iff (Ne.symm (ne_of_lt hu))]\n  linarith [heqR]",
+ "exact": true,
+ "evidence": {
+  "package": "PyLeanX theorem",
+  "source_sha256": "32b5f015ac065f33793393848fe27fe432719c558f5cc2abb3385eee8cbbd500",
+  "axioms": [
+   "propext",
+   "Classical.choice",
+   "Quot.sound"
+  ],
+  "replay_errors": [],
+  "reason": ""
+ },
+ "steps": [
+  {
+   "text": "have hu0 : u > 0 := by omega",
+   "line": 21,
+   "column": 2,
+   "depth": 0,
+   "goals_before": [
+    "u N z h : ℕ\nhh : h < u\nheq : u * z = N + h\n⊢ ↑h / ↑u = Int.fract (-↑N / ↑u)"
+   ],
+   "goals_after": [
+    "u N z h : ℕ\nhh : h < u\nheq : u * z = N + h\nhu0 : u > 0\n⊢ ↑h / ↑u = Int.fract (-↑N / ↑u)"
+   ],
+   "uses": []
+  },
+  {
+   "text": "omega",
+   "line": 21,
+   "column": 25,
+   "depth": 1,
+   "goals_before": [
+    "u N z h : ℕ\nhh : h < u\nheq : u * z = N + h\n⊢ u > 0"
+   ],
+   "goals_after": [],
+   "uses": []
+  },
+  {
+   "text": "have hu : (↑u : Real) > 0 := by simp [hu0]",
+   "line": 22,
+   "column": 2,
+   "depth": 0,
+   "goals_before": [
+    "u N z h : ℕ\nhh : h < u\nheq : u * z = N + h\nhu0 : u > 0\n⊢ ↑h / ↑u = Int.fract (-↑N / ↑u)"
+   ],
+   "goals_after": [
+    "u N z h : ℕ\nhh : h < u\nheq : u * z = N + h\nhu0 : u > 0\nhu : ↑u > 0\n⊢ ↑h / ↑u = Int.fract (-↑N / ↑u)"
+   ],
+   "uses": [
+    "Real",
+    "Nat.cast",
+    "propext",
+    "Nat.cast_pos"
+   ]
+  },
+  {
+   "text": "simp [hu0]",
+   "line": 22,
+   "column": 34,
+   "depth": 1,
+   "goals_before": [
+    "u N z h : ℕ\nhh : h < u\nheq : u * z = N + h\nhu0 : u > 0\n⊢ ↑u > 0"
+   ],
+   "goals_after": [],
+   "uses": [
+    "Real",
+    "Nat.cast",
+    "propext",
+    "Nat.cast_pos"
+   ]
+  },
+  {
+   "text": "have heqR : (↑u : Real) * (↑z : Real) = (↑N : Real) + (↑h : Real) := by rw [← Nat.cast_mul, ← Nat.cast_add, heq]",
+   "line": 23,
+   "column": 2,
+   "depth": 0,
+   "goals_before": [
+    "u N z h : ℕ\nhh : h < u\nheq : u * z = N + h\nhu0 : u > 0\nhu : ↑u > 0\n⊢ ↑h / ↑u = Int.fract (-↑N / ↑u)"
+   ],
+   "goals_after": [
+    "u N z h : ℕ\nhh : h < u\nheq : u * z = N + h\nhu0 : u > 0\nhu : ↑u > 0\nheqR : ↑u * ↑z = ↑N + ↑h\n⊢ ↑h / ↑u = Int.fract (-↑N / ↑u)"
+   ],
+   "uses": [
+    "Real",
+    "Nat.cast",
+    "Nat.cast_add",
+    "Nat.cast_mul"
+   ]
+  },
+  {
+   "text": "rw [← Nat.cast_mul, ← Nat.cast_add, heq]",
+   "line": 23,
+   "column": 74,
+   "depth": 1,
+   "goals_before": [
+    "u N z h : ℕ\nhh : h < u\nheq : u * z = N + h\nhu0 : u > 0\nhu : ↑u > 0\n⊢ ↑u * ↑z = ↑N + ↑h"
+   ],
+   "goals_after": [],
+   "uses": [
+    "Real",
+    "Nat.cast",
+    "Nat.cast_add",
+    "Nat.cast_mul"
+   ]
+  },
+  {
+   "text": "← Nat.cast_mul,",
+   "line": 23,
+   "column": 78,
+   "depth": 2,
+   "goals_before": [
+    "u N z h : ℕ\nhh : h < u\nheq : u * z = N + h\nhu0 : u > 0\nhu : ↑u > 0\n⊢ ↑u * ↑z = ↑N + ↑h"
+   ],
+   "goals_after": [
+    "u N z h : ℕ\nhh : h < u\nheq : u * z = N + h\nhu0 : u > 0\nhu : ↑u > 0\n⊢ ↑(u * z) = ↑N + ↑h"
+   ],
+   "uses": []
+  },
+  {
+   "text": "← Nat.cast_add,",
+   "line": 23,
+   "column": 94,
+   "depth": 2,
+   "goals_before": [
+    "u N z h : ℕ\nhh : h < u\nheq : u * z = N + h\nhu0 : u > 0\nhu : ↑u > 0\n⊢ ↑(u * z) = ↑N + ↑h"
+   ],
+   "goals_after": [
+    "u N z h : ℕ\nhh : h < u\nheq : u * z = N + h\nhu0 : u > 0\nhu : ↑u > 0\n⊢ ↑(u * z) = ↑(N + h)"
+   ],
+   "uses": []
+  },
+  {
+   "text": "heq",
+   "line": 23,
+   "column": 110,
+   "depth": 2,
+   "goals_before": [
+    "u N z h : ℕ\nhh : h < u\nheq : u * z = N + h\nhu0 : u > 0\nhu : ↑u > 0\n⊢ ↑(u * z) = ↑(N + h)"
+   ],
+   "goals_after": [
+    "u N z h : ℕ\nhh : h < u\nheq : u * z = N + h\nhu0 : u > 0\nhu : ↑u > 0\n⊢ ↑(N + h) = ↑(N + h)"
+   ],
+   "uses": []
+  },
+  {
+   "text": "rfl (attempted by rw after the last rule)",
+   "line": 23,
+   "column": 113,
+   "depth": 2,
+   "goals_before": [
+    "u N z h : ℕ\nhh : h < u\nheq : u * z = N + h\nhu0 : u > 0\nhu : ↑u > 0\n⊢ ↑(N + h) = ↑(N + h)"
+   ],
+   "goals_after": [],
+   "uses": []
+  },
+  {
+   "text": "apply Eq.symm",
+   "line": 24,
+   "column": 2,
+   "depth": 0,
+   "goals_before": [
+    "u N z h : ℕ\nhh : h < u\nheq : u * z = N + h\nhu0 : u > 0\nhu : ↑u > 0\nheqR : ↑u * ↑z = ↑N + ↑h\n⊢ ↑h / ↑u = Int.fract (-↑N / ↑u)"
+   ],
+   "goals_after": [
+    "u N z h : ℕ\nhh : h < u\nheq : u * z = N + h\nhu0 : u > 0\nhu : ↑u > 0\nheqR : ↑u * ↑z = ↑N + ↑h\n⊢ Int.fract (-↑N / ↑u) = ↑h / ↑u"
+   ],
+   "uses": [
+    "Real",
+    "Int.fract",
+    "Nat.cast"
+   ]
+  },
+  {
+   "text": "rw [Int.fract_eq_iff]",
+   "line": 25,
+   "column": 2,
+   "depth": 0,
+   "goals_before": [
+    "u N z h : ℕ\nhh : h < u\nheq : u * z = N + h\nhu0 : u > 0\nhu : ↑u > 0\nheqR : ↑u * ↑z = ↑N + ↑h\n⊢ Int.fract (-↑N / ↑u) = ↑h / ↑u"
+   ],
+   "goals_after": [
+    "u N z h : ℕ\nhh : h < u\nheq : u * z = N + h\nhu0 : u > 0\nhu : ↑u > 0\nheqR : ↑u * ↑z = ↑N + ↑h\n⊢ 0 ≤ ↑h / ↑u ∧ ↑h / ↑u < 1 ∧ ∃ z, -↑N / ↑u - ↑h / ↑u = ↑z"
+   ],
+   "uses": [
+    "Int.cast",
+    "Real",
+    "Int.fract",
+    "Int",
+    "Nat.cast",
+    "propext",
+    "Int.fract_eq_iff"
+   ]
+  },
+  {
+   "text": "Int.fract_eq_iff",
+   "line": 25,
+   "column": 6,
+   "depth": 1,
+   "goals_before": [
+    "u N z h : ℕ\nhh : h < u\nheq : u * z = N + h\nhu0 : u > 0\nhu : ↑u > 0\nheqR : ↑u * ↑z = ↑N + ↑h\n⊢ Int.fract (-↑N / ↑u) = ↑h / ↑u"
+   ],
+   "goals_after": [
+    "u N z h : ℕ\nhh : h < u\nheq : u * z = N + h\nhu0 : u > 0\nhu : ↑u > 0\nheqR : ↑u * ↑z = ↑N + ↑h\n⊢ 0 ≤ ↑h / ↑u ∧ ↑h / ↑u < 1 ∧ ∃ z, -↑N / ↑u - ↑h / ↑u = ↑z"
+   ],
+   "uses": []
+  },
+  {
+   "text": "rfl (attempted by rw after the last rule)",
+   "line": 25,
+   "column": 22,
+   "depth": 1,
+   "goals_before": [
+    "u N z h : ℕ\nhh : h < u\nheq : u * z = N + h\nhu0 : u > 0\nhu : ↑u > 0\nheqR : ↑u * ↑z = ↑N + ↑h\n⊢ 0 ≤ ↑h / ↑u ∧ ↑h / ↑u < 1 ∧ ∃ z, -↑N / ↑u - ↑h / ↑u = ↑z"
+   ],
+   "goals_after": [
+    "u N z h : ℕ\nhh : h < u\nheq : u * z = N + h\nhu0 : u > 0\nhu : ↑u > 0\nheqR : ↑u * ↑z = ↑N + ↑h\n⊢ 0 ≤ ↑h / ↑u ∧ ↑h / ↑u < 1 ∧ ∃ z, -↑N / ↑u - ↑h / ↑u = ↑z"
+   ],
+   "uses": []
+  },
+  {
+   "text": "constructor",
+   "line": 26,
+   "column": 2,
+   "depth": 0,
+   "goals_before": [
+    "u N z h : ℕ\nhh : h < u\nheq : u * z = N + h\nhu0 : u > 0\nhu : ↑u > 0\nheqR : ↑u * ↑z = ↑N + ↑h\n⊢ 0 ≤ ↑h / ↑u ∧ ↑h / ↑u < 1 ∧ ∃ z, -↑N / ↑u - ↑h / ↑u = ↑z"
+   ],
+   "goals_after": [
+    "case left\nu N z h : ℕ\nhh : h < u\nheq : u * z = N + h\nhu0 : u > 0\nhu : ↑u > 0\nheqR : ↑u * ↑z = ↑N + ↑h\n⊢ 0 ≤ ↑h / ↑u",
+    "case right\nu N z h : ℕ\nhh : h < u\nheq : u * z = N + h\nhu0 : u > 0\nhu : ↑u > 0\nheqR : ↑u * ↑z = ↑N + ↑h\n⊢ ↑h / ↑u < 1 ∧ ∃ z, -↑N / ↑u - ↑h / ↑u = ↑z"
+   ],
+   "uses": [
+    "Int.cast",
+    "Real",
+    "Int",
+    "Nat.cast"
+   ]
+  },
+  {
+   "text": "positivity",
+   "line": 27,
+   "column": 2,
+   "depth": 0,
+   "goals_before": [
+    "case left\nu N z h : ℕ\nhh : h < u\nheq : u * z = N + h\nhu0 : u > 0\nhu : ↑u > 0\nheqR : ↑u * ↑z = ↑N + ↑h\n⊢ 0 ≤ ↑h / ↑u",
+    "case right\nu N z h : ℕ\nhh : h < u\nheq : u * z = N + h\nhu0 : u > 0\nhu : ↑u > 0\nheqR : ↑u * ↑z = ↑N + ↑h\n⊢ ↑h / ↑u < 1 ∧ ∃ z, -↑N / ↑u - ↑h / ↑u = ↑z"
+   ],
+   "goals_after": [
+    "case right\nu N z h : ℕ\nhh : h < u\nheq : u * z = N + h\nhu0 : u > 0\nhu : ↑u > 0\nheqR : ↑u * ↑z = ↑N + ↑h\n⊢ ↑h / ↑u < 1 ∧ ∃ z, -↑N / ↑u - ↑h / ↑u = ↑z"
+   ],
+   "uses": [
+    "Real",
+    "Nat.cast_nonneg'",
+    "Nat.cast",
+    "Mathlib.Meta.Positivity.div_nonneg_of_nonneg_of_pos",
+    "Nat.cast_pos'"
+   ]
+  },
+  {
+   "text": "constructor",
+   "line": 28,
+   "column": 2,
+   "depth": 0,
+   "goals_before": [
+    "case right\nu N z h : ℕ\nhh : h < u\nheq : u * z = N + h\nhu0 : u > 0\nhu : ↑u > 0\nheqR : ↑u * ↑z = ↑N + ↑h\n⊢ ↑h / ↑u < 1 ∧ ∃ z, -↑N / ↑u - ↑h / ↑u = ↑z"
+   ],
+   "goals_after": [
+    "case right.left\nu N z h : ℕ\nhh : h < u\nheq : u * z = N + h\nhu0 : u > 0\nhu : ↑u > 0\nheqR : ↑u * ↑z = ↑N + ↑h\n⊢ ↑h / ↑u < 1",
+    "case right.right\nu N z h : ℕ\nhh : h < u\nheq : u * z = N + h\nhu0 : u > 0\nhu : ↑u > 0\nheqR : ↑u * ↑z = ↑N + ↑h\n⊢ ∃ z, -↑N / ↑u - ↑h / ↑u = ↑z"
+   ],
+   "uses": [
+    "Int.cast",
+    "Real",
+    "Int",
+    "Nat.cast"
+   ]
+  },
+  {
+   "text": "rw [div_lt_one hu, Nat.cast_lt]",
+   "line": 29,
+   "column": 2,
+   "depth": 0,
+   "goals_before": [
+    "case right.left\nu N z h : ℕ\nhh : h < u\nheq : u * z = N + h\nhu0 : u > 0\nhu : ↑u > 0\nheqR : ↑u * ↑z = ↑N + ↑h\n⊢ ↑h / ↑u < 1",
+    "case right.right\nu N z h : ℕ\nhh : h < u\nheq : u * z = N + h\nhu0 : u > 0\nhu : ↑u > 0\nheqR : ↑u * ↑z = ↑N + ↑h\n⊢ ∃ z, -↑N / ↑u - ↑h / ↑u = ↑z"
+   ],
+   "goals_after": [
+    "case right.left\nu N z h : ℕ\nhh : h < u\nheq : u * z = N + h\nhu0 : u > 0\nhu : ↑u > 0\nheqR : ↑u * ↑z = ↑N + ↑h\n⊢ h < u",
+    "case right.right\nu N z h : ℕ\nhh : h < u\nheq : u * z = N + h\nhu0 : u > 0\nhu : ↑u > 0\nheqR : ↑u * ↑z = ↑N + ↑h\n⊢ ∃ z, -↑N / ↑u - ↑h / ↑u = ↑z"
+   ],
+   "uses": [
+    "Real",
+    "Nat.cast",
+    "div_lt_one",
+    "propext",
+    "Nat.cast_lt"
+   ]
+  },
+  {
+   "text": "div_lt_one hu,",
+   "line": 29,
+   "column": 6,
+   "depth": 1,
+   "goals_before": [
+    "case right.left\nu N z h : ℕ\nhh : h < u\nheq : u * z = N + h\nhu0 : u > 0\nhu : ↑u > 0\nheqR : ↑u * ↑z = ↑N + ↑h\n⊢ ↑h / ↑u < 1",
+    "case right.right\nu N z h : ℕ\nhh : h < u\nheq : u * z = N + h\nhu0 : u > 0\nhu : ↑u > 0\nheqR : ↑u * ↑z = ↑N + ↑h\n⊢ ∃ z, -↑N / ↑u - ↑h / ↑u = ↑z"
+   ],
+   "goals_after": [
+    "case right.left\nu N z h : ℕ\nhh : h < u\nheq : u * z = N + h\nhu0 : u > 0\nhu : ↑u > 0\nheqR : ↑u * ↑z = ↑N + ↑h\n⊢ ↑h < ↑u",
+    "case right.right\nu N z h : ℕ\nhh : h < u\nheq : u * z = N + h\nhu0 : u > 0\nhu : ↑u > 0\nheqR : ↑u * ↑z = ↑N + ↑h\n⊢ ∃ z, -↑N / ↑u - ↑h / ↑u = ↑z"
+   ],
+   "uses": []
+  },
+  {
+   "text": "Nat.cast_lt",
+   "line": 29,
+   "column": 21,
+   "depth": 1,
+   "goals_before": [
+    "case right.left\nu N z h : ℕ\nhh : h < u\nheq : u * z = N + h\nhu0 : u > 0\nhu : ↑u > 0\nheqR : ↑u * ↑z = ↑N + ↑h\n⊢ ↑h < ↑u",
+    "case right.right\nu N z h : ℕ\nhh : h < u\nheq : u * z = N + h\nhu0 : u > 0\nhu : ↑u > 0\nheqR : ↑u * ↑z = ↑N + ↑h\n⊢ ∃ z, -↑N / ↑u - ↑h / ↑u = ↑z"
+   ],
+   "goals_after": [
+    "case right.left\nu N z h : ℕ\nhh : h < u\nheq : u * z = N + h\nhu0 : u > 0\nhu : ↑u > 0\nheqR : ↑u * ↑z = ↑N + ↑h\n⊢ h < u",
+    "case right.right\nu N z h : ℕ\nhh : h < u\nheq : u * z = N + h\nhu0 : u > 0\nhu : ↑u > 0\nheqR : ↑u * ↑z = ↑N + ↑h\n⊢ ∃ z, -↑N / ↑u - ↑h / ↑u = ↑z"
+   ],
+   "uses": []
+  },
+  {
+   "text": "rfl (attempted by rw after the last rule)",
+   "line": 29,
+   "column": 32,
+   "depth": 1,
+   "goals_before": [
+    "case right.left\nu N z h : ℕ\nhh : h < u\nheq : u * z = N + h\nhu0 : u > 0\nhu : ↑u > 0\nheqR : ↑u * ↑z = ↑N + ↑h\n⊢ h < u",
+    "case right.right\nu N z h : ℕ\nhh : h < u\nheq : u * z = N + h\nhu0 : u > 0\nhu : ↑u > 0\nheqR : ↑u * ↑z = ↑N + ↑h\n⊢ ∃ z, -↑N / ↑u - ↑h / ↑u = ↑z"
+   ],
+   "goals_after": [
+    "case right.left\nu N z h : ℕ\nhh : h < u\nheq : u * z = N + h\nhu0 : u > 0\nhu : ↑u > 0\nheqR : ↑u * ↑z = ↑N + ↑h\n⊢ h < u",
+    "case right.right\nu N z h : ℕ\nhh : h < u\nheq : u * z = N + h\nhu0 : u > 0\nhu : ↑u > 0\nheqR : ↑u * ↑z = ↑N + ↑h\n⊢ ∃ z, -↑N / ↑u - ↑h / ↑u = ↑z"
+   ],
+   "uses": []
+  },
+  {
+   "text": "exact hh",
+   "line": 30,
+   "column": 2,
+   "depth": 0,
+   "goals_before": [
+    "case right.left\nu N z h : ℕ\nhh : h < u\nheq : u * z = N + h\nhu0 : u > 0\nhu : ↑u > 0\nheqR : ↑u * ↑z = ↑N + ↑h\n⊢ h < u",
+    "case right.right\nu N z h : ℕ\nhh : h < u\nheq : u * z = N + h\nhu0 : u > 0\nhu : ↑u > 0\nheqR : ↑u * ↑z = ↑N + ↑h\n⊢ ∃ z, -↑N / ↑u - ↑h / ↑u = ↑z"
+   ],
+   "goals_after": [
+    "case right.right\nu N z h : ℕ\nhh : h < u\nheq : u * z = N + h\nhu0 : u > 0\nhu : ↑u > 0\nheqR : ↑u * ↑z = ↑N + ↑h\n⊢ ∃ z, -↑N / ↑u - ↑h / ↑u = ↑z"
+   ],
+   "uses": []
+  },
+  {
+   "text": "use -(↑z : Int)",
+   "line": 31,
+   "column": 2,
+   "depth": 0,
+   "goals_before": [
+    "case right.right\nu N z h : ℕ\nhh : h < u\nheq : u * z = N + h\nhu0 : u > 0\nhu : ↑u > 0\nheqR : ↑u * ↑z = ↑N + ↑h\n⊢ ∃ z, -↑N / ↑u - ↑h / ↑u = ↑z"
+   ],
+   "goals_after": [
+    "case h\nu N z h : ℕ\nhh : h < u\nheq : u * z = N + h\nhu0 : u > 0\nhu : ↑u > 0\nheqR : ↑u * ↑z = ↑N + ↑h\n⊢ -↑N / ↑u - ↑h / ↑u = ↑(-↑z)"
+   ],
+   "uses": [
+    "Int.cast",
+    "Real",
+    "Int",
+    "Nat.cast"
+   ]
+  },
+  {
+   "text": "rw [Int.cast_neg, Int.cast_natCast, ← sub_div, div_eq_iff (Ne.symm (ne_of_lt hu))]",
+   "line": 32,
+   "column": 2,
+   "depth": 0,
+   "goals_before": [
+    "case h\nu N z h : ℕ\nhh : h < u\nheq : u * z = N + h\nhu0 : u > 0\nhu : ↑u > 0\nheqR : ↑u * ↑z = ↑N + ↑h\n⊢ -↑N / ↑u - ↑h / ↑u = ↑(-↑z)"
+   ],
+   "goals_after": [
+    "case h\nu N z h : ℕ\nhh : h < u\nheq : u * z = N + h\nhu0 : u > 0\nhu : ↑u > 0\nheqR : ↑u * ↑z = ↑N + ↑h\n⊢ -↑N - ↑h = -↑z * ↑u"
+   ],
+   "uses": [
+    "Int.cast_neg",
+    "Int.cast",
+    "Int.cast_natCast",
+    "Real",
+    "sub_div",
+    "Int",
+    "Nat.cast",
+    "div_eq_iff",
+    "propext",
+    "ne_of_lt"
+   ]
+  },
+  {
+   "text": "Int.cast_neg,",
+   "line": 32,
+   "column": 6,
+   "depth": 1,
+   "goals_before": [
+    "case h\nu N z h : ℕ\nhh : h < u\nheq : u * z = N + h\nhu0 : u > 0\nhu : ↑u > 0\nheqR : ↑u * ↑z = ↑N + ↑h\n⊢ -↑N / ↑u - ↑h / ↑u = ↑(-↑z)"
+   ],
+   "goals_after": [
+    "case h\nu N z h : ℕ\nhh : h < u\nheq : u * z = N + h\nhu0 : u > 0\nhu : ↑u > 0\nheqR : ↑u * ↑z = ↑N + ↑h\n⊢ -↑N / ↑u - ↑h / ↑u = -↑↑z"
+   ],
+   "uses": []
+  },
+  {
+   "text": "Int.cast_natCast,",
+   "line": 32,
+   "column": 20,
+   "depth": 1,
+   "goals_before": [
+    "case h\nu N z h : ℕ\nhh : h < u\nheq : u * z = N + h\nhu0 : u > 0\nhu : ↑u > 0\nheqR : ↑u * ↑z = ↑N + ↑h\n⊢ -↑N / ↑u - ↑h / ↑u = -↑↑z"
+   ],
+   "goals_after": [
+    "case h\nu N z h : ℕ\nhh : h < u\nheq : u * z = N + h\nhu0 : u > 0\nhu : ↑u > 0\nheqR : ↑u * ↑z = ↑N + ↑h\n⊢ -↑N / ↑u - ↑h / ↑u = -↑z"
+   ],
+   "uses": []
+  },
+  {
+   "text": "← sub_div,",
+   "line": 32,
+   "column": 38,
+   "depth": 1,
+   "goals_before": [
+    "case h\nu N z h : ℕ\nhh : h < u\nheq : u * z = N + h\nhu0 : u > 0\nhu : ↑u > 0\nheqR : ↑u * ↑z = ↑N + ↑h\n⊢ -↑N / ↑u - ↑h / ↑u = -↑z"
+   ],
+   "goals_after": [
+    "case h\nu N z h : ℕ\nhh : h < u\nheq : u * z = N + h\nhu0 : u > 0\nhu : ↑u > 0\nheqR : ↑u * ↑z = ↑N + ↑h\n⊢ (-↑N - ↑h) / ↑u = -↑z"
+   ],
+   "uses": []
+  },
+  {
+   "text": "div_eq_iff (Ne.symm (ne_of_lt hu))",
+   "line": 32,
+   "column": 49,
+   "depth": 1,
+   "goals_before": [
+    "case h\nu N z h : ℕ\nhh : h < u\nheq : u * z = N + h\nhu0 : u > 0\nhu : ↑u > 0\nheqR : ↑u * ↑z = ↑N + ↑h\n⊢ (-↑N - ↑h) / ↑u = -↑z"
+   ],
+   "goals_after": [
+    "case h\nu N z h : ℕ\nhh : h < u\nheq : u * z = N + h\nhu0 : u > 0\nhu : ↑u > 0\nheqR : ↑u * ↑z = ↑N + ↑h\n⊢ -↑N - ↑h = -↑z * ↑u"
+   ],
+   "uses": []
+  },
+  {
+   "text": "rfl (attempted by rw after the last rule)",
+   "line": 32,
+   "column": 83,
+   "depth": 1,
+   "goals_before": [
+    "case h\nu N z h : ℕ\nhh : h < u\nheq : u * z = N + h\nhu0 : u > 0\nhu : ↑u > 0\nheqR : ↑u * ↑z = ↑N + ↑h\n⊢ -↑N - ↑h = -↑z * ↑u"
+   ],
+   "goals_after": [
+    "case h\nu N z h : ℕ\nhh : h < u\nheq : u * z = N + h\nhu0 : u > 0\nhu : ↑u > 0\nheqR : ↑u * ↑z = ↑N + ↑h\n⊢ -↑N - ↑h = -↑z * ↑u"
+   ],
+   "uses": []
+  },
+  {
+   "text": "linarith [heqR]",
+   "line": 33,
+   "column": 2,
+   "depth": 0,
+   "goals_before": [
+    "case h\nu N z h : ℕ\nhh : h < u\nheq : u * z = N + h\nhu0 : u > 0\nhu : ↑u > 0\nheqR : ↑u * ↑z = ↑N + ↑h\n⊢ -↑N - ↑h = -↑z * ↑u"
+   ],
+   "goals_after": [],
+   "uses": [
+    "Real",
+    "Mathlib.Tactic.Linarith.eq_of_not_lt_of_not_gt",
+    "Nat.cast"
+   ]
+  }
+ ],
+ "cited": [
+  "Lean.Omega.Constraint.not_sat'_of_isImpossible",
+  "Lean.Omega.Constraint",
+  "Int",
+  "Lean.Omega.Constraint.isImpossible",
+  "Lean.Omega.Coeffs.ofList",
+  "Nat.cast",
+  "Lean.Omega.Constraint.combine_sat'",
+  "Lean.Omega.combo_sat'",
+  "Lean.Omega.tidy_sat",
+  "Lean.Omega.Constraint.addEquality_sat",
+  "Lean.Omega.LinearCombo.eval",
+  "Lean.Omega.LinearCombo",
+  "Lean.Omega.LinearCombo.coordinate",
+  "Lean.Omega.Int.sub_congr",
+  "Int.natCast_mul",
+  "Lean.Omega.LinearCombo.coordinate_eval_2",
+  "Int.natCast_add",
+  "Lean.Omega.Int.add_congr",
+  "Lean.Omega.LinearCombo.coordinate_eval_3",
+  "Lean.Omega.LinearCombo.coordinate_eval_1",
+  "Lean.Omega.LinearCombo.add_eval",
+  "Lean.Omega.LinearCombo.sub_eval",
+  "Int.sub_eq_zero_of_eq",
+  "Lean.Omega.Int.ofNat_congr",
+  "Lean.Omega.Constraint.addInequality_sat",
+  "Int.natCast_nonneg",
+  "Int.sub_nonneg_of_le",
+  "Lean.Omega.Int.ofNat_le_of_le",
+  "Nat.le_of_not_lt",
+  "Lean.Omega.LinearCombo.coordinate_eval_0",
+  "Int.add_one_le_of_lt",
+  "Lean.Omega.Int.ofNat_lt_of_lt",
+  "Real",
+  "propext",
+  "Nat.cast_pos",
+  "Nat.cast_mul",
+  "Nat.cast_add",
+  "Int.fract",
+  "Int.cast",
+  "Int.fract_eq_iff",
+  "Mathlib.Meta.Positivity.div_nonneg_of_nonneg_of_pos",
+  "Nat.cast_nonneg'",
+  "Nat.cast_pos'",
+  "div_lt_one",
+  "Nat.cast_lt",
+  "Int.cast_neg",
+  "Int.cast_natCast",
+  "sub_div",
+  "div_eq_iff",
+  "ne_of_lt",
+  "Mathlib.Tactic.Linarith.eq_of_not_lt_of_not_gt",
+  "Mathlib.Tactic.Linarith.lt_irrefl",
+  "Mathlib.Tactic.Ring.of_eq",
+  "Mathlib.Tactic.Ring.Common.add_congr",
+  "Nat.rawCast",
+  "Int.rawCast",
+  "Int.negOfNat",
+  "Mathlib.Meta.NormNum.instAddMonoidWithOne",
+  "Mathlib.Tactic.Ring.Common.neg_congr",
+  "Mathlib.Tactic.Ring.Common.sub_congr",
+  "Mathlib.Tactic.Ring.Common.mul_congr",
+  "Mathlib.Tactic.Ring.Common.atom_pf",
+  "Mathlib.Tactic.Ring.Common.add_mul",
+  "Mathlib.Tactic.Ring.Common.mul_add",
+  "Mathlib.Tactic.Ring.Common.mul_pf_left",
+  "Mathlib.Tactic.Ring.Common.mul_pf_right",
+  "Mathlib.Meta.NormNum.IsNat.to_raw_eq",
+  "Mathlib.Meta.NormNum.isNat_mul",
+  "Mathlib.Meta.NormNum.IsNat.of_raw",
+  "Mathlib.Tactic.Ring.Common.mul_zero",
+  "Mathlib.Tactic.Ring.Common.add_pf_add_zero",
+  "Mathlib.Tactic.Ring.Common.zero_mul",
+  "Mathlib.Tactic.Ring.Common.add_pf_add_lt",
+  "Mathlib.Tactic.Ring.Common.add_pf_zero_add",
+  "Mathlib.Tactic.Ring.Common.sub_pf",
+  "Mathlib.Tactic.Ring.Common.neg_add",
+  "Mathlib.Tactic.Ring.Common.neg_mul",
+  "Mathlib.Meta.NormNum.IsInt.to_raw_eq",
+  "Mathlib.Meta.NormNum.isInt_neg",
+  "Mathlib.Meta.NormNum.IsNat.to_isInt",
+  "Mathlib.Tactic.Ring.Common.neg_zero",
+  "Mathlib.Meta.NormNum.IsInt.to_isNat",
+  "Mathlib.Meta.NormNum.IsInt.of_raw",
+  "Mathlib.Meta.NormNum.isInt_mul",
+  "Mathlib.Tactic.Ring.Common.add_pf_add_gt",
+  "Mathlib.Tactic.Ring.Common.add_pf_add_overlap_zero",
+  "Mathlib.Tactic.Ring.Common.add_overlap_pf_zero",
+  "Mathlib.Meta.NormNum.isInt_add",
+  "Mathlib.Tactic.Ring.cast_zero",
+  "Mathlib.Meta.NormNum.isNat_ofNat",
+  "Nat.cast_zero",
+  "Mathlib.Tactic.Linarith.lt_of_eq_of_lt",
+  "neg_eq_zero",
+  "sub_eq_zero_of_eq",
+  "Mathlib.Tactic.Linarith.sub_neg_of_lt"
+ ],
+ "lemmas": {
+  "Lean.Omega.Constraint.not_sat'_of_isImpossible": {
+   "kind": "theorem",
+   "module": "Init.Omega.Constraint",
+   "name": "Lean.Omega.Constraint.not_sat'_of_isImpossible",
+   "type": "∀ {c : Omega.Constraint}, c.isImpossible = true → ∀ {x y : Omega.Coeffs}, ¬c.sat' x y = true"
+  },
+  "Lean.Omega.Constraint": {
+   "kind": "inductive",
+   "module": "Init.Omega.Constraint",
+   "name": "Lean.Omega.Constraint",
+   "type": "Type"
+  },
+  "Int": {
+   "kind": "inductive",
+   "module": "Init.Data.Int.Basic",
+   "name": "Int",
+   "type": "Type"
+  },
+  "Lean.Omega.Constraint.isImpossible": {
+   "kind": "def",
+   "module": "Init.Omega.Constraint",
+   "name": "Lean.Omega.Constraint.isImpossible",
+   "type": "Omega.Constraint → Bool"
+  },
+  "Lean.Omega.Coeffs.ofList": {
+   "kind": "def",
+   "module": "Init.Omega.Coeffs",
+   "name": "Lean.Omega.Coeffs.ofList",
+   "type": "List ℤ → Omega.Coeffs"
+  },
+  "Nat.cast": {
+   "kind": "def",
+   "module": "Init.Data.Cast",
+   "name": "Nat.cast",
+   "type": "{R : Type u} → [NatCast R] → ℕ → R"
+  },
+  "Lean.Omega.Constraint.combine_sat'": {
+   "kind": "theorem",
+   "module": "Init.Omega.Constraint",
+   "name": "Lean.Omega.Constraint.combine_sat'",
+   "type": "∀ {s t : Omega.Constraint} {x y : Omega.Coeffs}, s.sat' x y = true → t.sat' x y = true → (s.combine t).sat' x y = true"
+  },
+  "Lean.Omega.combo_sat'": {
+   "kind": "theorem",
+   "module": "Init.Omega.Constraint",
+   "name": "Lean.Omega.combo_sat'",
+   "type": "∀ (s t : Omega.Constraint) (a : ℤ) (x : Omega.Coeffs) (b : ℤ) (y v : Omega.Coeffs),\n  s.sat' x v = true → t.sat' y v = true → (Omega.Constraint.combo a s b t).sat' (Omega.Coeffs.combo a x b y) v = true"
+  },
+  "Lean.Omega.tidy_sat": {
+   "kind": "theorem",
+   "module": "Init.Omega.Constraint",
+   "name": "Lean.Omega.tidy_sat",
+   "type": "∀ {s : Omega.Constraint} {x v : Omega.Coeffs},\n  s.sat' x v = true → (Omega.tidyConstraint s x).sat' (Omega.tidyCoeffs s x) v = true"
+  },
+  "Lean.Omega.Constraint.addEquality_sat": {
+   "kind": "theorem",
+   "module": "Init.Omega.Constraint",
+   "name": "Lean.Omega.Constraint.addEquality_sat",
+   "type": "∀ {c : ℤ} {x y : Omega.Coeffs}, c + x.dot y = 0 → { lowerBound := some (-c), upperBound := some (-c) }.sat' x y = true"
+  },
+  "Lean.Omega.LinearCombo.eval": {
+   "kind": "def",
+   "module": "Init.Omega.LinearCombo",
+   "name": "Lean.Omega.LinearCombo.eval",
+   "type": "Omega.LinearCombo → Omega.Coeffs → ℤ"
+  },
+  "Lean.Omega.LinearCombo": {
+   "kind": "inductive",
+   "module": "Init.Omega.LinearCombo",
+   "name": "Lean.Omega.LinearCombo",
+   "type": "Type"
+  },
+  "Lean.Omega.LinearCombo.coordinate": {
+   "kind": "def",
+   "module": "Init.Omega.LinearCombo",
+   "name": "Lean.Omega.LinearCombo.coordinate",
+   "type": "ℕ → Omega.LinearCombo"
+  },
+  "Lean.Omega.Int.sub_congr": {
+   "kind": "theorem",
+   "module": "Init.Omega.Int",
+   "name": "Lean.Omega.Int.sub_congr",
+   "type": "∀ {a b c d : ℤ}, a = b → c = d → a - c = b - d"
+  },
+  "Int.natCast_mul": {
+   "kind": "theorem",
+   "module": "Init.Data.Int.Lemmas",
+   "name": "Int.natCast_mul",
+   "type": "∀ (n m : ℕ), ↑(n * m) = ↑n * ↑m"
+  },
+  "Lean.Omega.LinearCombo.coordinate_eval_2": {
+   "kind": "theorem",
+   "module": "Init.Omega.LinearCombo",
+   "name": "Lean.Omega.LinearCombo.coordinate_eval_2",
+   "type": "∀ {a0 a1 a2 : ℤ} {t : List ℤ}, (Omega.LinearCombo.coordinate 2).eval (Omega.Coeffs.ofList (a0 :: a1 :: a2 :: t)) = a2"
+  },
+  "Int.natCast_add": {
+   "kind": "theorem",
+   "module": "Init.Data.Int.Lemmas",
+   "name": "Int.natCast_add",
+   "type": "∀ (n m : ℕ), ↑(n + m) = ↑n + ↑m"
+  },
+  "Lean.Omega.Int.add_congr": {
+   "kind": "theorem",
+   "module": "Init.Omega.Int",
+   "name": "Lean.Omega.Int.add_congr",
+   "type": "∀ {a b c d : ℤ}, a = b → c = d → a + c = b + d"
+  },
+  "Lean.Omega.LinearCombo.coordinate_eval_3": {
+   "kind": "theorem",
+   "module": "Init.Omega.LinearCombo",
+   "name": "Lean.Omega.LinearCombo.coordinate_eval_3",
+   "type": "∀ {a0 a1 a2 a3 : ℤ} {t : List ℤ},\n  (Omega.LinearCombo.coordinate 3).eval (Omega.Coeffs.ofList (a0 :: a1 :: a2 :: a3 :: t)) = a3"
+  },
+  "Lean.Omega.LinearCombo.coordinate_eval_1": {
+   "kind": "theorem",
+   "module": "Init.Omega.LinearCombo",
+   "name": "Lean.Omega.LinearCombo.coordinate_eval_1",
+   "type": "∀ {a0 a1 : ℤ} {t : List ℤ}, (Omega.LinearCombo.coordinate 1).eval (Omega.Coeffs.ofList (a0 :: a1 :: t)) = a1"
+  },
+  "Lean.Omega.LinearCombo.add_eval": {
+   "kind": "theorem",
+   "module": "Init.Omega.LinearCombo",
+   "name": "Lean.Omega.LinearCombo.add_eval",
+   "type": "∀ (l₁ l₂ : Omega.LinearCombo) (v : Omega.Coeffs), (l₁ + l₂).eval v = l₁.eval v + l₂.eval v"
+  },
+  "Lean.Omega.LinearCombo.sub_eval": {
+   "kind": "theorem",
+   "module": "Init.Omega.LinearCombo",
+   "name": "Lean.Omega.LinearCombo.sub_eval",
+   "type": "∀ (l₁ l₂ : Omega.LinearCombo) (v : Omega.Coeffs), (l₁ - l₂).eval v = l₁.eval v - l₂.eval v"
+  },
+  "Int.sub_eq_zero_of_eq": {
+   "kind": "theorem",
+   "module": "Init.Data.Int.Lemmas",
+   "name": "Int.sub_eq_zero_of_eq",
+   "type": "∀ {a b : ℤ}, a = b → a - b = 0"
+  },
+  "Lean.Omega.Int.ofNat_congr": {
+   "kind": "theorem",
+   "module": "Init.Omega.Int",
+   "name": "Lean.Omega.Int.ofNat_congr",
+   "type": "∀ {a b : ℕ}, a = b → ↑a = ↑b"
+  },
+  "Lean.Omega.Constraint.addInequality_sat": {
+   "kind": "theorem",
+   "module": "Init.Omega.Constraint",
+   "name": "Lean.Omega.Constraint.addInequality_sat",
+   "type": "∀ {c : ℤ} {x y : Omega.Coeffs}, c + x.dot y ≥ 0 → { lowerBound := some (-c), upperBound := none }.sat' x y = true"
+  },
+  "Int.natCast_nonneg": {
+   "kind": "theorem",
+   "module": "Init.Data.Int.Order",
+   "name": "Int.natCast_nonneg",
+   "type": "∀ (n : ℕ), 0 ≤ ↑n"
+  },
+  "Int.sub_nonneg_of_le": {
+   "kind": "theorem",
+   "module": "Init.Data.Int.Order",
+   "name": "Int.sub_nonneg_of_le",
+   "type": "∀ {a b : ℤ}, b ≤ a → 0 ≤ a - b"
+  },
+  "Lean.Omega.Int.ofNat_le_of_le": {
+   "kind": "theorem",
+   "module": "Init.Omega.Int",
+   "name": "Lean.Omega.Int.ofNat_le_of_le",
+   "type": "∀ {x y : ℕ}, x ≤ y → ↑x ≤ ↑y"
+  },
+  "Nat.le_of_not_lt": {
+   "kind": "theorem",
+   "module": "Init.Data.Nat.Basic",
+   "name": "Nat.le_of_not_lt",
+   "type": "∀ {a b : ℕ}, ¬a < b → b ≤ a"
+  },
+  "Lean.Omega.LinearCombo.coordinate_eval_0": {
+   "kind": "theorem",
+   "module": "Init.Omega.LinearCombo",
+   "name": "Lean.Omega.LinearCombo.coordinate_eval_0",
+   "type": "∀ {a0 : ℤ} {t : List ℤ}, (Omega.LinearCombo.coordinate 0).eval (Omega.Coeffs.ofList (a0 :: t)) = a0"
+  },
+  "Int.add_one_le_of_lt": {
+   "kind": "theorem",
+   "module": "Init.Data.Int.Order",
+   "name": "Int.add_one_le_of_lt",
+   "type": "∀ {a b : ℤ}, a < b → a + 1 ≤ b"
+  },
+  "Lean.Omega.Int.ofNat_lt_of_lt": {
+   "kind": "theorem",
+   "module": "Init.Omega.Int",
+   "name": "Lean.Omega.Int.ofNat_lt_of_lt",
+   "type": "∀ {x y : ℕ}, x < y → ↑x < ↑y"
+  },
+  "Real": {
+   "kind": "inductive",
+   "module": "Mathlib.Basic.Real.Basic",
+   "name": "Real",
+   "type": "Type"
+  },
+  "propext": {
+   "kind": "axiom",
+   "module": "Init.Core",
+   "name": "propext",
+   "type": "∀ {a b : Prop}, (a ↔ b) → a = b"
+  },
+  "Nat.cast_pos": {
+   "kind": "theorem",
+   "module": "Mathlib.Data.Nat.Cast.Order.Ring",
+   "name": "Nat.cast_pos",
+   "type": "∀ {α : Type u_3} [inst : Semiring α] [inst_1 : PartialOrder α] [IsOrderedRing α] [Nontrivial α] {n : ℕ}, 0 < ↑n ↔ 0 < n"
+  },
+  "Nat.cast_mul": {
+   "kind": "theorem",
+   "module": "Mathlib.Data.Nat.Cast.Basic",
+   "name": "Nat.cast_mul",
+   "type": "∀ {α : Type u_1} [inst : NonAssocSemiring α] (m n : ℕ), ↑(m * n) = ↑m * ↑n"
+  },
+  "Nat.cast_add": {
+   "kind": "theorem",
+   "module": "Mathlib.Data.Nat.Cast.Defs",
+   "name": "Nat.cast_add",
+   "type": "∀ {R : Type u_1} [inst : AddMonoidWithOne R] (m n : ℕ), ↑(m + n) = ↑m + ↑n"
+  },
+  "Int.fract": {
+   "kind": "def",
+   "module": "Mathlib.Algebra.Order.Floor.Defs",
+   "name": "Int.fract",
+   "type": "{α : Type u_1} → [inst : Ring α] → [inst_1 : LinearOrder α] → [FloorRing α] → α → α"
+  },
+  "Int.cast": {
+   "kind": "def",
+   "module": "Init.Data.Int.Basic",
+   "name": "Int.cast",
+   "type": "{R : Type u} → [IntCast R] → ℤ → R"
+  },
+  "Int.fract_eq_iff": {
+   "kind": "theorem",
+   "module": "Mathlib.Algebra.Order.Floor.Ring",
+   "name": "Int.fract_eq_iff",
+   "type": "∀ {R : Type u_2} [inst : Ring R] [inst_1 : LinearOrder R] [inst_2 : FloorRing R] [IsOrderedRing R] {a b : R},\n  Int.fract a = b ↔ 0 ≤ b ∧ b < 1 ∧ ∃ z, a - b = ↑z"
+  },
+  "Mathlib.Meta.Positivity.div_nonneg_of_nonneg_of_pos": {
+   "kind": "theorem",
+   "module": "Mathlib.Algebra.Order.Field.Basic",
+   "name": "Mathlib.Meta.Positivity.div_nonneg_of_nonneg_of_pos",
+   "type": "∀ {α : Type u_3} [inst : GroupWithZero α] [inst_1 : PartialOrder α] {a b : α} [PosMulReflectLT α],\n  0 ≤ a → 0 < b → 0 ≤ a / b"
+  },
+  "Nat.cast_nonneg'": {
+   "kind": "theorem",
+   "module": "Mathlib.Data.Nat.Cast.Order.Basic",
+   "name": "Nat.cast_nonneg'",
+   "type": "∀ {α : Type u_1} [inst : AddMonoidWithOne α] [inst_1 : PartialOrder α] [AddLeftMono α] [ZeroLEOneClass α] (n : ℕ),\n  0 ≤ ↑n"
+  },
+  "Nat.cast_pos'": {
+   "kind": "theorem",
+   "module": "Mathlib.Data.Nat.Cast.Order.Basic",
+   "name": "Nat.cast_pos'",
+   "type": "∀ {α : Type u_1} [inst : AddMonoidWithOne α] [inst_1 : PartialOrder α] [AddLeftMono α] [ZeroLEOneClass α] [NeZero 1]\n  {n : ℕ}, 0 < ↑n ↔ 0 < n"
+  },
+  "div_lt_one": {
+   "kind": "theorem",
+   "module": "Mathlib.Algebra.Order.Field.Basic",
+   "name": "div_lt_one",
+   "type": "∀ {α : Type u_1} [inst : Semifield α] [inst_1 : PartialOrder α] [PosMulReflectLT α] {a b : α},\n  0 < b → (a / b < 1 ↔ a < b)"
+  },
+  "Nat.cast_lt": {
+   "kind": "theorem",
+   "module": "Mathlib.Data.Nat.Cast.Order.Basic",
+   "name": "Nat.cast_lt",
+   "type": "∀ {α : Type u_1} [inst : AddMonoidWithOne α] [inst_1 : PartialOrder α] [AddLeftMono α] [ZeroLEOneClass α] [CharZero α]\n  {m n : ℕ}, ↑m < ↑n ↔ m < n"
+  },
+  "Int.cast_neg": {
+   "kind": "theorem",
+   "module": "Mathlib.Data.Int.Cast.Basic",
+   "name": "Int.cast_neg",
+   "type": "∀ {R : Type u} [inst : AddGroupWithOne R] (n : ℤ), ↑(-n) = -↑n"
+  },
+  "Int.cast_natCast": {
+   "kind": "theorem",
+   "module": "Mathlib.Data.Int.Cast.Basic",
+   "name": "Int.cast_natCast",
+   "type": "∀ {R : Type u} [inst : AddGroupWithOne R] (n : ℕ), ↑↑n = ↑n"
+  },
+  "sub_div": {
+   "kind": "theorem",
+   "module": "Mathlib.Algebra.Field.Basic",
+   "name": "sub_div",
+   "type": "∀ {K : Type u_1} [inst : DivisionRing K] (a b c : K), (a - b) / c = a / c - b / c"
+  },
+  "div_eq_iff": {
+   "kind": "theorem",
+   "module": "Mathlib.Algebra.GroupWithZero.Units.Basic",
+   "name": "div_eq_iff",
+   "type": "∀ {G₀ : Type u_3} [inst : GroupWithZero G₀] {a b c : G₀}, b ≠ 0 → (a / b = c ↔ a = c * b)"
+  },
+  "ne_of_lt": {
+   "kind": "theorem",
+   "module": "Mathlib.Order.Defs.PartialOrder",
+   "name": "ne_of_lt",
+   "type": "∀ {α : Type u_1} [inst : Preorder α] {a b : α}, a < b → a ≠ b"
+  },
+  "Mathlib.Tactic.Linarith.eq_of_not_lt_of_not_gt": {
+   "kind": "theorem",
+   "module": "Mathlib.Tactic.Linarith.Lemmas",
+   "name": "Mathlib.Tactic.Linarith.eq_of_not_lt_of_not_gt",
+   "type": "∀ {α : Type u_1} [inst : LinearOrder α] (a b : α), ¬a < b → ¬b < a → a = b"
+  },
+  "Mathlib.Tactic.Linarith.lt_irrefl": {
+   "kind": "theorem",
+   "module": "Mathlib.Tactic.Linarith.Lemmas",
+   "name": "Mathlib.Tactic.Linarith.lt_irrefl",
+   "type": "∀ {α : Type u} [inst : Preorder α] {a : α}, ¬a < a"
+  },
+  "Mathlib.Tactic.Ring.of_eq": {
+   "kind": "theorem",
+   "module": "Mathlib.Tactic.Ring.Basic",
+   "name": "Mathlib.Tactic.Ring.of_eq",
+   "type": "∀ {α : Sort u_2} {a b c : α}, a = c → b = c → a = b"
+  },
+  "Mathlib.Tactic.Ring.Common.add_congr": {
+   "kind": "theorem",
+   "module": "Mathlib.Tactic.Ring.Common",
+   "name": "Mathlib.Tactic.Ring.Common.add_congr",
+   "type": "∀ {R : Type u_1} [inst : CommSemiring R] {a a' b b' c : R}, a = a' → b = b' → a' + b' = c → a + b = c"
+  },
+  "Nat.rawCast": {
+   "kind": "def",
+   "module": "Mathlib.Tactic.NormNum.Result",
+   "name": "Nat.rawCast",
+   "type": "{α : Type u} → [AddMonoidWithOne α] → ℕ → α"
+  },
+  "Int.rawCast": {
+   "kind": "def",
+   "module": "Mathlib.Tactic.NormNum.Result",
+   "name": "Int.rawCast",
+   "type": "{α : Type u} → [Ring α] → ℤ → α"
+  },
+  "Int.negOfNat": {
+   "kind": "def",
+   "module": "Init.Data.Int.Basic",
+   "name": "Int.negOfNat",
+   "type": "ℕ → ℤ"
+  },
+  "Mathlib.Meta.NormNum.instAddMonoidWithOne": {
+   "kind": "def",
+   "module": "Mathlib.Tactic.NormNum.Result",
+   "name": "Mathlib.Meta.NormNum.instAddMonoidWithOne",
+   "type": "{α : Type u} → [Ring α] → AddMonoidWithOne α"
+  },
+  "Mathlib.Tactic.Ring.Common.neg_congr": {
+   "kind": "theorem",
+   "module": "Mathlib.Tactic.Ring.Common",
+   "name": "Mathlib.Tactic.Ring.Common.neg_congr",
+   "type": "∀ {R : Type u_2} [inst : CommRing R] {a a' b : R}, a = a' → -a' = b → -a = b"
+  },
+  "Mathlib.Tactic.Ring.Common.sub_congr": {
+   "kind": "theorem",
+   "module": "Mathlib.Tactic.Ring.Common",
+   "name": "Mathlib.Tactic.Ring.Common.sub_congr",
+   "type": "∀ {R : Type u_2} [inst : CommRing R] {a a' b b' c : R}, a = a' → b = b' → a' - b' = c → a - b = c"
+  },
+  "Mathlib.Tactic.Ring.Common.mul_congr": {
+   "kind": "theorem",
+   "module": "Mathlib.Tactic.Ring.Common",
+   "name": "Mathlib.Tactic.Ring.Common.mul_congr",
+   "type": "∀ {R : Type u_1} [inst : CommSemiring R] {a a' b b' c : R}, a = a' → b = b' → a' * b' = c → a * b = c"
+  },
+  "Mathlib.Tactic.Ring.Common.atom_pf": {
+   "kind": "theorem",
+   "module": "Mathlib.Tactic.Ring.Common",
+   "name": "Mathlib.Tactic.Ring.Common.atom_pf",
+   "type": "∀ {R : Type u_1} [inst : CommSemiring R] {b : R} (a : R) {e : ℕ},\n  Nat.rawCast 1 = e → a ^ e * Nat.rawCast 1 = b → a = b + 0"
+  },
+  "Mathlib.Tactic.Ring.Common.add_mul": {
+   "kind": "theorem",
+   "module": "Mathlib.Tactic.Ring.Common",
+   "name": "Mathlib.Tactic.Ring.Common.add_mul",
+   "type": "∀ {R : Type u_1} [inst : CommSemiring R] {a₁ a₂ b c₁ c₂ d : R},\n  a₁ * b = c₁ → a₂ * b = c₂ → c₁ + c₂ = d → (a₁ + a₂) * b = d"
+  },
+  "Mathlib.Tactic.Ring.Common.mul_add": {
+   "kind": "theorem",
+   "module": "Mathlib.Tactic.Ring.Common",
+   "name": "Mathlib.Tactic.Ring.Common.mul_add",
+   "type": "∀ {R : Type u_1} [inst : CommSemiring R] {a b₁ b₂ c₁ c₂ d : R},\n  a * b₁ = c₁ → a * b₂ = c₂ → c₁ + 0 + c₂ = d → a * (b₁ + b₂) = d"
+  },
+  "Mathlib.Tactic.Ring.Common.mul_pf_left": {
+   "kind": "theorem",
+   "module": "Mathlib.Tactic.Ring.Common",
+   "name": "Mathlib.Tactic.Ring.Common.mul_pf_left",
+   "type": "∀ {R : Type u_1} [inst : CommSemiring R] {a₃ b c : R} (a₁ : R) (a₂ : ℕ), a₃ * b = c → a₁ ^ a₂ * a₃ * b = a₁ ^ a₂ * c"
+  },
+  "Mathlib.Tactic.Ring.Common.mul_pf_right": {
+   "kind": "theorem",
+   "module": "Mathlib.Tactic.Ring.Common",
+   "name": "Mathlib.Tactic.Ring.Common.mul_pf_right",
+   "type": "∀ {R : Type u_1} [inst : CommSemiring R] {a b₃ c : R} (b₁ : R) (b₂ : ℕ), a * b₃ = c → a * (b₁ ^ b₂ * b₃) = b₁ ^ b₂ * c"
+  },
+  "Mathlib.Meta.NormNum.IsNat.to_raw_eq": {
+   "kind": "theorem",
+   "module": "Mathlib.Tactic.NormNum.Result",
+   "name": "Mathlib.Meta.NormNum.IsNat.to_raw_eq",
+   "type": "∀ {α : Type u} {a : α} {n : ℕ} [inst : AddMonoidWithOne α], Mathlib.Meta.NormNum.IsNat a n → a = n.rawCast"
+  },
+  "Mathlib.Meta.NormNum.isNat_mul": {
+   "kind": "theorem",
+   "module": "Mathlib.Tactic.NormNum.Basic",
+   "name": "Mathlib.Meta.NormNum.isNat_mul",
+   "type": "∀ {α : Type u_1} [inst : Semiring α] {f : α → α → α} {a b : α} {a' b' c : ℕ},\n  f = HMul.hMul →\n    Mathlib.Meta.NormNum.IsNat a a' →\n      Mathlib.Meta.NormNum.IsNat b b' → a'.mul b' = c → Mathlib.Meta.NormNum.IsNat (a * b) c"
+  },
+  "Mathlib.Meta.NormNum.IsNat.of_raw": {
+   "kind": "theorem",
+   "module": "Mathlib.Tactic.NormNum.Result",
+   "name": "Mathlib.Meta.NormNum.IsNat.of_raw",
+   "type": "∀ (α : Type u_1) [inst : AddMonoidWithOne α] (n : ℕ), Mathlib.Meta.NormNum.IsNat n.rawCast n"
+  },
+  "Mathlib.Tactic.Ring.Common.mul_zero": {
+   "kind": "theorem",
+   "module": "Mathlib.Tactic.Ring.Common",
+   "name": "Mathlib.Tactic.Ring.Common.mul_zero",
+   "type": "∀ {R : Type u_1} [inst : CommSemiring R] (a : R), a * 0 = 0"
+  },
+  "Mathlib.Tactic.Ring.Common.add_pf_add_zero": {
+   "kind": "theorem",
+   "module": "Mathlib.Tactic.Ring.Common",
+   "name": "Mathlib.Tactic.Ring.Common.add_pf_add_zero",
+   "type": "∀ {R : Type u_1} [inst : CommSemiring R] (a : R), a + 0 = a"
+  },
+  "Mathlib.Tactic.Ring.Common.zero_mul": {
+   "kind": "theorem",
+   "module": "Mathlib.Tactic.Ring.Common",
+   "name": "Mathlib.Tactic.Ring.Common.zero_mul",
+   "type": "∀ {R : Type u_1} [inst : CommSemiring R] (b : R), 0 * b = 0"
+  },
+  "Mathlib.Tactic.Ring.Common.add_pf_add_lt": {
+   "kind": "theorem",
+   "module": "Mathlib.Tactic.Ring.Common",
+   "name": "Mathlib.Tactic.Ring.Common.add_pf_add_lt",
+   "type": "∀ {R : Type u_1} [inst : CommSemiring R] {a₂ b c : R} (a₁ : R), a₂ + b = c → a₁ + a₂ + b = a₁ + c"
+  },
+  "Mathlib.Tactic.Ring.Common.add_pf_zero_add": {
+   "kind": "theorem",
+   "module": "Mathlib.Tactic.Ring.Common",
+   "name": "Mathlib.Tactic.Ring.Common.add_pf_zero_add",
+   "type": "∀ {R : Type u_1} [inst : CommSemiring R] (b : R), 0 + b = b"
+  },
+  "Mathlib.Tactic.Ring.Common.sub_pf": {
+   "kind": "theorem",
+   "module": "Mathlib.Tactic.Ring.Common",
+   "name": "Mathlib.Tactic.Ring.Common.sub_pf",
+   "type": "∀ {R : Type u_2} [inst : CommRing R] {a b c d : R}, -b = c → a + c = d → a - b = d"
+  },
+  "Mathlib.Tactic.Ring.Common.neg_add": {
+   "kind": "theorem",
+   "module": "Mathlib.Tactic.Ring.Common",
+   "name": "Mathlib.Tactic.Ring.Common.neg_add",
+   "type": "∀ {R : Type u_2} [inst : CommRing R] {a₁ a₂ b₁ b₂ : R}, -a₁ = b₁ → -a₂ = b₂ → -(a₁ + a₂) = b₁ + b₂"
+  },
+  "Mathlib.Tactic.Ring.Common.neg_mul": {
+   "kind": "theorem",
+   "module": "Mathlib.Tactic.Ring.Common",
+   "name": "Mathlib.Tactic.Ring.Common.neg_mul",
+   "type": "∀ {R : Type u_2} [inst : CommRing R] (a₁ : R) (a₂ : ℕ) {a₃ b : R}, -a₃ = b → -(a₁ ^ a₂ * a₃) = a₁ ^ a₂ * b"
+  },
+  "Mathlib.Meta.NormNum.IsInt.to_raw_eq": {
+   "kind": "theorem",
+   "module": "Mathlib.Tactic.NormNum.Result",
+   "name": "Mathlib.Meta.NormNum.IsInt.to_raw_eq",
+   "type": "∀ {α : Type u} {a : α} {n : ℤ} [inst : Ring α], Mathlib.Meta.NormNum.IsInt a n → a = n.rawCast"
+  },
+  "Mathlib.Meta.NormNum.isInt_neg": {
+   "kind": "theorem",
+   "module": "Mathlib.Tactic.NormNum.Basic",
+   "name": "Mathlib.Meta.NormNum.isInt_neg",
+   "type": "∀ {α : Type u_1} [inst : Ring α] {f : α → α} {a : α} {a' b : ℤ},\n  f = Neg.neg → Mathlib.Meta.NormNum.IsInt a a' → a'.neg = b → Mathlib.Meta.NormNum.IsInt (-a) b"
+  },
+  "Mathlib.Meta.NormNum.IsNat.to_isInt": {
+   "kind": "theorem",
+   "module": "Mathlib.Tactic.NormNum.Result",
+   "name": "Mathlib.Meta.NormNum.IsNat.to_isInt",
+   "type": "∀ {α : Type u_1} [inst : Ring α] {a : α} {n : ℕ},\n  Mathlib.Meta.NormNum.IsNat a n → Mathlib.Meta.NormNum.IsInt a (Int.ofNat n)"
+  },
+  "Mathlib.Tactic.Ring.Common.neg_zero": {
+   "kind": "theorem",
+   "module": "Mathlib.Tactic.Ring.Common",
+   "name": "Mathlib.Tactic.Ring.Common.neg_zero",
+   "type": "∀ {R : Type u_2} [inst : CommRing R], -0 = 0"
+  },
+  "Mathlib.Meta.NormNum.IsInt.to_isNat": {
+   "kind": "theorem",
+   "module": "Mathlib.Tactic.NormNum.Result",
+   "name": "Mathlib.Meta.NormNum.IsInt.to_isNat",
+   "type": "∀ {α : Type u_1} [inst : Ring α] {a : α} {n : ℕ},\n  Mathlib.Meta.NormNum.IsInt a (Int.ofNat n) → Mathlib.Meta.NormNum.IsNat a n"
+  },
+  "Mathlib.Meta.NormNum.IsInt.of_raw": {
+   "kind": "theorem",
+   "module": "Mathlib.Tactic.NormNum.Result",
+   "name": "Mathlib.Meta.NormNum.IsInt.of_raw",
+   "type": "∀ (α : Type u_1) [inst : Ring α] (n : ℤ), Mathlib.Meta.NormNum.IsInt n.rawCast n"
+  },
+  "Mathlib.Meta.NormNum.isInt_mul": {
+   "kind": "theorem",
+   "module": "Mathlib.Tactic.NormNum.Basic",
+   "name": "Mathlib.Meta.NormNum.isInt_mul",
+   "type": "∀ {α : Type u_1} [inst : Ring α] {f : α → α → α} {a b : α} {a' b' c : ℤ},\n  f = HMul.hMul →\n    Mathlib.Meta.NormNum.IsInt a a' →\n      Mathlib.Meta.NormNum.IsInt b b' → a'.mul b' = c → Mathlib.Meta.NormNum.IsInt (a * b) c"
+  },
+  "Mathlib.Tactic.Ring.Common.add_pf_add_gt": {
+   "kind": "theorem",
+   "module": "Mathlib.Tactic.Ring.Common",
+   "name": "Mathlib.Tactic.Ring.Common.add_pf_add_gt",
+   "type": "∀ {R : Type u_1} [inst : CommSemiring R] {a b₂ c : R} (b₁ : R), a + b₂ = c → a + (b₁ + b₂) = b₁ + c"
+  },
+  "Mathlib.Tactic.Ring.Common.add_pf_add_overlap_zero": {
+   "kind": "theorem",
+   "module": "Mathlib.Tactic.Ring.Common",
+   "name": "Mathlib.Tactic.Ring.Common.add_pf_add_overlap_zero",
+   "type": "∀ {R : Type u_1} [inst : CommSemiring R] {a₁ a₂ b₁ b₂ c : R},\n  Mathlib.Meta.NormNum.IsNat (a₁ + b₁) 0 → a₂ + b₂ = c → a₁ + a₂ + (b₁ + b₂) = c"
+  },
+  "Mathlib.Tactic.Ring.Common.add_overlap_pf_zero": {
+   "kind": "theorem",
+   "module": "Mathlib.Tactic.Ring.Common",
+   "name": "Mathlib.Tactic.Ring.Common.add_overlap_pf_zero",
+   "type": "∀ {R : Type u_1} [inst : CommSemiring R] {a b : R} (x : R) (e : ℕ),\n  Mathlib.Meta.NormNum.IsNat (a + b) 0 → Mathlib.Meta.NormNum.IsNat (x ^ e * a + x ^ e * b) 0"
+  },
+  "Mathlib.Meta.NormNum.isInt_add": {
+   "kind": "theorem",
+   "module": "Mathlib.Tactic.NormNum.Basic",
+   "name": "Mathlib.Meta.NormNum.isInt_add",
+   "type": "∀ {α : Type u_1} [inst : Ring α] {f : α → α → α} {a b : α} {a' b' c : ℤ},\n  f = HAdd.hAdd →\n    Mathlib.Meta.NormNum.IsInt a a' →\n      Mathlib.Meta.NormNum.IsInt b b' → a'.add b' = c → Mathlib.Meta.NormNum.IsInt (f a b) c"
+  },
+  "Mathlib.Tactic.Ring.cast_zero": {
+   "kind": "theorem",
+   "module": "Mathlib.Tactic.Ring.Basic",
+   "name": "Mathlib.Tactic.Ring.cast_zero",
+   "type": "∀ {R : Type u_1} [inst : CommSemiring R] {a : R}, Mathlib.Meta.NormNum.IsNat a 0 → a = 0"
+  },
+  "Mathlib.Meta.NormNum.isNat_ofNat": {
+   "kind": "theorem",
+   "module": "Mathlib.Tactic.NormNum.Basic",
+   "name": "Mathlib.Meta.NormNum.isNat_ofNat",
+   "type": "∀ (α : Type u) [inst : AddMonoidWithOne α] {a : α} {n : ℕ}, ↑n = a → Mathlib.Meta.NormNum.IsNat a n"
+  },
+  "Nat.cast_zero": {
+   "kind": "theorem",
+   "module": "Mathlib.Data.Nat.Cast.Defs",
+   "name": "Nat.cast_zero",
+   "type": "∀ {R : Type u_1} [inst : AddMonoidWithOne R], ↑0 = 0"
+  },
+  "Mathlib.Tactic.Linarith.lt_of_eq_of_lt": {
+   "kind": "theorem",
+   "module": "Mathlib.Tactic.Linarith.Lemmas",
+   "name": "Mathlib.Tactic.Linarith.lt_of_eq_of_lt",
+   "type": "∀ {α : Type u} [inst : Semiring α] [inst_1 : PartialOrder α] {a b : α}, a = 0 → b < 0 → a + b < 0"
+  },
+  "neg_eq_zero": {
+   "kind": "theorem",
+   "module": "Mathlib.Algebra.Group.Basic",
+   "name": "neg_eq_zero",
+   "type": "∀ {α : Type u_1} [inst : SubtractionMonoid α] {a : α}, -a = 0 ↔ a = 0"
+  },
+  "sub_eq_zero_of_eq": {
+   "kind": "theorem",
+   "module": "Mathlib.Algebra.Group.Basic",
+   "name": "sub_eq_zero_of_eq",
+   "type": "∀ {G : Type u_3} [inst : AddGroup G] {a b : G}, a = b → a - b = 0"
+  },
+  "Mathlib.Tactic.Linarith.sub_neg_of_lt": {
+   "kind": "theorem",
+   "module": "Mathlib.Tactic.Linarith.Lemmas",
+   "name": "Mathlib.Tactic.Linarith.sub_neg_of_lt",
+   "type": "∀ {α : Type u} [inst : Ring α] [inst_1 : PartialOrder α] [IsOrderedRing α] {a b : α}, a < b → a - b < 0"
+  }
+ }
+}

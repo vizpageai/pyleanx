@@ -34,7 +34,7 @@ NOTATION_IMPORTS = {
 
 def expr_imports(e: Expr) -> list[str]:
     from .expr import BinOp
-    from .terms import BigOp, Const, Lam, Norm, TypeTerm
+    from .terms import BigOp, Const, Lam, LeanTerm, Norm, TypeTerm
 
     out: list[str] = []
     for sub in iter_subexprs(e):
@@ -51,6 +51,8 @@ def expr_imports(e: Expr) -> list[str]:
                 out.extend(sub.definition.imports())
         elif isinstance(sub, TypeTerm):
             out.extend(sub.type.imports)
+        elif isinstance(sub, LeanTerm):
+            out.extend(sub.imports)
         elif isinstance(sub, Lam):
             out.extend(i for v in sub.vars for i in v.sort.imports)
         elif isinstance(sub, BigOp):

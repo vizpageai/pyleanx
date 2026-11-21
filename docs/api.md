@@ -410,7 +410,7 @@ See [The core](core.md) for the design. The objects users meet:
 | `d.certificates("h1")` | what the registered certifiers propose for a step (Lean checks whichever is used) |
 | `pl.domain_pack(name, sorts=…, symbols=…, imports=…)` | a domain pack: `.rule`, `.certifier`, `.nonneg`, `.facts`, `.function`, `.apply`, `.sampler`, `.bigop`, `.construction`, `.hint` ([Domain packages](domains.md)) |
 | `pyleanx.justify.register_certifier(name, certify, priority=…, imports=…)` | a certifier: `certify(goal)` searches in Python and returns tactic text Lean checks ([Writing a certifier](tutorials/certifiers.md)) |
-| `import pyleanx.certifiers` (`pip install 'pyleanx[certify]'`) | the shipped certifiers: polynomial equalities, inequalities (Positivstellensatz by linear programming), ∃ witnesses, divisibility; `pyleanx.certifiers.disable()` |
+| `import pyleanx.certifiers` (`pip install 'pyleanx[certify]'`) | the shipped certifiers: polynomial equalities, inequalities (Positivstellensatz by linear programming), ∃ witnesses, divisibility; `pyleanx.certifiers.disable()` / `.enable()` (an import registers them once) |
 | `pyleanx.packs.load_plugins()` | import the installed domain packages (entry point `pyleanx.packs`) |
 | `pyleanx.backend.interface.get_checker("batch" \| "repl")`, `register_checker` | the kernels `verify` and `check` use; registering one is trusting it |
 
