@@ -496,6 +496,9 @@ def _statement_parts(thm: Theorem, r: _ExprRenderer) -> tuple[str, str]:
     for h in thm.assumptions:
         binders.append(f"({h.name} : {r.render(h.prop)[0]})")
     head = f"theorem {thm.name}" + ((" " + " ".join(binders)) if binders else "") + " :"
+    if getattr(thm, "opens", ()):
+        # `open … in` scopes the namespaces to this one theorem
+        head = f"open {' '.join(thm.opens)} in\n{head}"
     return head, r.render(thm.conclusion)[0]
 
 
@@ -695,7 +698,7 @@ def render_module(
                     b.add(*definition)
                     b.add("")
         head, concl = _statement_parts(thm, r)
-        s, e = b.add(head)
+        s, e = b.add(*head.split("\n"))
         b.spans.append(SourceSpan(s, e, "binders", thm.name, "variables and hypotheses",
                                   thm.origin))
         for h in thm.assumptions:

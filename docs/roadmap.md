@@ -226,6 +226,26 @@ explained; to investigate on an idle machine before claiming batch speedups).
 - [ ] Benchmark re-run with the upgraded baseline proposer.
 - Unit tests: 248 passed; ruff and mypy clean.
 
+### Explaining whole developments (2026-11-21, second part)
+- Core: `reading.source` (a development indexed from its text, no Lean), `reading.sketch`
+  (statements, definitions, proofs in words), `reading.blueprint` (outline by dominator
+  tree, paper links/suggestions, `pyleanx blueprint`), `reading.restate` (a library
+  theorem as a PyLeanX theorem citing it); `pl.Theorem(opens=…)`; `pyleanx add
+  --narrow-imports` (instances and dot-notation lemmas found on retry); certifiers: root
+  equations, nonneg atoms as factors, proof by contradiction from the negated goal, `∨`/`∧`.
+- **Tested on openai/math** (see the
+  [case study](case-studies/vlasov-maxwell.md#the-whole-development-explained-2026-11-21)):
+  blueprint of `global_classical_solution` (1,974 of 3,436 theorems, 8 s); the outline's
+  two parts are the paper's two propositions (54% / 45%); 11 of 207 modules vendored and
+  built with narrowed imports (27–92 s each); 6 paper statements restated in PyLeanX
+  citing OpenAI's lemmas: all verified and all `same_statement` by `rfl`; `vm_closure_improvement` and
+  `vm_increment_dichotomy` verified by Lean.
+- Unit tests: `tests/unit/test_blueprint.py`, new certifier tests; 523 unit tests pass.
+- Known limits: sketches have no goals (attach `read_lean` readings for those); `restate`
+  lists variables before hypotheses, so a declaration that interleaves them is restated
+  equivalently but not `rfl`-identically; the main theorem's citation needs all 206
+  modules built (not done here).
+
 ### Reading Lean proofs (2026-11-21)
 - `pyleanx.reading` (core): `pl.read_lean`, `pl.read_proof`, `pyleanx read`; steps
   classified by their effect on the goals; prose at three levels with source lines; the

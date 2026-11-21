@@ -11,16 +11,25 @@ See :mod:`pyleanx.reading.proof` (the reading), :mod:`.steps` (what each step do
 :mod:`.session` (running Lean on a source), :mod:`.automation` (why automation worked:
 certificates replayed by Lean), :mod:`.terms` (Lean statements as PyLeanX expressions),
 :mod:`.rewrite` (a Lean proof as a PyLeanX written proof).
+
+Whole developments, from their source text (no Lean run): :mod:`.source` (declarations and
+what uses what), :mod:`.sketch` (statements and proofs in words), :mod:`.blueprint` (the
+development explained top-down from its main theorem, with the paper), :mod:`.restate` (a
+library theorem as a PyLeanX theorem that cites it).
 """
 
 from __future__ import annotations
 
 from typing import Any
 
+from .blueprint import Blueprint
 from .goals import GoalState, Hyp, parse_goal
 from .notation import math, register_notation
 from .proof import LeanProof, LemmaUse, from_explanation
+from .restate import Restatement, restate
 from .session import declarations, read_lean
+from .sketch import sketch, statement_words
+from .source import Declaration, SourceIndex
 from .steps import Step, read_steps
 
 
@@ -33,6 +42,7 @@ def read_proof(item: Any, **kw: Any) -> LeanProof:
     return from_explanation(explain(item, **kw))
 
 
-__all__ = ["GoalState", "Hyp", "LeanProof", "LemmaUse", "Step", "declarations",
-           "from_explanation", "math", "parse_goal", "read_lean", "read_proof", "read_steps",
-           "register_notation"]
+__all__ = ["Blueprint", "Declaration", "GoalState", "Hyp", "LeanProof", "LemmaUse",
+           "Restatement", "SourceIndex", "Step", "declarations", "from_explanation", "math",
+           "parse_goal", "read_lean", "read_proof", "read_steps", "register_notation",
+           "restate", "sketch", "statement_words"]

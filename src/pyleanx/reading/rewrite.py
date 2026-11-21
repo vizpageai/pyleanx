@@ -123,7 +123,14 @@ def _py(e: Any, names: dict[int, str]) -> str:
         return f"(-{_py(e.arg, names)})"
     if isinstance(e, BinOp):
         op = {"add": "+", "sub": "-", "mul": "*", "div": "/", "mod": "%", "pow": "**"}[e.op]
-        return f"({_py(e.lhs, names)} {op} {_py(e.rhs, names)})"
+        lhs = _py(e.lhs, names)
+        if isinstance(e.lhs, Lit) and isinstance(e.rhs, Lit):
+            # two Python numbers would be combined by Python (1 / 2 -> 0.5, 1024 ** 2 ->
+            # 1048576); a PyLeanX literal on the left keeps the operation as written
+            v = e.lhs.value
+            sort = f", sort=pl.{e.lhs.sort.name}" if e.lhs.sort is not None else ""
+            lhs = f"pl.rat({v.numerator}, {v.denominator}{sort})"
+        return f"({lhs} {op} {_py(e.rhs, names)})"
     if isinstance(e, Compare):
         fn = {"eq": "Eq", "ne": "Ne", "lt": "Lt", "le": "Le", "gt": "Gt", "ge": "Ge"}[e.op]
         return f"pl.{fn}({_py(e.lhs, names)}, {_py(e.rhs, names)})"
@@ -202,6 +209,63 @@ def rewrite(p: LeanProof, *, mode: str = "faithful", imports: tuple[str, ...] | 
              f"# {p.name}, read from {p.file or 'Lean source'}"
              f"{f' (line {p.first_line})' if p.first_line else ''} and rewritten by "
              f"pyleanx.reading.rewrite ({mode})", ""]
+    variables, assumptions, conclusion = statement_script(g, p.name, lines, taken, names,
+                                                          bound)
+
+    def stmt(e: Any) -> str:
+        return _py(e, names)
+
+    proof: list[str] = []
+    top = p.top
+    k = 0
+    while k < len(top) and top[k].kind == "have" and len(top[k].introduced) == 1:
+        s = top[k]
+        h = s.introduced[0]
+        reasons = [*s.cites, *(f"pl.ref({u!r})" for u in s.uses if u in set(p.used))]
+        because = "[" + ", ".join(r if r.startswith("pl.ref") else repr(r) for r in reasons) \
+            + "]"
+        claim = _statement(h.type, _Bound(s.before, bound))
+        extra = ""
+        if mode == "faithful":
+            extra = f",\n             proof=pl.raw_tactic({_proof_part(s)!r})"
+        proof.append(f"    pl.claim({stmt(claim)},\n             because={because}, "
+                     f"name={h.names[0]!r}{extra}),")
+        k += 1
+    rest = top[k:]
+    if rest:
+        if mode == "faithful":
+            block = "\n".join(_block(s) for s in rest)
+            proof.append(f"    pl.conclude(proof=pl.raw_tactic({block!r})),")
+        else:
+            cites = sorted({c for s in rest for c in s.cites})
+            proof.append(f"    pl.conclude(because={cites!r}),")
+        if len(rest) > 1 or rest[0].kind != "close":
+            notes.append(f"steps after the last top-level `have` ({len(rest)}) form the "
+                         "conclusion")
+    hyp_src = ", ".join(f"{n!r}: {stmt(e)}" for n, e in assumptions)
+    short = p.name.split(".")[-1]
+    if not imports:     # the source's own imports (or those it was read with)
+        used = (p.evidence.get("imports") or {}).get("used") if isinstance(
+            p.evidence.get("imports"), dict) else None
+        imports = used or p.evidence.get("file_imports") or ()
+    imps = [m for m in dict.fromkeys(imports) if m != "Mathlib" or len(imports) == 1]
+    lines += ["", "theorem = pl.Theorem(", f"    {short!r}, [{', '.join(variables)}],",
+              f"    assumptions={{{hyp_src}}},", f"    conclusion={stmt(conclusion)},",
+              *([f"    imports={imps!r},"] if imps else []),
+              "    proof=pl.proof(", *proof, "    ))", ""]
+    script = "\n".join(lines)
+    ns: dict[str, Any] = {}
+    exec(compile(script, f"<rewrite of {p.name}>", "exec"), ns)  # noqa: S102 - our own text
+    return Rewrite(p, script, mode, notes, ns["theorem"], tuple(imps))
+
+
+def statement_script(g: GoalState, label: str, lines: list[str], taken: set[str],
+                     names: dict[int, str], bound: dict[str, Any]
+                     ) -> tuple[list[str], list[tuple[str, Any]], Any]:
+    """Script lines declaring the variables of a goal (appended to ``lines``), and its
+    hypotheses and target as PyLeanX statements: (variable identifiers, [(name, prop)],
+    conclusion). ``names`` maps each variable object to its identifier, ``bound`` each Lean
+    name to its variable."""
     from .. import expr as E
     from .. import types
 
@@ -215,7 +279,7 @@ def rewrite(p: LeanProof, *, mode: str = "faithful", imports: tuple[str, ...] | 
         typ = h.type.strip()
         last = typ.rsplit(" ", 1)
         if len(last) != 2 or last[1] not in classes:
-            raise ValueError(f"{p.name}: the instance argument `{typ}` is not a structure on "
+            raise ValueError(f"{label}: the instance argument `{typ}` is not a structure on "
                              "a type variable; not expressible as a PyLeanX type parameter")
         classes[last[1]].append(last[0])
     params: dict[str, Any] = {}
@@ -266,52 +330,7 @@ def rewrite(p: LeanProof, *, mode: str = "faithful", imports: tuple[str, ...] | 
         for n in h.names:
             assumptions.append((n, _statement(h.type, conv)))
     conclusion = _statement(g.target, conv)
-
-    def stmt(e: Any) -> str:
-        return _py(e, names)
-
-    proof: list[str] = []
-    top = p.top
-    k = 0
-    while k < len(top) and top[k].kind == "have" and len(top[k].introduced) == 1:
-        s = top[k]
-        h = s.introduced[0]
-        reasons = [*s.cites, *(f"pl.ref({u!r})" for u in s.uses if u in set(p.used))]
-        because = "[" + ", ".join(r if r.startswith("pl.ref") else repr(r) for r in reasons) \
-            + "]"
-        claim = _statement(h.type, _Bound(s.before, bound))
-        extra = ""
-        if mode == "faithful":
-            extra = f",\n             proof=pl.raw_tactic({_proof_part(s)!r})"
-        proof.append(f"    pl.claim({stmt(claim)},\n             because={because}, "
-                     f"name={h.names[0]!r}{extra}),")
-        k += 1
-    rest = top[k:]
-    if rest:
-        if mode == "faithful":
-            block = "\n".join(_block(s) for s in rest)
-            proof.append(f"    pl.conclude(proof=pl.raw_tactic({block!r})),")
-        else:
-            cites = sorted({c for s in rest for c in s.cites})
-            proof.append(f"    pl.conclude(because={cites!r}),")
-        if len(rest) > 1 or rest[0].kind != "close":
-            notes.append(f"steps after the last top-level `have` ({len(rest)}) form the "
-                         "conclusion")
-    hyp_src = ", ".join(f"{n!r}: {stmt(e)}" for n, e in assumptions)
-    short = p.name.split(".")[-1]
-    if not imports:     # the source's own imports (or those it was read with)
-        used = (p.evidence.get("imports") or {}).get("used") if isinstance(
-            p.evidence.get("imports"), dict) else None
-        imports = used or p.evidence.get("file_imports") or ()
-    imps = [m for m in dict.fromkeys(imports) if m != "Mathlib" or len(imports) == 1]
-    lines += ["", "theorem = pl.Theorem(", f"    {short!r}, [{', '.join(variables)}],",
-              f"    assumptions={{{hyp_src}}},", f"    conclusion={stmt(conclusion)},",
-              *([f"    imports={imps!r},"] if imps else []),
-              "    proof=pl.proof(", *proof, "    ))", ""]
-    script = "\n".join(lines)
-    ns: dict[str, Any] = {}
-    exec(compile(script, f"<rewrite of {p.name}>", "exec"), ns)  # noqa: S102 - our own text
-    return Rewrite(p, script, mode, notes, ns["theorem"], tuple(imps))
+    return variables, assumptions, conclusion
 
 
 @dataclass(frozen=True)

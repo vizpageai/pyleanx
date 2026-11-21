@@ -118,6 +118,45 @@ def _proof_of(goal: Goal, part: Any, tr: Translator) -> str | None:
     return "(by first | " + " | ".join(alts) + ")"
 
 
+def _disjuncts(e: Any) -> list[Any]:
+    from ..expr import Logic
+
+    if isinstance(e, Logic) and e.op == "or":
+        return [*_disjuncts(e.lhs), *_disjuncts(e.rhs)]
+    return [e]
+
+
+def _connective(goal: Goal) -> str | None:
+    """``P ∨ Q``: a certificate for one side (``Or.inl``/``Or.inr``); ``P ∧ Q``: one for
+    each side. The sides are certified like any statement (:meth:`Goal.certify`)."""
+    from ..expr import Logic
+
+    stmt = goal.statement
+    if not isinstance(stmt, Logic) or stmt.op not in ("or", "and"):
+        return None
+    if stmt.op == "and":
+        parts = _conjuncts(stmt)
+        proofs = []
+        for part in parts:
+            certs = goal.certify(part)
+            if not certs:
+                return None
+            proofs.append("(by first | " + " | ".join(certs) + ")")
+        return "exact ⟨" + ", ".join(proofs) + "⟩"
+    sides = _disjuncts(stmt)
+    for k, side in enumerate(sides):
+        certs = goal.certify(side)
+        if not certs:
+            continue
+        term = "(by first | " + " | ".join(certs) + ")"
+        if k < len(sides) - 1:
+            term = f"(Or.inl {term})"
+        for _ in range(k):
+            term = f"(Or.inr {term})"
+        return f"exact {term}"
+    return None
+
+
 def certify(goal: Goal) -> str | None:
     from ..expr import Quant
     from ..ops import substitute
@@ -125,7 +164,7 @@ def certify(goal: Goal) -> str | None:
 
     stmt = goal.statement
     if not (isinstance(stmt, Quant) and stmt.kind == "exists"):
-        return None
+        return _connective(goal)
     variables = tuple(stmt.vars)
     sorts = {sort_of(v) for v in variables}
     if len(sorts) != 1 or not sorts <= set(RING_SORTS):

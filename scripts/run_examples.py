@@ -65,6 +65,8 @@ CASES: dict[str, tuple[list[str], int]] = {
 SKIPPED: dict[str, str] = {
     "oai_vlasov_maxwell": "needs `pyleanx add` of openai/math (vendored library build, "
                           "~12 min) and ~20 min per Lean check; see docs/roadmap.md",
+    "vlasov_maxwell_paper": "needs a checkout of openai/math (--oai, --paper) and, for "
+                            "--verify, `pyleanx add … --narrow-imports` of its modules",
 }
 
 # Modules the lecture notebooks import; they state no theorems of their own.

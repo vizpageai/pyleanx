@@ -109,14 +109,16 @@ def candidates(target: Any, hyps: list[tuple[str, Any, bool]], tr: Translator,
     top = max([degree(target, syms), *(degree(g, syms) for _, g, _ in hyps),
                *(degree(g, syms) for g in eq_polys)], default=0)
     half = max(1, ceil(top / 2))
-    out: list[tuple[str, Any, bool]] = list(hyps) + _nonneg_atoms(tr)
+    atoms = _nonneg_atoms(tr)
+    out: list[tuple[str, Any, bool]] = list(hyps) + atoms
 
     def le(proof: str, strict: bool) -> str:
         return f"(le_of_lt {proof})" if strict else proof
 
-    # products of two hypotheses
-    for i, (p1, g1, s1) in enumerate(hyps):
-        for p2, g2, s2 in hyps[i:]:
+    # products of two hypotheses (a nonnegative atom such as √x counts as one: P·√I ≥ 0)
+    factors = list(hyps) + atoms
+    for i, (p1, g1, s1) in enumerate(factors):
+        for p2, g2, s2 in factors[i:]:
             if degree(g1 * g2, syms) > top:
                 continue
             if s1 and s2:
@@ -170,6 +172,7 @@ def _search(goal: Goal, tr: Translator, target: Any, strict: bool) -> str | None
     eqs = equalities(goal, tr)
     inv_eqs, inv_pos = inverse_facts(goal, tr)
     eqs += inv_eqs
+    eqs += root_facts(tr)
     hyps += [(p, g, s) for p, g, s in inv_pos]
     atoms = candidates(target, hyps, tr, [g for _, g in eqs])
     if not atoms and not eqs:
@@ -192,6 +195,65 @@ def _search(goal: Goal, tr: Translator, target: Any, strict: bool) -> str | None
         return tr.combination(terms)
     except Unsupported:
         return None
+
+
+#: root functions: Lean head -> (lemma ``0 ≤ x → f x ^ k = x``, k). A root atom ``f x``
+#: then enters the search with the equation ``(f x)^k = x`` (when Lean can show ``0 ≤ x``:
+#: by positivity, a hypothesis, or linear arithmetic). A domain pack adds its own.
+ROOTS: dict[str, tuple[str, int]] = {}
+
+
+def register_root(lean_head: str, lemma: str, power: int = 2) -> None:
+    """Let the inequality search use ``lemma : 0 ≤ x → lean_head x ^ power = x``."""
+    ROOTS[lean_head] = (lemma, power)
+
+
+def root_facts(tr: Translator) -> list[tuple[str, Any]]:
+    """``(proof, (f x)^k - x)`` for the root atoms of ``tr`` (see :data:`ROOTS`)."""
+    from ..expr import App
+    from ..render.lean import render_expr
+
+    out = []
+    for _, (sym, e) in list(tr.atoms.items()):
+        if not (isinstance(e, App) and e.func.lean_name in ROOTS and len(e.args) == 1):
+            continue
+        lemma, k = ROOTS[e.func.lean_name]
+        arg = tr.try_poly(e.args[0])
+        if arg is None:
+            continue
+        ty = _LEAN_SORT[tr.sort]
+        nonneg = (f"(show (0 : {ty}) ≤ {render_expr(e.args[0])} by first | positivity | "
+                  f"assumption | linarith)")
+        out.append((f"({lemma} {nonneg})", sym ** k - arg))
+    return out
+
+
+def _by_negation(goal: Goal, kind: str, small: Any, large: Any) -> str | None:
+    """``small ≤ large`` (``<``) by contradiction: from ``large < small`` (``≤``) and the
+    facts, a combination proving ``0 < 0``. This multiplies the negated goal by the
+    hypotheses, which a direct combination cannot do (``16·C ≤ √A`` from
+    ``256·C² ≤ A``)."""
+    import dataclasses
+
+    import sympy as sp
+
+    from ..expr import Compare
+
+    neg = Compare("lt" if kind == "le" else "le", large, small)
+    sort = ring_sort(small, large)
+    if sort is None:
+        return None
+    sub = dataclasses.replace(goal, statement=neg, given=(("hneg", neg), *goal.usable))
+    try:
+        tr = Translator(sort)
+        text = _search(sub, tr, sp.Integer(0), strict=True)
+    except Unsupported:
+        return None
+    if text is None:
+        return None
+    lemma = "not_lt" if kind == "le" else "not_le"
+    return (f"exact {lemma}.mp (fun hneg => absurd (show (0 : {_LEAN_SORT[sort]}) < 0 by "
+            f"linear_combination {text}) (lt_irrefl _))")
 
 
 def _contradiction(goal: Goal) -> str | None:
@@ -237,7 +299,7 @@ def certify(goal: Goal) -> str | None:
         return None
     text = _search(goal, tr, target, strict=kind == "lt")
     if text is None:
-        return None
+        return _by_negation(goal, kind, small, large)
     tactic = f"linear_combination {text}" if text else "linear_combination"
     if goal.statement.op in ("ge", "gt"):
         from ..expr import Compare
@@ -248,4 +310,5 @@ def certify(goal: Goal) -> str | None:
     return tactic
 
 
-__all__ = ["MAX_ATOMS", "NAME", "candidates", "certify", "register_nonneg"]
+__all__ = ["MAX_ATOMS", "NAME", "ROOTS", "candidates", "certify", "register_nonneg",
+           "register_root", "root_facts"]

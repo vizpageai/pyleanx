@@ -439,7 +439,7 @@ def theorem_from_canonical(data: Mapping[str, Any], *, imports: Iterable[str] = 
         proof =dec.tactic(data["proof"]) if data.get("proof") is not None else None
         thm_imports = list(dict.fromkeys([*data.get("imports", []), *imports]))
         thm = Theorem(data["name"], variables, hyps, concl, imports=thm_imports, proof=proof,
-                      avoid=data.get("avoid", ()))
+                      avoid=data.get("avoid", ()), opens=data.get("opens", ()))
     except SerializationError:
         raise
     except (KeyError, TypeError, ValueError, IndexError) as exc:

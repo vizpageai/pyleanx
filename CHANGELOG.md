@@ -7,6 +7,57 @@ see [docs/stability.md](docs/stability.md)).
 
 ## [Unreleased]
 
+Explaining whole Lean developments, and connecting them to their paper and to PyLeanX.
+
+### Added
+
+- `pyleanx.reading.source`: a Lean development indexed from its source text, without
+  running Lean (`SourceIndex.load(dir, root=…)`): declarations with namespaces, arguments,
+  statements, bodies, doc comments, attributes, opened namespaces, structure fields; what
+  each statement and each proof uses, resolved as Lean resolves names in the common cases
+  (namespaces, `open`, the declaration's own namespace, dot notation on typed
+  hypotheses, fields of a lemma's result); `uses`, `used_by`, `closure`, `search`.
+- `pyleanx.reading.sketch`: statements (`statement_words`), definitions
+  (`definition_words`) and tactic proofs (`sketch`: numbered, nested steps with the
+  declarations each cites) in words, from the source.
+- `pyleanx.reading.blueprint.Blueprint`: a development explained top-down from its main
+  theorem: the outline from the **dominator tree** of citations (each part with the share
+  of the development only it needs), the definitions the statement uses, each lemma with
+  its sketch, the most-cited foundations, paper links (author-given, checked to exist) and
+  suggestions (by vocabulary), `paper_map` (each statement of the paper -> lemmas),
+  `chain`, Mermaid and JSON output, and `attach` for Lean-elaborated readings.
+  CLI: `pyleanx blueprint DIR --root … --target NAME [--paper main.tex] [--link N=LABEL]
+  [--outline | --explain NAME | --mermaid | --json]`.
+- `pyleanx.reading.restate`: a library theorem as a PyLeanX theorem whose proof cites it
+  (`exact <decl> <explicit arguments>`), with `verify()` and `same_statement()` (Lean
+  checks the citation, and that the statement is the library's, by `rfl`).
+- `pl.Theorem(..., opens=[...])`: namespaces opened for one theorem (`open … in`), so a
+  statement can be written in a library's own terms; kept by serialization and
+  `same_statement_as`.
+- `pyleanx add … --narrow-imports` (`add_library(narrow_imports=True)`): vendored modules
+  that `import Mathlib` are compiled with only the Mathlib modules they use; a module that
+  then misses a name, an instance or a dot-notation lemma gets its module and is compiled
+  again. Recorded per module (`Library.narrowed`, part of the content hash).
+- Reading with minimal imports also finds lemmas reached by dot notation
+  (`reading.imports.dot_candidates`: `h.f` with `h : T` is `T.f`; a lemma named `t_…`
+  concludes `T …`) and instance modules (`INSTANCE_MODULES`,
+  `register_instance_modules`).
+- Papers: `proof` environments are blocks too (`proof:<label>`), so a lemma can be linked
+  to the proof it formalises.
+- Certifiers: root atoms enter the inequality search with their equation
+  (`√x² = x`, `register_root`); nonnegative atoms are multiplied with hypotheses;
+  a goal is also proved by contradiction from its negation (`16·C ≤ √A` from
+  `256·C² ≤ A`, which needs the negated goal times itself); `P ∨ Q` and `P ∧ Q` goals by
+  certifying their parts.
+- `examples/vlasov_maxwell_paper.py` and the tutorial *Explaining a Lean development*.
+
+### Fixed
+
+- Rewrites keep an operation on two literals as written (`(1 : ℝ)/2` was evaluated by
+  Python to the float 0.5 and rejected; `1024^2` to 1048576).
+- `minimal_imports` no longer hard-codes one development's namespace: the namespaces a
+  file declares are skipped.
+
 ## [0.2.0] - 2026-11-20
 
 The core: statements, operations, the derivation graph, the justification engine (rules

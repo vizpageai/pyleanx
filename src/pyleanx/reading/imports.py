@@ -41,6 +41,43 @@ TACTIC_MODULES: dict[str, str] = {
     "compute_degree": "Mathlib.Tactic.ComputeDegree", "calc": "", "simp": "", "omega": "",
     "decide": "", "exact": "", "apply": "", "refine": "", "intro": "", "constructor": "",
 }
+#: type class -> Mathlib modules declaring instances a file may need without naming them
+#: (an instance is found by type class search, so the file's names do not lead to it).
+#: Used when Lean reports ``failed to synthesize`` after narrowed imports;
+#: :func:`register_instance_modules` adds more.
+INSTANCE_MODULES: dict[str, tuple[str, ...]] = {
+    "MeasureSpace": ("Mathlib.MeasureTheory.Measure.Haar.InnerProductSpace",
+                     "Mathlib.MeasureTheory.Measure.Lebesgue.Basic"),
+    "MeasurableSpace": ("Mathlib.MeasureTheory.Measure.Haar.InnerProductSpace",
+                        "Mathlib.MeasureTheory.Constructions.BorelSpace.Basic"),
+    "BorelSpace": ("Mathlib.MeasureTheory.Constructions.BorelSpace.Basic",),
+    "IsAddHaarMeasure": ("Mathlib.MeasureTheory.Measure.Haar.InnerProductSpace",),
+    "SigmaFinite": ("Mathlib.MeasureTheory.Measure.Haar.InnerProductSpace",),
+    "NormedSpace": ("Mathlib.Analysis.Normed.Module.Basic",),
+    "InnerProductSpace": ("Mathlib.Analysis.InnerProductSpace.PiL2",),
+    "CompleteSpace": ("Mathlib.Analysis.Normed.Module.FiniteDimension",),
+    "FiniteDimensional": ("Mathlib.Analysis.InnerProductSpace.PiL2",),
+    "ProperSpace": ("Mathlib.Analysis.Normed.Module.FiniteDimension",),
+    "HasContDiffBump": ("Mathlib.Analysis.Calculus.BumpFunction.InnerProduct",
+                        "Mathlib.Analysis.Calculus.BumpFunction.FiniteDimension"),
+}
+
+
+def register_instance_modules(type_class: str, *modules: str) -> None:
+    """Modules providing instances of ``type_class`` (for narrowed imports)."""
+    INSTANCE_MODULES[type_class] = tuple(dict.fromkeys(
+        [*INSTANCE_MODULES.get(type_class, ()), *modules]))
+
+
+def instance_modules(output: str) -> set[str]:
+    """Modules for the type classes Lean ``failed to synthesize`` in ``output``."""
+    out: set[str] = set()
+    for cls in re.findall(r"failed to synthesize(?: instance of type class)?\s+(?:@)?"
+                          r"([A-Z][\w.]*)", output):
+        out.update(INSTANCE_MODULES.get(cls.split(".")[-1], ()))
+    return out
+
+
 #: always imported for reading (the common tactic framework)
 BASE = ("Mathlib.Tactic.Common", "Mathlib.Tactic.Linarith", "Mathlib.Tactic.Positivity",
         "Mathlib.Tactic.FunProp", "Mathlib.Tactic.GCongr")
@@ -87,16 +124,91 @@ def modules_for(names: list[str] | set[str], index: dict[str, Any], opens: list[
     return out
 
 
+def _declared_namespaces(text: str) -> set[str]:
+    """Namespaces the file itself declares (``namespace A`` then ``namespace B``: A, A.B)."""
+    out: set[str] = set()
+    stack: list[str] = []
+    for m in re.finditer(r"^\s*(namespace|end)\b\s*(\S*)", text, re.M):
+        if m.group(1) == "namespace":
+            stack.extend(m.group(2).split("."))
+            for k in range(1, len(stack) + 1):
+                out.add(".".join(stack[:k]))
+        elif stack and m.group(2) and m.group(2).split(".")[-1] == stack[-1]:
+            del stack[-len(m.group(2).split(".")):]
+    return out
+
+
+def dot_candidates(text: str) -> set[str]:
+    """``T.f`` for each ``h.f`` in a proof where ``h : T …`` is a hypothesis whose type is
+    written (a binder or ``have h : T``): the lemma that dot notation reaches, which the
+    file never names (``he.div`` with ``he : HasDerivAt …`` is ``HasDerivAt.div``)."""
+    from .source import _tokens, body_local_types, local_types, parse_source
+
+    out: set[str] = set()
+    try:
+        decls = parse_source(text).declarations
+    except Exception:  # noqa: BLE001 - a reading aid; never fatal
+        return out
+    for d in decls:
+        loc = local_types(d)
+        loc.update({k: v for k, v in body_local_types(d.body).items() if v})
+        heads = {v for v in loc.values() if v}
+        tokens = _tokens(d.body)
+        for tok in tokens:
+            parts = tok.split(".")
+            head = loc.get(parts[0], "")
+            if len(parts) >= 2 and head:
+                out.add(f"{head}.{parts[1]}")
+            # Mathlib's naming convention: `hasDerivAt_const` concludes `HasDerivAt …`
+            first = parts[-1].split("_")[0]
+            if "_" in parts[-1] and first[:1].islower() and any(c.isupper() for c in first):
+                heads.add(first[0].upper() + first[1:])
+        # fields used on a term's result, `(hasDerivAt_id t).sub_const s` or `h.mul`, tried
+        # on every head (a name that does not exist only finds no module)
+        fields = set(re.findall(r"\)\.([^\W\d][\w']*)", d.body))
+        local = {*loc, *body_local_types(d.body)}
+        fields |= {t.split(".")[1] for t in tokens if "." in t and t.split(".")[0] in local}
+        out |= {f"{h}.{f}" for h in heads for f in fields}
+    return out
+
+
+def field_modules(output: str, text: str, index: dict[str, Any]) -> set[str]:
+    """For Lean's "Invalid field `f`" errors: the modules of ``T.f`` for every type head
+    ``T`` of a hypothesis in ``text`` (dot notation on a hypothesis Lean could not resolve
+    because the lemma's module is not imported)."""
+    from .source import body_local_types, local_types, parse_source
+
+    fields = set(re.findall(r"Invalid field [`'‘]([^`'’]+)[`'’]", output))
+    if not fields:
+        return set()
+    heads: set[str] = set()
+    try:
+        for d in parse_source(text).declarations:
+            heads |= {v for v in local_types(d).values() if v}
+            heads |= {v for v in body_local_types(d.body).values() if v}
+    except Exception:  # noqa: BLE001
+        return set()
+    table = index.get("names", {})
+    out: set[str] = set()
+    for f in fields:
+        for h in heads:
+            hit = table.get(f"{h}.{f}")
+            if hit:
+                out.add(hit[0])
+    return out
+
+
 def minimal_imports(text: str, project: Any = None) -> list[str]:
     """``import`` lines for ``text`` without ``import Mathlib`` (see the module docstring)."""
     from ..mathlib_index import load_index
 
     index = load_index(project)
     body = re.sub(r"--[^\n]*|/-.*?-/", " ", text, flags=re.S)
-    names = set(_IDENT.findall(body))
+    names = set(_IDENT.findall(body)) | dot_candidates(text)
     opens = _opens(text)
     mods = modules_for(names, index, opens)
-    mods |= namespace_modules([ns for ns in opens if not ns.startswith(("OAI", "_root_"))
+    own = _declared_namespaces(text)
+    mods |= namespace_modules([ns for ns in opens if ns not in own and ns != "_root_"
                                and any(k.startswith(ns + ".") for k in index.get("names", {}))
                                ], index)
     tactics = {m for t, m in TACTIC_MODULES.items() if m and re.search(rf"\b{re.escape(t)}\b",
@@ -156,5 +268,7 @@ def modules_by_suffix(names: set[str], index: dict[str, Any], limit: int = 4) ->
     return out
 
 
-__all__ = ["BASE", "TACTIC_MODULES", "minimal_imports", "modules_by_suffix", "modules_for",
-           "unknown_names", "with_imports"]
+__all__ = ["BASE", "INSTANCE_MODULES", "TACTIC_MODULES", "dot_candidates", "field_modules",
+           "instance_modules", "minimal_imports",
+           "modules_by_suffix", "modules_for", "register_instance_modules", "unknown_names",
+           "with_imports"]

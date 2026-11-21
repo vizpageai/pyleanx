@@ -212,6 +212,21 @@ def split(text: str, file: str = "") -> list[Block]:
         out.append(Block(m.group(1), label.group(1) if label else "",
                          (m.group(2) or "").strip("[]"), section_at(m.start()), body.strip(),
                          file, line_at(m.start())))
+    # proofs: labelled after the statement they prove, "proof:<label>" (from a reference
+    # in the proof's title, else the statement just before it)
+    for m in re.finditer(r"\\begin\{proof\}(\[(?:[^\[\]]|\[[^\]]*\])*\])?(.*?)\\end\{proof\}",
+                         text, re.S):
+        title = (m.group(1) or "").strip("[]")
+        refs = re.findall(r"\\(?:eq)?ref\{([^}]*)\}", title)
+        target = refs[0] if refs else ""
+        if not target:
+            prior = [b for b in out if b.kind in _ENVS and b.line <= line_at(m.start())]
+            target = prior[-1].label if prior else ""
+        plabel = f"proof:{target}" if target else f"proof@{line_at(m.start())}"
+        clean = re.sub(r"\\(?:eq)?ref\{([^}]*)\}", r"\1", title)
+        out.append(Block("proof", plabel, " ".join(clean.split()), section_at(m.start()),
+                         m.group(2).strip(),
+                         file, line_at(m.start())))
     for m in re.finditer(r"\\begin\{(equation|align)\*?\}(.*?)\\end\{\1\*?\}", text, re.S):
         label = re.search(r"\\label\{([^}]*)\}", m.group(2))
         if label is None:

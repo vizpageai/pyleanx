@@ -98,8 +98,13 @@ class Theorem:
         imports: Iterable[str] = (),
         proof: Tactic | None = None,
         avoid: Iterable[Any] = (),
+        opens: Iterable[str] = (),
     ) -> None:
         self.name = validate_identifier(name, "theorem name")
+        #: namespaces opened for this theorem alone (``open A B in``), so that a statement
+        #: written in a library's own terms (``Datum``, its scoped notation) elaborates
+        self.opens: tuple[str, ...] = tuple(
+            validate_qualified_name(o, "opened namespace") for o in opens)
         self.variables: tuple[Var, ...] = tuple(variables)
         self.assumptions: tuple[Hypothesis, ...] = _normalize_assumptions(assumptions)
         if conclusion is None:
@@ -178,6 +183,8 @@ class Theorem:
         }
         if self.avoid:  # absent when unused (keeps older canonical forms stable)
             data["avoid"] = list(self.avoid)
+        if self.opens:  # absent when unused (keeps older canonical forms stable)
+            data["opens"] = list(self.opens)
         from .defs import theorem_definitions
 
         defs = theorem_definitions(self)

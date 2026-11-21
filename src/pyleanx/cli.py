@@ -417,7 +417,7 @@ def cmd_add(args: argparse.Namespace) -> int:
     lib = add_library(args.name, args.source, rev=args.rev or "", subdir=args.subdir or "",
                       roots=args.module, project=args.project, build=not args.no_build,
                       lean_options=opts, allow_version_mismatch=args.allow_version_mismatch,
-                      timeout=args.timeout)
+                      timeout=args.timeout, narrow_imports=args.narrow_imports)
     print(f"added {lib.name}: {len(lib.modules)} module(s) @ {lib.rev[:12] or 'local'}")
     return 0
 
@@ -594,6 +594,56 @@ def cmd_read(args: argparse.Namespace) -> int:
     return 0 if all(p.exact for p in proofs.values()) else 3
 
 
+def cmd_blueprint(args: argparse.Namespace) -> int:
+    """A Lean development explained from its source, top-down from one theorem."""
+    from pathlib import Path
+
+    from .reading.blueprint import Blueprint
+    from .reading.source import SourceIndex
+
+    library = None
+    if args.mathlib:
+        from .mathlib_index import load_index
+
+        library = load_index(args.project).get("names", {})
+    idx = SourceIndex.load(*args.paths, root=args.root, library=library)
+    if args.search:
+        for n in idx.search(args.search):
+            print(n)
+        return 0
+    if not args.target:
+        print("give --target NAME (or --search WORDS); "
+              f"{len(idx)} declarations in {len(idx.files)} files", file=sys.stderr)
+        return 2
+    paper = None
+    if args.paper:
+        from .reading.paper import Paper
+
+        paper = Paper.from_tex(Path(args.paper))
+    links = {}
+    for item in args.link or []:
+        name, sep, label = item.partition("=")
+        if not sep:
+            print(f"error: --link needs LEAN_NAME=PAPER_LABEL, got {item!r}", file=sys.stderr)
+            return 2
+        links[name] = label
+    bp = Blueprint(idx, args.target, paper=paper, links=links)
+    if args.explain:
+        print(bp.explain(args.explain))
+    elif args.json:
+        print(json.dumps(bp.to_json(), ensure_ascii=False, indent=1))
+    elif args.mermaid:
+        print(bp.to_mermaid(depth=args.depth))
+    elif args.outline:
+        for it in bp.outline(args.depth):
+            via = "".join(f" <= {bp.nodes[v].short}" for v in it.via)
+            print(f"{'  ' * it.level}{bp.nodes[it.name].short}{via}  "
+                  f"[{100 * it.share:.0f}%, {it.lines} lines]")
+    else:
+        print(bp.to_markdown(depth=args.depth))
+    return 0
+
+
 # ------------------------------------------------------------------------------ agent
 def cmd_agent(args: argparse.Namespace) -> int:
     from . import agent
@@ -700,6 +750,8 @@ def build_parser() -> argparse.ArgumentParser:
     s.add_argument("--lean-option", action="append", help="NAME=VALUE passed to lean -D")
     s.add_argument("--no-build", action="store_true")
     s.add_argument("--allow-version-mismatch", action="store_true")
+    s.add_argument("--narrow-imports", action="store_true",
+                   help="replace `import Mathlib` by the Mathlib modules each file uses")
     s.add_argument("--project")
     s.add_argument("--timeout", type=float)
     s.set_defaults(func=cmd_add)
@@ -792,6 +844,24 @@ def build_parser() -> argparse.ArgumentParser:
     s.add_argument("--refresh", action="store_true")
     s.add_argument("--json", action="store_true")
     s.set_defaults(func=cmd_read)
+
+    s = sub.add_parser("blueprint", help="a Lean development explained from its source, "
+                                         "top-down from one theorem (no Lean run)")
+    s.add_argument("paths", nargs="+", help=".lean files or directories")
+    s.add_argument("--root", help="directory module names are relative to")
+    s.add_argument("--target", help="the theorem to explain (full name or unique suffix)")
+    s.add_argument("--depth", type=int, default=2, help="levels of the outline to detail")
+    s.add_argument("--paper", help="the paper's main .tex (links and suggested passages)")
+    s.add_argument("--link", action="append", help="LEAN_NAME=PAPER_LABEL (repeatable)")
+    s.add_argument("--explain", help="explain one theorem of the blueprint")
+    s.add_argument("--outline", action="store_true", help="print only the outline")
+    s.add_argument("--mermaid", action="store_true", help="the top of the graph (Mermaid)")
+    s.add_argument("--search", help="list declarations whose names contain these words")
+    s.add_argument("--mathlib", action="store_true",
+                   help="resolve citations of Mathlib names (uses the Mathlib index)")
+    s.add_argument("--project")
+    s.add_argument("--json", action="store_true")
+    s.set_defaults(func=cmd_blueprint)
 
     s = sub.add_parser("agent", help="proof-agent tools: benchmark, export problems, serve")
     s.add_argument("action", choices=["bench", "export", "serve"])

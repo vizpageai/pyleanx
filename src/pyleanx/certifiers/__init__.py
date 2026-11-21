@@ -66,6 +66,10 @@ STANDARD_NONNEG = {"Real.sqrt": False, "abs": False, "Real.exp": True, "Real.cos
                    "norm": False, "Nat.factorial": True}
 
 
+#: root functions and their defining equation (``0 ≤ x → √x ^ 2 = x``)
+STANDARD_ROOTS = {"Real.sqrt": ("Real.sq_sqrt", 2)}
+
+
 def enable() -> None:
     """Register every certifier (done on import)."""
     import importlib.util
@@ -78,6 +82,8 @@ def enable() -> None:
 
     for head, positive in STANDARD_NONNEG.items():
         register_nonneg(head, positive=positive)
+    for head, (lemma, power) in STANDARD_ROOTS.items():
+        inequality.register_root(head, lemma, power)
 
     _register(polynomial.NAME, polynomial.certify, 10)
     _register(inequality.NAME, inequality.certify, 20)

@@ -58,6 +58,9 @@ class Library:
     toolchain: str = ""
     mathlib_revision: str = ""
     added_at: str = ""
+    #: modules whose ``import Mathlib`` was replaced by the Mathlib modules they use
+    #: (relative path -> the imports written instead); the proofs are unchanged
+    narrowed: dict[str, list[str]] = field(default_factory=dict)
 
     def root_dir(self, project_path: Path) -> Path:
         return project_path / ".pyleanx" / "libs" / self.name
@@ -73,6 +76,8 @@ class Library:
         for k in sorted(self.files):
             h.update(f"{k}\0{self.files[k]}\0".encode())
         h.update(json.dumps(self.lean_options).encode())
+        if self.narrowed:  # absent for unnarrowed libraries (keeps older hashes stable)
+            h.update(json.dumps(self.narrowed, sort_keys=True).encode())
         return h.hexdigest()
 
 
@@ -294,8 +299,17 @@ def add_library(
     allow_version_mismatch: bool = False,
     timeout: float | None = None,
     progress: Callable[[str], None] = print,
+    narrow_imports: bool = False,
 ) -> Library:
-    """Vendor the import closure of ``roots`` from ``source`` and (by default) build it."""
+    """Vendor the import closure of ``roots`` from ``source`` and (by default) build it.
+
+    ``narrow_imports``: replace each module's ``import Mathlib`` by the Mathlib modules it
+    uses (found in the Mathlib index, as for reading a file; see
+    :mod:`pyleanx.reading.imports`). Loading all of Mathlib takes more memory than a laptop
+    may have; a module that compiles with fewer imports is compiled, and its proofs checked
+    by the kernel, exactly as written. The replacement is recorded per module
+    (``Library.narrowed``) and is part of the library's content hash. A module that then
+    reports an unknown name gets the module defining it, and is compiled again."""
     from .project import find_project
 
     proj = find_project(project)  # type: ignore[arg-type]
@@ -323,6 +337,17 @@ def add_library(
     if root.exists():
         shutil.rmtree(root / "src", ignore_errors=True)
     srcdir = lib.src_dir(proj.path)
+    if narrow_imports:
+        from .reading.imports import minimal_imports, with_imports
+
+        progress("narrowing `import Mathlib` to the modules each file uses …")
+        for mod, data in list(mods.items()):
+            text = data.decode("utf-8")
+            if not re.search(r"^import Mathlib\s*$", text, re.M):
+                continue
+            chosen = minimal_imports(text, proj)
+            mods[mod] = with_imports(text, chosen).encode("utf-8")
+            lib.narrowed[mod.replace(".", "/") + ".lean"] = chosen
     for mod, data in mods.items():
         rel = mod.replace(".", "/") + ".lean"
         dst = srcdir / rel
@@ -439,12 +464,24 @@ def build_library(name: str, project: object = None, *, timeout: float | None = 
         cmd = [lean, *opts, "-o", str(olean), "-i", str(outdir / (rel + ".ilean")), rel + ".lean"]
         progress(f"[{i}/{len(lib.modules)}] {mod}")
         t0 = time.monotonic()
-        try:
-            out = subprocess.run(cmd, cwd=srcdir, env=run_env, capture_output=True, text=True,
-                                 encoding="utf-8", errors="replace",
-                                 timeout=timeout or max(proj.timeout, 1800), check=False)
-        except subprocess.TimeoutExpired as exc:
-            raise LibraryError(f"building {mod} timed out") from exc
+        for _attempt in range(4):
+            try:
+                out = subprocess.run(cmd, cwd=srcdir, env=run_env, capture_output=True,
+                                     text=True, encoding="utf-8", errors="replace",
+                                     timeout=timeout or max(proj.timeout, 1800), check=False)
+            except subprocess.TimeoutExpired as exc:
+                raise LibraryError(f"building {mod} timed out") from exc
+            if out.returncode == 0 or rel + ".lean" not in lib.narrowed:
+                break
+            added = _widen(lib, rel + ".lean", srcdir, out.stdout + out.stderr, proj)
+            if not added:
+                break
+            progress(f"      missing names or instances; adding {', '.join(added)} and "
+                     "compiling again")
+            contents[mod] = (srcdir / (rel + ".lean")).read_text(encoding="utf-8")
+            _save(proj.path, [x if x.name != lib.name else lib for x in _load(proj.path)])
+            stamp = _stamp(lib, mod, deps, proj)
+            stamps[mod] = stamp
         if out.returncode != 0:
             stamps_file.write_text(json.dumps({k: v for k, v in stamps.items() if k != mod}),
                                    encoding="utf-8")
@@ -457,6 +494,47 @@ def build_library(name: str, project: object = None, *, timeout: float | None = 
     stamps_file.write_text(json.dumps(stamps), encoding="utf-8")
     progress(f"library {name}: {built} module(s) built, {skipped} up to date")
     return lib
+
+
+_UNKNOWN = re.compile(r"[Uu]nknown (?:identifier|constant|namespace) [`'‘]([^`'’]+)[`'’]")
+
+
+def _widen(lib: Library, rel: str, srcdir: Path, output: str, proj: object) -> list[str]:
+    """Add the Mathlib modules defining the names Lean reported unknown in a narrowed
+    module; rewrite its import lines. Returns the modules added ([] if none found)."""
+    from .mathlib_index import load_index
+    from .reading.imports import (
+        field_modules,
+        instance_modules,
+        modules_by_suffix,
+        modules_for,
+        namespace_modules,
+        with_imports,
+    )
+
+    names = set(_UNKNOWN.findall(output))
+    found = instance_modules(output)
+    path = srcdir / rel
+    text = path.read_text(encoding="utf-8")
+    if "Invalid field" in output:
+        found |= field_modules(output, text, load_index(proj))
+    if not names and not found:
+        return []
+    if names:
+        index = load_index(proj)
+        opens = re.findall(r"^\s*open\s+(?:scoped\s+)?([^\n]+)", text, re.M)
+        open_ns = [w for line in opens for w in line.split() if w[:1].isupper()]
+        by_name = modules_for(names, index, open_ns) | namespace_modules(sorted(names), index)
+        found |= by_name or modules_by_suffix(names, index)
+    added = sorted(found - set(lib.narrowed[rel]) - {"Init"})
+    if not added:
+        return []
+    lib.narrowed[rel] = sorted({*lib.narrowed[rel], *added})
+    imports = [ln.split()[1] for ln in text.splitlines() if ln.startswith("import ")]
+    text = with_imports(text, sorted({*imports, *added}))
+    path.write_text(text, encoding="utf-8")
+    lib.files[rel] = hashlib.sha256(text.encode("utf-8")).hexdigest()
+    return added
 
 
 def remove_library(name: str, project: object = None) -> None:

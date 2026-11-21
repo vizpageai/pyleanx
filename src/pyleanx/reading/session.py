@@ -248,6 +248,8 @@ def _read_with_imports(source: str | Path, theorem: str | None, *, project: obje
     from ..mathlib_index import load_index
     from ..project import find_project
     from .imports import (
+        field_modules,
+        instance_modules,
         minimal_imports,
         modules_by_suffix,
         namespace_modules,
@@ -269,11 +271,13 @@ def _read_with_imports(source: str | Path, theorem: str | None, *, project: obje
                            refresh=refresh)
         msgs = _last_messages(proj, text)
         missing = unknown_names(msgs)
-        if not missing:
-            break
+        errors = "\n".join(str(m.get("data", "")) for m in msgs if m.get("severity") == "error")
         index = load_index(proj)
+        classes = instance_modules(errors) | field_modules(errors, original, index)
+        if not missing and not classes:
+            break
         extra = (modules_by_suffix(missing, index) |
-                 namespace_modules(sorted(missing), index)) - set(mods)
+                 namespace_modules(sorted(missing), index) | classes) - set(mods)
         if not extra:
             break
         mods = sorted({*mods, *extra})

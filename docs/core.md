@@ -169,7 +169,11 @@ statement, the statements of the lemmas used and `#print axioms`. From that reco
 | terms | `reading.terms` | Lean statements as PyLeanX expressions; parts PyLeanX has no vocabulary for stay Lean text (`pl.lean_term`, `pl.lean_prop`: validated, elaborated by Lean) |
 | rewrite | `reading.rewrite` | a Lean proof as a PyLeanX written proof script (faithful: each claim keeps its tactics; natural: the gap filler), checked by `verify()` |
 | paper | `reading.paper` | the passages of a paper (its LaTeX) a theorem most likely corresponds to, by shared vocabulary: suggestions, labelled as such |
-| imports | `reading.imports` | `imports="minimal"`: the Mathlib modules a file needs instead of `import Mathlib`, recorded in the evidence |
+| imports | `reading.imports` | `imports="minimal"`: the Mathlib modules a file needs instead of `import Mathlib` (names, dot-notation lemmas, instances), recorded in the evidence |
+| source | `reading.source` | a whole development indexed from its text, no Lean: declarations, what each statement and proof uses (names resolved as Lean does in the common cases) |
+| sketch | `reading.sketch` | statements, definitions and tactic proofs in words, from the source |
+| blueprint | `reading.blueprint` | the development explained top-down: outline by dominator tree, lemmas with sketches, foundations, paper links and suggestions ([tutorial](tutorials/blueprint.md)) |
+| restate | `reading.restate` | a library theorem as a PyLeanX theorem citing it; Lean checks the citation and `same_statement` |
 
 A reading is `exact` when Lean accepted the source without errors in that theorem and its
 axioms pass the policy. Every sentence comes from Lean's record of one step and names its

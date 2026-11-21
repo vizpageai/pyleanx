@@ -200,3 +200,36 @@ def test_contradiction_from_the_hypotheses():
 def test_negated_hypotheses_are_used():
     _, text = only(x > 1, h=pl.Not(x <= 1))
     assert "(not_le.mp h)" in text
+
+
+# --- roots, negated goals, connectives --------------------------------------------------
+
+def test_root_atoms_enter_with_their_equation_and_as_factors():
+    # C·√A ≤ A/16 from 16·C ≤ √A: (√A)·(√A − 16C) ≥ 0 and (√A)² = A
+    name, text = only(c * pl.sqrt(a) <= a / 16, h=16 * c <= pl.sqrt(a), ha=0 <= a)
+    assert name == "inequality"
+    assert "Real.sq_sqrt (show (0 : ℝ) ≤ a by" in text
+    assert "(show (0 : ℝ) ≤ Real.sqrt a by positivity)" in text
+    # a hypothesis times a nonnegative atom: 0 ≤ x·√y
+    text = only(0 <= x * pl.sqrt(y), hx=0 <= x)[1]   # Python reads 0 <= x as x >= 0
+    assert ("(mul_nonneg (sub_nonneg.mpr (ge_iff_le.mp hx)) (sub_nonneg.mpr (show (0 : ℝ) ≤ "
+            "Real.sqrt y by positivity)))") in text
+
+
+@needs_scipy
+def test_goal_multiplied_by_contradiction():
+    # 16·C ≤ √A from 256·C² ≤ A needs the negated goal times itself and times √A
+    name, text = only(16 * c <= pl.sqrt(a), h=256 * c ** 2 <= a, hc=0 <= c, ha=0 <= a)
+    assert name == "inequality"
+    assert text.startswith("exact not_lt.mp (fun hneg => absurd (show (0 : ℝ) < 0 by "
+                           "linear_combination")
+    assert "mul_pos (sub_pos.mpr hneg) (sub_pos.mpr hneg)" in text
+
+
+def test_disjunctions_and_conjunctions_by_their_parts():
+    name, text = only(pl.Or(x <= 0, y <= x), h=y <= x)
+    assert name == "witness" and text == "exact (Or.inr (by first | linear_combination h))"
+    name, text = only(pl.Or(x / 2 <= a, x / 2 <= b), h=x <= a + b, h2=pl.Not(x / 2 <= a))
+    assert text == "exact (Or.inr (by first | linear_combination h + (not_le.mp h2)))"
+    name, text = only(pl.And(x <= y + 1, 0 <= y - x + 1), h=x <= y)
+    assert text.startswith("exact ⟨(by first | linear_combination h") and text.count("by") == 2

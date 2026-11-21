@@ -70,7 +70,7 @@ A faithful rewrite of the model and the main theorem needs features PyLeanX does
 | User definitions and structures (`def`, `structure`) | `q`, `curl`, `Datum`, `Admissible`, `Classical` | Python functions can build *expressions*, but nothing becomes a named Lean definition |
 | Calculus and measure theory: `fderiv`, `derivWithin`, `∫`, `∑ i : Fin 3`, `iteratedFDeriv`, `Lp`, `=ᵐ` | the equations, `rho`, `current`, energy | `sqrt`, `exp`, `log`, `sin`, `cos`, `π` only |
 | Sets and predicates: `Icc`, `tsupport`, `IsCompact`, `ContDiffOn`, `HasCompactSupport`, `MemLp` | regularity and support conditions | none |
-| Depending on an external Lean library | importing `OAI.…` | projects contain Mathlib only |
+| Depending on an external Lean library | importing `OAI.…` | `pyleanx add` vendors and builds a library's modules (`--narrow-imports` for files that `import Mathlib`); see below |
 
 ## The realistic path for developments like this
 
@@ -135,3 +135,87 @@ a passage and a Lean theorem state the same thing.)
 Not done in this run (stopped for low memory): a fresh read of the other six files with the
 later improvements of the term reader, and the check of the 55 rewrites inside their source
 files (`pyleanx.reading.rewrite.check_in_context`).
+
+## The whole development explained (2026-11-21)
+
+[`examples/vlasov_maxwell_paper.py`](https://github.com/vizpageai/pyleanx/blob/main/examples/vlasov_maxwell_paper.py)
+explains the development as a whole and connects it to the paper and to PyLeanX
+([tutorial](../tutorials/blueprint.md)). Nothing of OpenAI's proof is re-implemented.
+
+**1. A blueprint from the source** (`pyleanx.reading.Blueprint`; no Lean run, 8 s). The
+207 files hold 3,436 theorems; `global_classical_solution` needs 1,974 of them (169 files,
+46,716 lines, chains of citations up to 37 deep). The outline is the dominator tree of
+citations: each part is what only that lemma needs.
+
+| part | share of the development | paper |
+|---|---|---|
+| `Admissible.uniform_physical_population_increment` ⇐ `population_increment` ⇐ … ⇐ `force_bulk_retarded_uniform` | 54% | `prop:increment` (signed momentum increments) |
+| ↳ `force_bulk_receiver_residual_uniform` (↳ `representative_pure_occupation` 23%, `selected_force_residual_uniform` 8%) | 33% | occupation, selection |
+| ↳ `direct_remaining_source_unrestricted_uniform`, `magnetic_small_uniform`, `direct_lorentz_uniform` | 4%, 3%, 2% | direct bounds |
+| `global_classical_of_uniform_physical_increment` ⇐ … ⇐ `bounded_momentum_arbitrarily_long_prefix` | 45% | `prop:continuation` (local theory and continuation) |
+| ↳ `bounded_momentum_uniform_restart` (↳ field gradient bounds 13%) | 21% | continuation |
+| ↳ Picard iteration, Lorentz flow, local existence | 2–3% each | continuation |
+
+The two halves are the paper's two propositions, which is how the paper proves
+Theorem 1.1. Every statement is put in words (the main theorem: *For every d : Datum
+with `Admissible d`: there is s : Solution such that `Classical d s`,
+`SmoothOnFiniteHorizons s` and for every s' with `Classical d s'`,
+`SameNonnegativeTime s s'`*), the definitions its statement uses are spelled out
+(`Admissible`, `Classical`, `Equations`, …), and the 1,974 proofs read as 15,926 steps
+(claims, rewrites, case splits, citations, automation; 584 steps, 3.7%, stay Lean text).
+The most-cited foundations are the kinematics: `dot_eq_inner` (needed by 831 theorems),
+`q_pos` (738), `q_sq`, `norm_lt_q`, `norm_velocity_lt_one`. The paper's 24 statements and
+21 proofs are matched to lemmas (suggestions, with scores, unless we linked them), e.g.
+`sel:exponents` "Receiver coefficient on selected bins" ↔
+`receiverCoefficient_on_selected_bins`. One finding: `momentum_bounded_of_increment`,
+whose statement is the paper's dyadic argument, is not used by the final proof (the route
+goes through `compact_uniform_population_bounded_of_increment`); 1,462 theorems of the
+files are not needed for the main theorem.
+
+**2. The paper's statements as PyLeanX theorems that cite OpenAI's proofs**
+(`pyleanx.reading.restate`). Each is written from the Lean declaration and proved by
+`exact OAI.RVM.<lemma> <arguments>`; Lean checks the citation and that the statement is
+OpenAI's (`same_statement`, by `rfl`):
+
+| paper | PyLeanX theorem | cites |
+|---|---|---|
+| `thm:global` | `paper_global_classical_solution` | `global_classical_solution` (206 modules: not built here) |
+| `prop:increment` | `paper_signed_increments` | `Admissible.population_increment` (not built here) |
+| proof of `thm:global` | `paper_no_blowup_at_doubling_times` | `no_bounded_doubling_times` |
+| | `paper_doubling_interval_bound`, `paper_doubling_log_bound`, `paper_harmonic_gaps` | `doubling_interval_lower_bound`, `doubling_log_bound`, `no_bounded_harmonic_gaps` |
+| | `paper_q_one_lipschitz` | `q_lipschitz` |
+| `cont:tame` | `paper_tame_volterra_majorant` | `exists_tame_volterra_majorant` |
+
+The six theorems in vendored modules are checked against OpenAI's compiled library:
+`pyleanx add … --narrow-imports` vendored 11 of the 207 modules (the closure of
+`Model`, `IncrementBootstrap`, `ExtendedField`, `VolterraMajorant`) and compiled each with
+only the Mathlib modules it uses, 27–92 s per module (OpenAI's files `import Mathlib`,
+which does not load on the 16 GB test laptop). **Result: all six citations verified (one Lean run, 27 s) and all six statements confirmed identical to OpenAI's by `rfl` (`same_statement`, 23–28 s each).** Imports a file needs but does not name were found by the build and added
+automatically: instances (`MeasureSpace` on `EuclideanSpace`, `HasContDiffBump`), and lemmas reached by dot notation (`he.div` with
+`he : HasDerivAt …`, i.e. `HasDerivAt.div`).
+
+**3. The key elementary steps, proved in PyLeanX** (Mathlib only, **verified by Lean**):
+
+* `vm_closure_improvement` (§ Closing the signed-increment bootstrap,
+  `eq:closure-improvement`): with `B(I) = M·P·√I + A·I·S`, the bulk bound plus the two
+  restored edges is at most `B(I)/4` once `M ≥ 8C`, `A ≥ 16CM` and `A ≥ 256C²` (η = 1/256,
+  as in OpenAI's `closure_coefficient_bound`). Eight claims, each closed by a certificate
+  the certifiers found: `16C ≤ √A` *by contradiction* (the negated goal squared plus
+  `256C² ≤ A` and `√A² = A`), `C·√A ≤ A/16` (`√A·(√A − 16C) ≥ 0`), then the two parts
+  of the bound multiplied out. Lean: verified (31 s).
+* `vm_increment_dichotomy` (the proof of `thm:global`): if `X ≤ a·√Δ + b·Δ` then
+  `X/2 ≤ a·√Δ` or `X/2 ≤ b·Δ`; a case split whose branches are certified disjuncts
+  (`Or.inr (by linear_combination h + not_le.mp h2)`). Lean: verified (24 s).
+
+Both proofs read back as text (`thm.prose()`):
+
+```text
+Theorem (vm_closure_improvement). For all C, M, A, P, S, I ∈ ℝ: if 0 ≤ C, …, 8C ≤ M,
+16 CM ≤ A, 256C² ≤ A, then C(P √I + (M + √A) IS) + 2(MP · (√I)/16 + A · I/256S) ≤ (MP √I + AI S)/4.
+Proof.
+  1. 16C ≤ √A.  (256·C² ≤ A, so 16·C ≤ √A)
+  2. C √A ≤ A/16.  (by step 1, 0 ≤ A (hA))
+  3. C + M/8 ≤ M/4.  (8C ≤ M (hCM))
+  4. C(M + √A) + A/128 ≤ A/4.  (16 CM ≤ A (hCA), by step 2, 0 ≤ A (hA))
+  …
+```
