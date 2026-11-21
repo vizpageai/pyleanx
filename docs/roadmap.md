@@ -226,6 +226,39 @@ explained; to investigate on an idle machine before claiming batch speedups).
 - [ ] Benchmark re-run with the upgraded baseline proposer.
 - Unit tests: 248 passed; ruff and mypy clean.
 
+### A large repository with many main theorems: Navier–Stokes (2026-11-21, fourth part)
+- Core: `Blueprint` of several theorems (one top node), `SourceIndex.cover` and
+  `roots(within=…)`, `reading.comparator` (`read_challenges`, `compare_statements`),
+  `pl.Theorem(instances=…)`, `_` in `pl.obtain`/`pl.intro`, `:=` accepted inside brackets
+  in Lean type text; `restructure` rewrites multi-line `obtain` and the tactics PyLeanX
+  has when they render back to the same Lean text. CLI `pyleanx blueprint --target …
+  --target … | --comparator DIR | --cover [N] | --within TEXT | --title`.
+- Fixed in source reading: citations inside term-level `⟨…⟩`, names after `intro x;`,
+  fields of section variables, theorems needed through definitions (in the outline).
+- **Tested on openai/math result 376** (commit `4eaee87`; source text only, see the
+  [case study](case-studies/navier-stokes.md)): 1,006 files, 9,728 theorems indexed in
+  ~50 s; no `sorry`, no axioms; the six comparator challenges' five theorems are stated
+  with their challenges' text; 13 main theorems need 6,825 theorems in 829 files; all
+  9,728 theorems rewritten (264 were not before the statement fixes), 23,044 of 39,926
+  steps as PyLeanX constructs (15,116 before the tactic rewriting); explorer page 8 MB
+  at `detail=400`, built in ~30 s, its script run under Node over all 6,826 nodes and
+  tabs, and checked in headless Edge. Whole example: ~2.5 min.
+- Vlasov–Maxwell figures after the reading fixes: the main theorem needs 2,099 theorems
+  (was 1,974); 3,435 of 3,436 theorems rewritten (was 3,404); 13,693 of 22,904 steps as
+  PyLeanX constructs (was 11,623 of 24,774). Earlier entries keep the figures measured
+  then.
+- Unit tests: `tests/unit/test_project.py` (7); 512 unit tests pass; ruff and mypy
+  clean. Lean integration test added (`test_restructured_proofs_verify`: instance
+  argument, `_` in a pattern, rewritten tactics).
+- **Not verified by Lean here**: Lean did not finish loading Mathlib on the test machine
+  that day (900 s timeout), so the new integration test, the Navier–Stokes rewrites and
+  the re-check of the 154 Vlasov–Maxwell rewrites with the new tactic rewriting are
+  pending CI or a machine with the library built. None of the Navier–Stokes modules is
+  built locally.
+- Known limits: `cover` chooses by size, not importance; `have h := term`, `refine`,
+  `calc`, `change`, pattern matches stay Lean text; one Vlasov–Maxwell statement (a
+  binder with a default value) is not rewritten; no paper links for this development.
+
 ### Proofs rewritten in PyLeanX; the proof graph explorer (2026-11-21, third part)
 - Core: `reading.structure.restructure` (a proof's top-level steps as PyLeanX constructs
   citing the development by full name; `verify_rewrites`), `reading.explorer` /

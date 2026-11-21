@@ -611,17 +611,39 @@ def cmd_blueprint(args: argparse.Namespace) -> int:
         for n in idx.search(args.search):
             print(n)
         return 0
-    if args.roots or not args.target:
+    targets = list(args.target or [])
+    if args.comparator:
+        from .reading.comparator import compare_statements, read_challenges
+
+        challenges = read_challenges(args.comparator)
+        print(f"{len(challenges)} comparator challenges in {args.comparator}:")
+        for r in compare_statements(challenges, idx):
+            state = ("not in the indexed source" if not r.found else
+                     "stated with the same text as its challenge" if r.same_text else
+                     "its challenge file is not here" if not r.stated else
+                     "TEXT DIFFERS from its challenge")
+            print(f"  {r.challenge}: {r.theorem} ({state})")
+            if r.found and r.theorem not in targets:
+                targets.append(r.theorem)
+    if args.cover:
+        print("main theorems that together need most of the development "
+              "(theorems each needs, theorems it adds):")
+        for name, need, add in idx.cover(args.within or "", k=args.cover):
+            print(f"  {name}  ({need}, +{add})")
+            if name not in targets:
+                targets.append(name)
+    if args.roots or not targets:
         ov = idx.overview()
         print(f"{ov['files']} files, {ov['declarations']} declarations, {ov['lines']} lines: "
               + ", ".join(f"{v} {k}" for k, v in ov["kinds"].items()))
         print(f"sorry/admit in: {', '.join(ov['sorry']) or 'none'}; "
               f"axioms declared: {', '.join(ov['axioms']) or 'none'}")
         print("candidate main theorems (used by nothing else; theorems each needs):")
-        for name, need in idx.roots(args.roots or 10):
+        for name, need in idx.roots(args.roots or 10, args.within or ""):
             print(f"  {name}  ({need})")
-        if not args.target and not args.roots:
-            print("give --target NAME to explain one of them", file=sys.stderr)
+        if not targets and not args.roots:
+            print("give --target NAME to explain one of them (or --cover, --comparator)",
+                  file=sys.stderr)
             return 2
         return 0
     paper = None
@@ -636,7 +658,7 @@ def cmd_blueprint(args: argparse.Namespace) -> int:
             print(f"error: --link needs LEAN_NAME=PAPER_LABEL, got {item!r}", file=sys.stderr)
             return 2
         links[name] = label
-    bp = Blueprint(idx, args.target, paper=paper, links=links)
+    bp = Blueprint(idx, targets, paper=paper, links=links, title=args.title or "")
     if args.html:
         bp.to_html(args.html, detail=args.detail)
         st = bp.stats()
@@ -868,7 +890,17 @@ def build_parser() -> argparse.ArgumentParser:
                                          "top-down from one theorem (no Lean run)")
     s.add_argument("paths", nargs="+", help=".lean files or directories")
     s.add_argument("--root", help="directory module names are relative to")
-    s.add_argument("--target", help="the theorem to explain (full name or unique suffix)")
+    s.add_argument("--target", action="append",
+                   help="the theorem to explain (full name or unique suffix); repeat it for "
+                        "a development with several main theorems")
+    s.add_argument("--comparator", help="a directory of comparator challenges (*.json): "
+                                        "their theorems become targets")
+    s.add_argument("--cover", type=int, nargs="?", const=10, default=0,
+                   help="add as targets up to N theorems that together need most of the "
+                        "development (default 10)")
+    s.add_argument("--within", help="--roots/--cover: only theorems whose module or name "
+                                    "contains this text")
+    s.add_argument("--title", help="the page's title (several main theorems)")
     s.add_argument("--depth", type=int, default=2, help="levels of the outline to detail")
     s.add_argument("--paper", help="the paper's main .tex (links and suggested passages)")
     s.add_argument("--link", action="append", help="LEAN_NAME=PAPER_LABEL (repeatable)")

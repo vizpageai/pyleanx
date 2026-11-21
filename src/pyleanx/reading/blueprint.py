@@ -28,7 +28,7 @@ from __future__ import annotations
 import json
 import re
 from collections import Counter
-from collections.abc import Iterable, Mapping
+from collections.abc import Iterable, Mapping, Sequence
 from dataclasses import dataclass, field
 from pathlib import Path
 from typing import Any
@@ -38,6 +38,8 @@ from .sketch import SketchStep, definition_words, sketch, sketch_text, statement
 from .source import Declaration, SourceIndex
 
 _STRUCTURAL = ("def", "structure", "inductive", "opaque", "field", "instance")
+#: the kind of the extra node that stands for several main theorems together
+RESULTS = "results"
 
 
 @dataclass
@@ -82,9 +84,11 @@ class Node:
 
     @property
     def short(self) -> str:
-        return short_name(self.decl.name)
+        return self.decl.name if self.decl.kind == RESULTS else short_name(self.decl.name)
 
     def words(self) -> str:
+        if self.decl.kind == RESULTS:
+            return "The main theorems: " + ", ".join(short_name(u) for u in self.uses) + "."
         return statement_words(self.decl.binders, self.decl.statement)
 
 
@@ -106,20 +110,49 @@ class Blueprint:
     _weights: dict[str, int] | None = None
     _anchors: dict[str, str] = {}  # noqa: RUF012  (set per page)
 
-    def __init__(self, index: SourceIndex, target: str, *, depth: int | None = None,
-                 paper: Paper | None = None, links: Mapping[str, str] | None = None,
-                 suggest: int = 2) -> None:
+    def __init__(self, index: SourceIndex, target: str | Sequence[str], *,
+                 depth: int | None = None, paper: Paper | None = None,
+                 links: Mapping[str, str] | None = None, suggest: int = 2,
+                 title: str = "") -> None:
         self.index = index
-        self.target = index.find(target)
         self.paper = paper
-        dist = index.closure(self.target, depth)
+        self.title = title
+        targets = [target] if isinstance(target, str) else list(target)
+        if not targets:
+            raise ValueError("a blueprint needs at least one target theorem")
+        #: the main theorems, as full names
+        self.targets: list[str] = list(dict.fromkeys(index.find(t) for t in targets))
+        #: several main theorems hang from one extra node, the development itself
+        self.virtual = len(self.targets) > 1
+        dist: dict[str, int] = {}
+        for t in self.targets:
+            sub = None if depth is None else depth - self.virtual
+            for name, k in index.closure(t, sub).items():
+                k += self.virtual
+                if k < dist.get(name, k + 1):
+                    dist[name] = k
         self.nodes: dict[str, Node] = {}
+        if self.virtual:
+            name = title or "Main results"
+            if name in index.decls:
+                name += " (all)"
+            self.target = name
+            root = Declaration(name, RESULTS, "", "", "", 1, 0, "", "", "",
+                               doc="The development's main theorems, together.")
+            self.nodes[name] = Node(root, 0, tuple(self.targets), ())
+        else:
+            self.target = self.targets[0]
         for name, k in dist.items():
             d = index.decls[name]
             if d.kind != "theorem":
                 continue
             u = index.uses(name)
-            uses = tuple(t for t in u.proof if index.decls[t].kind == "theorem")
+            # the theorems its proof cites, then those it needs through a definition it
+            # uses (a definition whose body cites a theorem)
+            uses = tuple(dict.fromkeys(
+                [t for t in u.proof if index.decls[t].kind == "theorem"]
+                + [t for p in u.proof if index.decls[p].kind != "theorem"
+                   for t in self._through(p)]))
             defs = tuple(t for t in dict.fromkeys((*u.statement, *(
                 t for t in u.proof if index.decls[t].kind in _STRUCTURAL)))
                 if index.decls[t].kind in _STRUCTURAL)
@@ -136,6 +169,27 @@ class Blueprint:
         self._suggested = False
 
     # ---- structure
+    def _through(self, definition: str) -> tuple[str, ...]:
+        """The theorems a definition needs: those its body cites, directly or through the
+        definitions it uses."""
+        memo: dict[str, tuple[str, ...]] = self.__dict__.setdefault("_through_memo", {})
+        if definition in memo:
+            return memo[definition]
+        out: list[str] = []
+        seen = {definition}
+        todo = [definition]
+        while todo:
+            for t in self.index.uses(todo.pop()).proof:
+                if t in seen:
+                    continue
+                seen.add(t)
+                if self.index.decls[t].kind == "theorem":
+                    out.append(t)
+                else:
+                    todo.append(t)
+        memo[definition] = tuple(out)
+        return memo[definition]
+
     def _support(self) -> None:
         """For each node, how many blueprint theorems depend on it (transitively)."""
         names = list(self.nodes)
@@ -157,7 +211,7 @@ class Blueprint:
             self.nodes[n].support = bin(r).count("1")
 
     def __getitem__(self, name: str) -> Node:
-        return self.nodes[self.index.find(name)]
+        return self.nodes[name if name == self.target else self.index.find(name)]
 
     def __len__(self) -> int:
         return len(self.nodes)
@@ -314,7 +368,7 @@ class Blueprint:
     def definitions(self, names: Iterable[str] | None = None, depth: int = 1) -> list[str]:
         """Definitions used by the statements of ``names`` (default: the target), and
         the definitions *those* use, ``depth`` levels down."""
-        todo = list(names) if names is not None else [self.target]
+        todo = list(names) if names is not None else list(self.targets)
         out: list[str] = []
         level = 0
         while todo and level <= depth:
@@ -421,11 +475,14 @@ class Blueprint:
 
     # ---- output
     def stats(self) -> dict[str, Any]:
-        mods = Counter(n.decl.module for n in self.nodes.values())
+        mods = Counter(n.decl.module for n in self.nodes.values() if n.decl.module)
         lines = sum(n.decl.size for n in self.nodes.values())
-        return {"target": self.target, "theorems": len(self.nodes),
-                "definitions": len(self.index.closure(self.target, statements=True))
-                - len(self.nodes),
+        needed: set[str] = set()
+        for t in self.targets:
+            needed |= set(self.index.closure(t, statements=True))
+        theorems = len(self.nodes) - self.virtual
+        return {"target": self.target, "targets": list(self.targets), "theorems": theorems,
+                "definitions": len(needed) - theorems,
                 "files": len(mods), "lines": lines,
                 "depth": max((n.depth for n in self.nodes.values()), default=0),
                 "linked": len(self.links), "readings": sum(n.reading is not None
@@ -441,7 +498,7 @@ class Blueprint:
         for c in n.suggestions:
             out.append(f"  paper (suggested, score {c.score}): {c.block.where} "
                        f"{c.block.title}")
-        if steps:
+        if steps and n.decl.kind != RESULTS:
             if n.reading is not None:
                 out.append(n.reading.prose(level="detail"))
             else:
@@ -462,6 +519,7 @@ class Blueprint:
         chapter_names = [n for it in items for n in (it.name, *it.via)][:max_sections]
         self._ensure_suggestions(chapter_names)
         st = self.stats()
+        title = title or self.title
         md: list[str] = [f"# {title or 'Blueprint of ' + tgt.short}", ""]
         md.append(
             f"*Read from the Lean source by PyLeanX: {st['theorems']} theorems in "
@@ -469,10 +527,22 @@ class Blueprint:
             f"longest chain of citations is {st['depth']} deep. Statements and proofs are "
             f"put in words from the source text. Lean checked the development; this page is "
             f"a map of what it checked, not a verification.*")
-        md += ["", "## The theorem", "", tgt.words(), "", "```lean",
-               _lean_signature(tgt.decl), "```", ""]
-        md += self._paper_lines(tgt)
-        defs = [d for d in self.definitions(depth=1) if self.index.decls[d].kind != "field"]
+        if self.virtual:
+            md += ["", "## The main theorems", ""]
+            weight = self.weights()
+            for t in self.targets:
+                node = self.nodes[t]
+                md += [f"### {node.short}", "", node.words(), "", "```lean",
+                       _lean_signature(node.decl), "```", "",
+                       f"*{len(self.index.closure(t))} declarations are needed for it; "
+                       f"{weight.get(t, 0)} lines are needed for it alone.*", ""]
+                md += self._paper_lines(node)
+        else:
+            md += ["", "## The theorem", "", tgt.words(), "", "```lean",
+                   _lean_signature(tgt.decl), "```", ""]
+            md += self._paper_lines(tgt)
+        defs = [d for d in self.definitions(self.targets, depth=1)
+                if self.index.decls[d].kind != "field"]
         if defs:
             md += ["## What the statement means", ""]
             for dn in defs:
@@ -506,8 +576,9 @@ class Blueprint:
             md.append(f"{'    ' * (it.level - 1)}- **{num}** [{node.short}](#{_anchor(num)}"
                       f"-{_anchor(node.short)}){via} — {100 * it.share:.0f}% "
                       f"({it.lines} lines){self._paper_note(node)}")
-        md += ["", "## The proof at a glance", ""]
-        md += self._steps_md(tgt, max_lines)
+        if not self.virtual:
+            md += ["", "## The proof at a glance", ""]
+            md += self._steps_md(tgt, max_lines)
         if self.paper is not None:
             md += ["", "## The paper, statement by statement", "",
                    "For each statement of the paper, the theorems of the development that "
@@ -608,7 +679,7 @@ class Blueprint:
         return out
 
     def to_json(self) -> dict[str, Any]:
-        return {"stats": self.stats(), "target": self.target,
+        return {"stats": self.stats(), "target": self.target, "targets": self.targets,
                 "links": self.links,
                 "nodes": {n.name: {"depth": n.depth, "uses": list(n.uses),
                                    "definitions": list(n.definitions),

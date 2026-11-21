@@ -67,6 +67,8 @@ SKIPPED: dict[str, str] = {
                           "~12 min) and ~20 min per Lean check; see docs/roadmap.md",
     "vlasov_maxwell_paper": "needs a checkout of openai/math (--oai, --paper) and, for "
                             "--verify, `pyleanx add … --narrow-imports` of its modules",
+    "navier_stokes_explorer": "needs a checkout of openai/math (--oai); reads the source "
+                              "only (no Lean run), about two minutes",
 }
 
 # Modules the lecture notebooks import; they state no theorems of their own.

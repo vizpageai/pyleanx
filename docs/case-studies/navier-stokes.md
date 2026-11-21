@@ -1,0 +1,174 @@
+# Case study: forced Navier–Stokes computation
+
+**Source:** OpenAI's formalization of universal computation in forced Navier–Stokes flows
+(result 376 of [`openai/math`](https://github.com/openai/math), `lean/docs/376.md`,
+Apache-2.0, commit `4eaee87`). The development constructs smooth forces for
+three-dimensional incompressible Navier–Stokes flows, starting from rest at any positive
+computable viscosity, that make the fluid compute: a fixed particle enters a fixed open
+set, or the velocity field passes a fixed test, exactly when a prescribed Turing machine
+halts.
+
+This is the large-repository test of [explaining a Lean development](../tutorials/blueprint.md).
+It differs from the [Vlasov–Maxwell case study](vlasov-maxwell.md) in two ways that
+needed new core features: it is three times larger, and it has **no single main theorem**.
+
+Everything on this page is read from the source text. **No Lean was run on this
+development here**: none of its modules is built on the test machine, so the rewritten
+proofs below are not checked by Lean (the same rewriting is checked by Lean on the
+Vlasov–Maxwell modules and in the integration tests).
+
+```console
+$ git clone --filter=blob:none --sparse https://github.com/openai/math
+$ python examples/navier_stokes_explorer.py --oai math/lean --html ns.html
+```
+
+## Survey
+
+| | |
+|---|---|
+| Indexed | 1,006 Lean files, 13,560 declarations, 106,967 lines |
+| Declarations | 9,728 theorems, 3,084 definitions, 101 structures, 86 instances, 32 inductive types |
+| Left unproved | no `sorry`/`admit` in any proof; no `axiom` declared |
+| Time to index | about 50 s (source text only) |
+
+The folders are `OAI/MathematicalPhysics` (`NavierStokes`, `AlternatingFlow`,
+`RapidForcing`, `SheetFlows`) and, from `OAI/Analysis`, `NavierStokes`, `BoxTransport`,
+`PeriodicLattice` and `AffineBernstein`: the Navier–Stokes folders and every module of
+the repository they import.
+
+## What it proves
+
+A repository checked with the `comparator` tool says so itself: each *challenge* states
+one theorem from Mathlib alone and names the module that proves it and the axioms allowed.
+`read_challenges` reads them, and `compare_statements` checks that the development states
+each theorem with the same text as its challenge:
+
+| Challenge | Theorem | Statement |
+|---|---|---|
+| `BalancedBoxRouting` | `OAI.BoxTransport.Routing.balanced_box_routing` | same text |
+| `BalancedThreeStack`, `ForcedNavierStokesComputation` | `OAI.BalancedTransport.balanced_three_stack_realization` | same text |
+| `NavierStokesAlternating` | `OAI.AlternatingNS.alternating` | same text |
+| `NavierStokesVelocity` | `OAI.VelocityDetection.main_result` | same text |
+| `SolenoidalSheetPrograms` | `OAI.Solenoidal.sheet_theorem` | same text |
+
+All six challenges permit exactly `propext`, `Quot.sound` and `Classical.choice`.
+(Same text is a reading aid. That the statements are the same, and which axioms the
+proofs use, is what `comparator` and Lean check.)
+
+These five theorems need 2,907 of the 9,728 theorems. The rest belongs to results that
+have no challenge. `SourceIndex.cover` finds them: of the 768 theorems nothing else uses,
+it takes the one needing the most theorems, then the one adding the most not yet needed,
+and so on.
+
+| Theorem | theorems it needs | adds |
+|---|---|---|
+| `ForcedComputation.VelocityDetector.torus_velocity_undecidable_unconditional` | 1,405 | 1,405 |
+| `VelocityDetection.main_result` | 1,365 | 1,365 |
+| `PeriodicLattice.RapidTorus.solenoidal_rapid_torus` | 660 | 660 |
+| `ForcedComputation.VelocityDetector.plane_velocity_undecidable_unconditional` | 699 | 486 |
+| `BalancedTransport.balanced_three_stack_realization` | 481 | 481 |
+| `RapidForcing.compact_support_slow_decay` | 419 | 419 |
+| `ForcedComputation.slow_particle_undecidable_unconditional` | 691 | 365 |
+| `ForcedComputation.alternating_particle_undecidable_unconditional` | 361 | 334 |
+| `ForcedComputation.PlaneScalarMild.CompatibleData.supported_solutionJetValue_smooth_time` | 348 | 320 |
+| `Alternating.explicit_navierStokes_material_simulation` | 249 | 244 |
+
+## One blueprint of thirteen theorems
+
+`Blueprint(idx, [names…], title=…)` explains several main theorems together. They hang
+from one extra node, the development; the outline is the dominator tree as before, so a
+part that two main theorems share appears beside them, not under either.
+
+The thirteen theorems (five declared, eight from the cover) need **6,825 theorems and
+2,894 definitions in 829 files** (68,876 lines), with chains of citations up to 20 deep.
+
+| Part | share of all lines | lines |
+|---|---|---|
+| `VelocityDetection.main_result` * | 18% | 12,217 |
+| `VelocityDetector.torus_velocity_undecidable_unconditional` * | 18% | 12,130 |
+| `VelocityDetector.plane_velocity_undecidable_unconditional` * | 9% | 6,169 |
+| `RapidTorus.solenoidal_rapid_torus` * | 8% | 5,662 |
+| `BalancedTransport.balanced_three_stack_realization` * | 7% | 4,682 |
+| `ForcedComputation.slow_particle_undecidable_unconditional` * | 6% | 4,325 |
+| `RapidForcing.compact_support_slow_decay` * | 6% | 4,295 |
+| `CompatibleData.supported_solutionJetValue_smooth_time` * | 5% | 3,514 |
+| `Solenoidal.sheet_theorem` * | 4% | 2,780 |
+| `Construction.alternating_analytic` (shared) | 3% | 2,329 |
+| `AlternatingNS.alternating` * | 3% | 2,092 |
+| `Routing.balanced_box_routing` * | 3% | 2,029 |
+| `Alternating.explicit_navierStokes_material_simulation` * | 3% | 1,895 |
+
+\* a main theorem. A share is what *only* that part carries; the remaining lines are
+lemmas that several parts use.
+
+## Proofs rewritten in PyLeanX
+
+All 9,728 theorems of the index are rewritten (`restructure`), in about 75 s; 23,044 of
+their 39,926 top-level and bullet steps become PyLeanX constructs, the rest stay Lean
+text. For the 6,825 theorems of the blueprint: 16,721 of 28,805 steps.
+
+```python
+theorem = pl.Theorem(
+    'alternating_rewritten', [ν],
+    assumptions={'hν': pl.Lt(0, ν), 'hc': pl.lean_prop('ComputableReal ν')},
+    conclusion=pl.lean_prop('AlternatingConclusion ν'),
+    imports=['OAI.MathematicalPhysics.AlternatingFlow.Main'],
+    opens=['OAI', 'OAI.AlternatingNS'],
+    proof=pl.proof(
+        pl.obtain('cf hcf hf', pl.ref('OAI.AlternatingNS.Effective.Certified.programs', …)(
+            pl.lean_term('Effective.force_certified ν'), pl.lean_term('Effective.force_named ν hc'))),
+        pl.obtain('cu hcu hu', pl.ref('OAI.AlternatingNS.Effective.Certified.programs', …)(…)),
+        pl.raw_tactic('refine ⟨cf,cu,hcf,hcu,Spatial.box,Spatial.box_compact,?_⟩'),
+        pl.intro('M', 'w', 'hM', 'hw'),
+        pl.obtain('_ hfs hUs … hhalt',
+                  pl.ref('OAI.AlternatingNS.Construction.alternating_analytic', …)(…)),
+        pl.exact(pl.lean_term('⟨Construction.force ν M w, Construction.velocity M w, X, …⟩'))))
+```
+
+## The explorer page
+
+`bp.to_html("ns.html", detail=400)` writes one 8 MB page in about 30 s: the outline, the
+map to scale, each theorem's neighbourhood in the citation graph, and for the 400
+theorems carrying the largest parts the proof in words, the PyLeanX rewrite and the Lean
+source (every theorem keeps its statement and its place in the graph). Its script was run
+under Node over all 6,826 nodes and every tab without errors, and the page was checked in
+headless Edge.
+
+## What the repository taught the core
+
+Each of these was found here and fixed in the core; none is specific to this repository.
+
+* **Citations inside `⟨…⟩` were lost.** Every `⟨…⟩` in a proof was read as a pattern
+  that binds names, so `exact ⟨Construction.force ν M w, MachineTorus.analytic_result …⟩`
+  cited nothing: two of the five declared theorems appeared to need no other theorem.
+  Only a `⟨…⟩` after `obtain`, `rintro`, `fun`, `with`, `|` … binds names now. The five
+  theorems need 2,907 theorems, not 599. (On Vlasov–Maxwell, the main theorem needs
+  2,099 theorems, not 1,974.)
+* **Fields of section variables.** With `variable (A : RoutingData)`, `A.K_nonneg` in a
+  proof is `RoutingData.K_nonneg`; section variables now type their names.
+* **Theorems needed through a definition.** A theorem whose proof uses a definition
+  whose body cites a theorem needs that theorem; it was in the blueprint but outside its
+  outline.
+* **Several main theorems**: `Blueprint` of a list, `SourceIndex.cover`, `roots(within=…)`,
+  comparator challenges.
+* **Statements PyLeanX could not write**: instance arguments that are not a structure on
+  a type parameter (`[NeZero d]`, 185 theorems; `pl.Theorem(instances=[…])`) and named
+  arguments (`f (K := K) x`, about 80; `:=` is accepted inside brackets). 264 theorems
+  were not rewritten before; none now.
+* **More of a proof as PyLeanX.** `obtain` over several lines and with `_`; and tactics
+  PyLeanX already has (`constructor`, `rfl`, `ring`, `linarith […]`, `nlinarith […]`,
+  `norm_num […]`, `simp [only] […] [at h]`, `rw […] [at h]`, `unfold`) whenever the PyLeanX
+  tactic renders back to the same Lean text, with the lemmas they list as citations.
+  Steps as PyLeanX constructs: 58%, from 38%.
+
+## Not done
+
+* No Lean check of this development or of its rewrites here: its 1,006 modules are not
+  built on the test machine (loading Mathlib alone timed out there on the day of the
+  test). The instance-argument and tactic rewriting has a Lean integration test
+  (`tests/integration/test_reading_lean.py`), which runs in CI.
+* The cover is chosen by size, not by importance: `supported_solutionJetValue_smooth_time`
+  is a large lemma nothing in the index uses, not a headline result.
+* Each step's own proof stays Lean text; `have h := term`, `refine`, `calc`, `change` and
+  pattern matches are not PyLeanX constructs yet.
+* No paper links: the four papers' sources are not in the repository's `lean` folder.

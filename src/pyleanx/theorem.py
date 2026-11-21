@@ -14,6 +14,7 @@ from .expr import Expr, Var, _as_prop, make_var
 from .names import validate_identifier, validate_qualified_name
 from .proofs import Tactic
 from .types import Sort as SortT
+from .types import validate_type_text
 
 if TYPE_CHECKING:
     from .backend.interface import VerificationResult
@@ -99,12 +100,17 @@ class Theorem:
         proof: Tactic | None = None,
         avoid: Iterable[Any] = (),
         opens: Iterable[str] = (),
+        instances: Iterable[str] = (),
     ) -> None:
         self.name = validate_identifier(name, "theorem name")
         #: namespaces opened for this theorem alone (``open A B in``), so that a statement
         #: written in a library's own terms (``Datum``, its scoped notation) elaborates
         #: (``"scoped X"`` opens only X's scoped notation and instances: ``open scoped X in``)
         self.opens: tuple[str, ...] = tuple(_validate_open(o) for o in opens)
+        #: instance arguments that are not a structure on a type parameter, as Lean text:
+        #: ``instances=["NeZero d", "Fact (0 < n)"]`` renders ``[NeZero d] [Fact (0 < n)]``
+        #: after the variables (a type parameter's own classes go on ``pl.type_param``)
+        self.instances: tuple[str, ...] = tuple(validate_type_text(i) for i in instances)
         self.variables: tuple[Var, ...] = tuple(variables)
         self.assumptions: tuple[Hypothesis, ...] = _normalize_assumptions(assumptions)
         if conclusion is None:
@@ -185,6 +191,8 @@ class Theorem:
             data["avoid"] = list(self.avoid)
         if self.opens:  # absent when unused (keeps older canonical forms stable)
             data["opens"] = list(self.opens)
+        if self.instances:
+            data["instances"] = list(self.instances)
         from .defs import theorem_definitions
 
         defs = theorem_definitions(self)

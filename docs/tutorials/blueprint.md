@@ -34,8 +34,8 @@ $ pyleanx blueprint math/lean/OAI/Analysis/VlasovMaxwell --root math/lean --root
 207 files, 4053 declarations, 78079 lines: 3436 theorem, 503 def, 99 field, 13 structure, 2 instance
 sorry/admit in: none; axioms declared: none
 candidate main theorems (used by nothing else; theorems each needs):
-  OAI.RVM.global_classical_solution  (1974)
-  OAI.RVM.bounded_momentum_particle_gradient_bound  (770)
+  OAI.RVM.global_classical_solution  (2099)
+  OAI.RVM.SmoothClassicalPrefix.actual_angular_family_bound  (794)
   …
 $ pyleanx blueprint … --target global_classical_solution --html vm.html
 ```
@@ -44,6 +44,41 @@ $ pyleanx blueprint … --target global_classical_solution --html vm.html
 `sorry`/`admit`, declared axioms; Lean's audit of a built theorem reports these too), and
 `idx.roots()` the candidate main results: theorems nothing else uses, by how much they
 need. `--html` writes the explorer page described [below](#the-explorer-page).
+
+### A development with several main theorems
+
+A large repository often proves many results. Three things find them:
+
+```python
+from pyleanx.reading.comparator import compare_statements, read_challenges
+
+challenges = read_challenges("lean/ComparatorChallenges")   # the authors' own list
+compare_statements(challenges, idx)     # each stated as in its challenge? (text)
+idx.roots(20, within="NavierStokes")    # candidates in one part of the repository
+idx.cover("NavierStokes", k=10)         # theorems that together need most of it
+
+bp = Blueprint(idx, [t for c in challenges for t in c.theorems],
+               title="Forced Navier–Stokes computation")
+```
+
+* **Comparator challenges.** A project checked with the `comparator` tool keeps, for
+  each main result, a JSON file naming the theorem, the module that proves it and the
+  axioms allowed, next to a Lean file stating it from Mathlib alone.
+* **`cover`** takes, of the theorems nothing else uses, the one needing the most
+  theorems, then the one adding the most not yet needed, and so on. It chooses by size:
+  check that what it returns are results and not large unused lemmas.
+* **`Blueprint` of a list** hangs the main theorems from one extra node, the
+  development. Outline, map and explorer work as for one theorem; a part that two main
+  theorems share appears beside them, not under either.
+
+```console
+$ pyleanx blueprint lean/OAI/MathematicalPhysics … --root lean \
+    --comparator lean/ComparatorChallenges --cover 10 --within NavierStokes \
+    --title "Forced Navier–Stokes computation" --html ns.html --detail 400
+```
+
+The [Navier–Stokes case study](../case-studies/navier-stokes.md) does this for 9,728
+theorems in 1,006 files.
 
 ## The development, indexed
 
@@ -178,6 +213,7 @@ manifest and content hash.
 | `have h : P := proof` | `pl.claim(P, because=[cited lemmas], name="h", proof=<Lean>)` |
 | `exact lemma a` / `apply lemma a` | `pl.exact(pl.ref("NS.lemma")(a))` / `pl.apply(…)` |
 | `·` bullets | `pl.branches(<each bullet, rewritten>)` |
+| `constructor`, `rfl`, `ring`, `linarith [h, lemma x]`, `nlinarith […]`, `norm_num […]`, `simp only [a, b] at h`, `rw [lemma x, ← h] at h'`, `unfold f` | `pl.constructor()`, …, `pl.rw(pl.ref("NS.lemma")(x), pl.rev(h), at=["h'"])`: PyLeanX's own tactic, when it renders back to the same Lean text |
 | anything else | `pl.raw_tactic(<Lean>)` (the last step: `pl.conclude(proof=…)`) |
 
 ```python
@@ -206,10 +242,13 @@ identically, because a proof's tactics depend on how its goal is written (`x⁻�
 
 With the library built, Lean checks the rewritten proof (`r.verify()`, raw Lean text
 allowed for this theorem only; many at once with `verify_rewrites`) and that the statement
-is the library's (`r.same_statement()`). On OpenAI's development, 3,404 of 3,436 theorems
-are rewritten (the others have statements PyLeanX cannot write yet: structure-update
-syntax, instance arguments on terms). Lean verified all 154 rewrites of the 11 vendored
-modules. A proof that uses what only its file provides (`private` lemmas, local
+is the library's (`r.same_statement()`). On OpenAI's Vlasov–Maxwell development, 3,435 of
+3,436 theorems are rewritten, and 13,693 of 22,904 steps are PyLeanX constructs; on its
+Navier–Stokes development, all 9,728. Lean verified all 154 rewrites of the 11 vendored
+Vlasov–Maxwell modules, before the tactics of the table's seventh row were rewritten;
+those are covered by a Lean integration test.
+An instance argument that is not a structure on a type parameter (`[NeZero d]`) becomes
+`pl.Theorem(instances=["NeZero d"])`. A proof that uses what only its file provides (`private` lemmas, local
 notation) cannot be checked outside the file; the rewrite's `notes` say so.
 Section `variable`s are handled: a statement includes the ones it mentions, as in Lean 4.
 
@@ -229,7 +268,7 @@ for a whole development:
 * **Files**, **Foundations** (the most-needed lemmas), **About** (`sorry`/axiom report,
   paper links), search (`/`), and deep links (`page.html#OAI.RVM.q_lipschitz`).
 
-The page for OpenAI's development (1,974 theorems) is about 12 MB with everything included;
+The page for OpenAI's Vlasov–Maxwell development (2,099 theorems) is about 12 MB with everything included;
 `detail=500` keeps the proofs, rewrites and sources for the 500 theorems carrying the
 largest parts only (5 MB at `detail=300`), and every theorem stays in the graph. In
 Jupyter, `IFrame("page.html", width="100%", height=820)` shows it inline;

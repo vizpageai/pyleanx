@@ -265,12 +265,15 @@ def rewrite(p: LeanProof, *, mode: str = "faithful", imports: tuple[str, ...] | 
 
 
 def statement_script(g: GoalState, label: str, lines: list[str], taken: set[str],
-                     names: dict[int, str], bound: dict[str, Any]
+                     names: dict[int, str], bound: dict[str, Any],
+                     instances: list[str] | None = None
                      ) -> tuple[list[str], list[tuple[str, Any]], Any]:
     """Script lines declaring the variables of a goal (appended to ``lines``), and its
     hypotheses and target as PyLeanX statements: (variable identifiers, [(name, prop)],
     conclusion). ``names`` maps each variable object to its identifier, ``bound`` each Lean
-    name to its variable."""
+    name to its variable. Instance arguments that are not a structure on a type variable
+    (``[NeZero d]``) are appended to ``instances`` when it is given (for
+    ``Theorem(instances=…)``), and refused otherwise."""
     from .. import expr as E
     from .. import types
 
@@ -284,6 +287,9 @@ def statement_script(g: GoalState, label: str, lines: list[str], taken: set[str]
         typ = h.type.strip()
         last = typ.rsplit(" ", 1)
         if len(last) != 2 or last[1] not in classes:
+            if instances is not None:      # `[NeZero d]`: kept as the theorem's own
+                instances.append(typ)
+                continue
             raise ValueError(f"{label}: the instance argument `{typ}` is not a structure on "
                              "a type variable; not expressible as a PyLeanX type parameter")
         classes[last[1]].append(last[0])

@@ -68,12 +68,12 @@ def idx() -> SourceIndex:
 def test_restructure_top_level_steps(idx: SourceIndex) -> None:
     r = restructure(idx["main"], idx)
     kinds = [s.code.split("(", 1)[0] for s in r.steps]
-    assert kinds == ["pl.obtain", "pl.claim", "pl.raw_tactic", "pl.branches"]
+    assert kinds == ["pl.obtain", "pl.claim", "pl.constructor", "pl.branches"]
     # the cited lemma by its full name, with its module; arguments as hypotheses
     assert "pl.obtain('c hc hq', pl.ref('Demo.two_parts', imports=['Demo.Dev'])(pl.hyp('a'), " \
            "pl.hyp('b'), pl.hyp('h')))" in r.script
     assert r.citations == ["Demo.two_parts", "Demo.one_le_q"]
-    assert r.coverage() == (3, 4)                       # constructor stays Lean text
+    assert r.coverage() == (4, 4)                       # `constructor` is PyLeanX's too
     assert "-- the witness" not in r.script            # comments removed
     assert r.theorem.name == "main_rewritten"
     lean = render_module([r.theorem], audit=False).source

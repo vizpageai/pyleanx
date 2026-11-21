@@ -11,6 +11,26 @@ Explaining whole Lean developments, and connecting them to their paper and to Py
 
 ### Added
 
+- Large repositories with several main theorems (tested on OpenAI's forced Navier–Stokes
+  computation: 9,728 theorems in 1,006 files; `docs/case-studies/navier-stokes.md`,
+  `examples/navier_stokes_explorer.py`):
+  - `Blueprint(idx, [targets…], title=…)`: several main theorems under one top node;
+    outline, Markdown page, explorer page and statistics work as for one theorem.
+  - `SourceIndex.cover(within, share, k)`: main theorems that together need most of a
+    development; `SourceIndex.roots(k, within=…)`.
+  - `pyleanx.reading.comparator`: `read_challenges` (the theorems a repository declares
+    in its comparator configurations) and `compare_statements` (is each stated with its
+    challenge's text).
+  - CLI `pyleanx blueprint`: repeatable `--target`, `--comparator DIR`, `--cover [N]`,
+    `--within TEXT`, `--title`.
+  - `pl.Theorem(instances=["NeZero d"])`: instance arguments that are not a structure
+    on a type parameter. `pl.obtain` and `pl.intro` accept `_` for a part left unnamed.
+  - `restructure` rewrites more of a proof: `obtain` over several lines, and the tactics
+    PyLeanX has (`constructor`, `rfl`, `ring`, `omega`, `positivity`, `linarith […]`,
+    `nlinarith […]`, `norm_num […]`, `simp [only] […] [at …]`, `rw […] [at …]`, `unfold`)
+    when the PyLeanX tactic renders back to the same Lean text; the lemmas they list
+    become citations. Statements with instance arguments or named arguments are
+    rewritten.
 - `pyleanx.reading.source`: a Lean development indexed from its source text, without
   running Lean (`SourceIndex.load(dir, root=…)`): declarations with namespaces, arguments,
   statements, bodies, doc comments, attributes, opened namespaces, structure fields; what
@@ -76,6 +96,19 @@ Explaining whole Lean developments, and connecting them to their paper and to Py
 - `examples/vlasov_maxwell_explorer.ipynb`.
 
 ### Fixed
+
+- Source reading (`pyleanx.reading.source`), found on the Navier–Stokes development:
+  an anonymous constructor in a term (`exact ⟨Foo.bar, baz x⟩`) was read as a pattern
+  binding its names, so its citations were lost (only `⟨…⟩` after `obtain`, `rintro`,
+  `fun`, `with`, `|` … binds names now); names after `intro x;` on the same line were
+  taken as bound; section `variable`s did not type their names, so `A.K_nonneg` was not
+  resolved; a theorem needed only through a definition was outside the blueprint's
+  outline. Dependency counts grow accordingly (Vlasov–Maxwell's main theorem needs
+  2,099 theorems, not 1,974).
+- Lean type text may contain `:=` inside brackets (a named argument `f (K := K) x`); it
+  is still refused outside brackets.
+- `restate`/`restructure` of a theorem outside every namespace opened a namespace named
+  after the theorem.
 
 - Rewrites keep an operation on two literals as written (`(1 : ℝ)/2` was evaluated by
   Python to the float 0.5 and rejected; `1024^2` to 1048576).

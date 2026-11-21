@@ -99,7 +99,19 @@ def validate_type_text(text: str) -> str:
     if any(ord(c) < 32 or ord(c) == 127 for c in text):
         raise IdentifierError(f"Lean type text {text!r} contains control characters/newlines")
     low = text.lower()
-    for tok in _FORBIDDEN_TYPE_TOKENS:
+    if ":=" in text:
+        # a named argument `f (K := K) x` or a structure value `{ s with a := b }` is part
+        # of a term; `:=` outside every bracket would end the binder the text is put in
+        depth = 0
+        for k, c in enumerate(text):
+            if c in _PAIRS:
+                depth += 1
+            elif c in _PAIRS.values():
+                depth -= 1
+            elif c == ":" and text[k:k + 2] == ":=" and depth <= 0:
+                raise IdentifierError(
+                    f"Lean type text {text!r} contains forbidden token ':=' outside brackets")
+    for tok in _FORBIDDEN_TYPE_TOKENS[1:]:
         # words are matched as words (`initialConeLabels` does not contain `elab`); `sorry`
         # anywhere (it also catches `sorryAx`)
         found = re.search(rf"(?<![\w.']){re.escape(tok)}(?![\w'])", low) if \

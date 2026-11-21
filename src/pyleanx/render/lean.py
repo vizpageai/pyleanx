@@ -493,6 +493,7 @@ def _statement_parts(thm: Theorem, r: _ExprRenderer) -> tuple[str, str]:
     binders = [type_param_binders(thm)] if theorem_type_params(thm) else []
     if thm.variables:
         binders.append(binder_groups(thm.variables, r.unicode_types))
+    binders.extend(f"[{i}]" for i in getattr(thm, "instances", ()))
     for h in thm.assumptions:
         binders.append(f"({h.name} : {r.render(h.prop)[0]})")
     head = f"theorem {thm.name}" + ((" " + " ".join(binders)) if binders else "") + " :"

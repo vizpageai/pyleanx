@@ -53,6 +53,7 @@ def statement_term(thm: Any, unicode_types: bool = False) -> str:
     binders = []
     if thm.variables:
         binders.append(binder_groups(thm.variables, unicode_types))
+    binders.extend(f"[{i}]" for i in getattr(thm, "instances", ()))
     for h in thm.assumptions:
         binders.append(f"({h.name} : {r.render(h.prop)[0]})")
     concl = r.render(thm.conclusion)[0]

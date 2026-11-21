@@ -576,7 +576,9 @@ class SourceIndex:
         lib: list[str] = []
         unresolved: list[str] = []
         body_locals = dict(local)
-        body_locals.update(body_local_types(d.body))
+        for k, v in body_local_types(d.body).items():
+            if v or k not in body_locals:      # an untyped rebinding keeps the type
+                body_locals[k] = v
         for tok in _tokens(d.body):
             first = tok.split(".")[0]
             if first in KEYWORDS:
@@ -625,18 +627,43 @@ class SourceIndex:
             frontier = nxt
         return dist
 
-    def roots(self, k: int | None = 20) -> list[tuple[str, int]]:
+    def roots(self, k: int | None = 20, within: str = "") -> list[tuple[str, int]]:
         """The development's candidate main results: theorems that no other declaration of
         the index uses, with how many theorems each needs (largest first). In an unfamiliar
-        repository these are where to start reading."""
+        repository these are where to start reading. ``within`` keeps the theorems whose
+        module or name contains that text (one part of a repository)."""
         out = []
         for d in self.decls.values():
             if d.kind != "theorem" or self.used_by(d.name):
+                continue
+            if within and within not in d.module and within not in d.name:
                 continue
             need = sum(self.decls[n].kind == "theorem" for n in self.closure(d.name))
             out.append((d.name, need))
         out.sort(key=lambda x: (-x[1], x[0]))
         return out[:k] if k is not None else out
+
+    def cover(self, within: str = "", share: float = 0.95, k: int = 12
+              ) -> list[tuple[str, int, int]]:
+        """Main results that together need most of the development: of the :meth:`roots`,
+        the one needing the most theorems, then the one adding the most theorems not yet
+        needed, and so on, until ``share`` of the theorems any root needs are covered (or
+        ``k`` are chosen). Each item is (theorem, theorems it needs, theorems it adds).
+        A development with several main theorems is read from these, together
+        (``Blueprint(index, [names…])``)."""
+        need = {n: {m for m in self.closure(n) if self.decls[m].kind == "theorem"}
+                for n, _ in self.roots(None, within)}
+        everything: set[str] = set().union(*need.values()) if need else set()
+        got: set[str] = set()
+        out: list[tuple[str, int, int]] = []
+        while need and len(out) < k and len(got) < share * len(everything):
+            best = max(need, key=lambda n: (len(need[n] - got), -len(need[n]), n))
+            add = len(need[best] - got)
+            if not add:
+                break
+            out.append((best, len(need[best]), add))
+            got |= need.pop(best)
+        return out
 
     def overview(self) -> dict[str, Any]:
         """What the indexed source contains: files, lines, declarations by kind, and what a
@@ -712,9 +739,9 @@ def _last_arrow(s: str) -> int:
 
 def local_types(d: Declaration) -> dict[str, str]:
     """Binder name -> the head of its type (``hd`` -> ``Admissible``); ``""`` when the type
-    has no named head."""
+    has no named head. The section ``variable``s in scope count as binders."""
     out: dict[str, str] = {}
-    for names, ty, _ in d.hypotheses():
+    for names, ty, _ in (*binder_groups(d.variables), *d.hypotheses()):
         m = _IDENT.search(ty)
         head = m.group(2) if m and m.start() == 0 else ""
         for n in names.split():
@@ -724,9 +751,33 @@ def local_types(d: Declaration) -> dict[str, str]:
 
 _HAVE = re.compile(r"\b(?:have|haveI|let|set|obtain)\s+([^\W\d][\w'₀-₉]*)\s*(?:\([^)]*\)\s*)*"
                    r":\s*([^\W\d][\w'.₀-₉]*)?")
-_BOUND = re.compile(r"(?:\bfun|\bintro|\brintro|∀|∃|\bλ|\bcases\b.*\bwith)\s+([^=,:]*?)"
+_BOUND = re.compile(r"(?:\bfun|\bintro|\brintro|∀|∃|\bλ|\bcases\b.*\bwith)[ \t]+([^=,:;<]*?)"
                     r"(?:=>|,|:|$)", re.M)
-_ANON = re.compile(r"⟨([^⟨⟩]*)⟩")
+_WORD = re.compile(r"[^\W\d][\w'₀-₉]*")
+_ANON_ALL = re.compile(r"⟨[^\n]*⟩")
+#: what may stand between a binding keyword and the pattern it binds
+_BINDS = re.compile(r"(?:\b(?:obtain|rintro|intro|fun|λ|have|haveI|let|with)\b|\|)"
+                    r"[ \t\w'₀-₉_⟨⟩(),|@-]*$")
+
+
+def _patterns(masked: str) -> Iterator[str]:
+    """The ``⟨…⟩`` groups of a proof that bind names (``obtain ⟨x, hx⟩ := …``,
+    ``rintro ⟨a, b⟩``, ``fun ⟨a, b⟩ => …``, ``| ⟨a, b⟩ => …``), outermost only. An
+    anonymous constructor in a term (``exact ⟨Foo.bar, baz⟩``) binds nothing: the names
+    in it are citations."""
+    i, n = 0, len(masked)
+    while i < n:
+        if masked[i] != "⟨":
+            i += 1
+            continue
+        depth, j = 1, i + 1
+        while j < n and depth:
+            depth += (masked[j] == "⟨") - (masked[j] == "⟩")
+            j += 1
+        line = masked.rfind("\n", 0, i) + 1
+        if _BINDS.search(masked[line:i]):
+            yield masked[i:j]
+        i = j
 
 
 def body_local_types(body: str) -> dict[str, str]:
@@ -739,13 +790,15 @@ def body_local_types(body: str) -> dict[str, str]:
     for m in _BOUND.finditer(masked):
         for w in re.findall(r"[^\W\d][\w'₀-₉]*", m.group(1)):
             out.setdefault(w, "")
-    for m in re.finditer(r"⟨[^⟩]*⟩|\bwith\s+[^\n]*", masked):
-        for w in re.findall(r"[^\W\d][\w'₀-₉]*", m.group(0)):
-            if w not in ("with", "rfl"):
+    for group in _patterns(masked):
+        for w in _WORD.findall(group):
+            if w != "rfl":
                 out.setdefault(w, "")
-    for m in re.finditer(r"\b(?:intro|intros|rintro|ext|case|next)\s+([^\n]*)", masked):
-        for w in re.findall(r"[^\W\d][\w'₀-₉]*", m.group(1)):
-            out.setdefault(w, "")
+    for m in re.finditer(r"\b(?:with|intro|intros|rintro|ext|case|next)[ \t]+([^\n;<=]*)",
+                         masked):
+        for w in _WORD.findall(_ANON_ALL.sub(" ", m.group(1))):
+            if w != "rfl":
+                out.setdefault(w, "")
     for m in re.finditer(r"\b(?:fun|λ)\s+([^=]*)=>", masked):
         for w in re.findall(r"[^\W\d][\w'₀-₉]*", m.group(1)):
             out.setdefault(w, "")

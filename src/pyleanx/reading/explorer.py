@@ -41,7 +41,7 @@ def explorer_data(bp: Blueprint, *, scripts: bool = True, sources: bool = True,
     Every theorem gets its place in the graph, its statement and signature; the proof in
     words (``steps``), the PyLeanX rewrite (``scripts``) and the Lean source (``sources``)
     go to the ``detail`` theorems carrying the largest parts (all by default)."""
-    from .blueprint import _lean_signature, short_name
+    from .blueprint import RESULTS, _lean_signature, short_name
     from .structure import restructure
 
     idom = bp.dominators()
@@ -86,6 +86,13 @@ def explorer_data(bp: Blueprint, *, scripts: bool = True, sources: bool = True,
             "words": node.words(), "sig": _lean_signature(d),
             "link": node.link, "doc": d.doc,
         }
+        if d.kind == RESULTS:        # several main theorems: the node that holds them
+            item["steps"] = [[str(j + 1), bp.nodes[t].short + ": " + bp.nodes[t].words(),
+                              0, "cite", [ix[t]]] for j, t in enumerate(bp.targets)]
+            item["sig"] = "\n".join(bp.targets)
+            item["virtual"] = 1
+            nodes.append(item)
+            continue
         if steps and full:
             out: list[list[Any]] = []
             for s in sketch(d, bp.index):
@@ -130,7 +137,7 @@ def explorer_html(bp: Blueprint, *, title: str = "", scripts: bool = True,
                   ) -> str:
     """The explorer page (one self-contained HTML document); see :func:`explorer_data`."""
     data = explorer_data(bp, scripts=scripts, sources=sources, steps=steps, detail=detail)
-    name = title or f"Proof of {bp.nodes[bp.target].short}"
+    name = title or bp.title or f"Proof of {bp.nodes[bp.target].short}"
     blob = json.dumps(data, ensure_ascii=False, separators=(",", ":")).replace("</", "<\\/")
     return (_TEMPLATE.replace("__TITLE__", html.escape(name))
             .replace("__DATA__", blob))
@@ -266,7 +273,7 @@ button.small { font: inherit; font-size: 12px; padding: 2px 8px; border: 1px sol
 <section class="view">
   <div class="card">
     <h2><span>Map of the development <small id="mapnote"></small></span>
-      <span><button class="small" id="up">▲ up</button> <button class="small" id="home">⌂ main theorem</button></span></h2>
+      <span><button class="small" id="up">▲ up</button> <button class="small" id="home">⌂ top</button></span></h2>
     <svg id="map"></svg>
   </div>
   <div class="card">
@@ -286,6 +293,7 @@ const esc = s => String(s ?? "").replace(/[&<>"]/g, c => ({"&":"&amp;","<":"&lt;
 const kids = N.map(() => []);
 N.forEach((n, i) => { if (n.dom >= 0) kids[n.dom].push(i); });
 kids.forEach(k => k.sort((a, b) => N[b].w - N[a].w));
+const MAIN = N[0].virtual ? `the ${N[0].u.length} main theorems` : "the main theorem";
 // colour by part: the child of the main theorem a node lies under
 const part = N.map(() => -1);
 kids[0].forEach((c, k) => { const st = [c]; while (st.length) { const x = st.pop(); part[x] = k; st.push(...kids[x]); } });
@@ -378,15 +386,15 @@ function revealInOutline(i) {
 // ---------------- files, foundations, about
 function buildSide() {
   const byMod = {};
-  N.forEach((n, i) => (byMod[n.m] = byMod[n.m] || []).push(i));
+  N.forEach((n, i) => { if (!n.virtual) (byMod[n.m] = byMod[n.m] || []).push(i); });
   const mods = Object.keys(byMod).sort((a, b) => byMod[b].reduce((s, i) => s + N[i].z, 0) - byMod[a].reduce((s, i) => s + N[i].z, 0));
-  $("#p-files").innerHTML = `<p class="note">Files with theorems the main theorem needs, largest first.</p>` +
+  $("#p-files").innerHTML = `<p class="note">Files with theorems ${MAIN} needs, largest first.</p>` +
     mods.map(m => `<details><summary>${esc(m.split(".").slice(-2).join("."))} <span class="note">(${byMod[m].length})</span></summary>` +
       `<div class="list" style="padding-left:12px">${byMod[m].sort((a, b) => N[a].l - N[b].l).map(i => `<div>${lnk(i)} <span class="note">l.${N[i].l}</span></div>`).join("")}</div></details>`).join("");
   const found = N.map((n, i) => i).filter(i => i).sort((a, b) => N[b].sup - N[a].sup || N[b].z - N[a].z).slice(0, 40);
   $("#p-found").innerHTML = `<p class="note">The lemmas the largest part of the development depends on (number of theorems that need each).</p>` +
     found.map(i => `<div class="row" data-i="${i}"><span class="nm">${esc(N[i].s)}</span><span class="pct" style="width:44px">${N[i].sup}</span></div>`).join("");
-  let info = `<p><b>${S.theorems}</b> of the indexed theorems are needed for the main theorem; ${D.unused} are not.</p>` +
+  let info = `<p><b>${S.theorems}</b> of the indexed theorems are needed for ${MAIN}; ${D.unused} are not.</p>` +
     `<p>Indexed: ${O.files} files, ${O.declarations} declarations, ${O.lines.toLocaleString()} lines.</p>`;
   info += O.sorry.length ? `<p><b>Unfinished proofs</b> (<code>sorry</code>/<code>admit</code>): ${O.sorry.map(esc).join(", ")}</p>` : `<p>No <code>sorry</code> or <code>admit</code> in the indexed source.</p>`;
   info += O.axioms.length ? `<p><b>Axioms declared</b>: ${O.axioms.map(esc).join(", ")}</p>` : `<p>The indexed source declares no axioms.</p>`;
@@ -460,7 +468,7 @@ function drawGraph() {
   lc.forEach(([i, x, y]) => box(i, x, y, false));
   rc.forEach(([i, x, y]) => box(i, x, y, false));
   box(cur, xs[1], cy, true);
-  if (!L.length) s += `<text x="${xs[0]}" y="${cy + 16}" style="fill:var(--muted)">${cur === 0 ? "(the main theorem)" : "(no users)"}</text>`;
+  if (!L.length) s += `<text x="${xs[0]}" y="${cy + 16}" style="fill:var(--muted)">${cur === 0 ? "(the top)" : N[cur].d === 1 && N[0].virtual ? "(a main theorem)" : "(no users)"}</text>`;
   if (!R.length) s += `<text x="${xs[2]}" y="${cy + 16}" style="fill:var(--muted)">(cites no project theorem)</text>`;
   svg.innerHTML = s;
 }
@@ -471,13 +479,13 @@ let dtab = "steps";
 function detail() {
   const n = N[cur];
   const chain = []; for (let x = n.dom; x >= 0; x = N[x].dom) chain.unshift(x);
-  let h = `<div class="title">${esc(n.s)}</div><div class="meta">${esc(n.n)} — ${esc(n.m)}, line ${n.l}</div>`;
+  let h = `<div class="title">${esc(n.s)}</div><div class="meta">${n.virtual ? "the development's main theorems, together" : esc(n.n) + " — " + esc(n.m) + ", line " + n.l}</div>`;
   h += `<div class="chips"><span class="chip">${n.z} lines</span>` +
     (cur ? `<span class="chip">needed by ${n.sup} theorem${n.sup === 1 ? "" : "s"}</span>` : "") +
     `<span class="chip">carries ${pct(n.share) || "0%"} of the development</span>` +
     `<span class="chip">uses ${n.u.length} · used by ${n.ub.length}</span>` +
     (n.link ? `<span class="chip">paper: ${esc(n.link)}</span>` : "") + `</div>`;
-  if (chain.length) h += `<div class="crumbs">Every chain of citations from the main theorem passes through: ${chain.map(lnk).join(" › ")} › <b>${esc(n.s)}</b></div>`;
+  if (chain.length) h += `<div class="crumbs">Every chain of citations from ${MAIN} passes through: ${chain.map(lnk).join(" › ")} › <b>${esc(n.s)}</b></div>`;
   if (n.doc) h += `<p class="note">${esc(n.doc)}</p>`;
   h += `<div class="words">${md(n.words)}</div><pre>${esc(n.sig)}</pre>`;
   if (n.df.length) h += `<details><summary>Definitions its statement uses (${n.df.length})</summary>` +
@@ -496,7 +504,7 @@ function dbody() {
     h = `<p class="note">Details of this theorem were not included in the page (it was written with a <code>detail</code> limit); <code>Blueprint.explain</code> and <code>Blueprint.restructure</code> give them.</p>`;
   } else if (dtab === "steps") {
     h = `<p class="note">The proof as written, step by step (read from the source; what a step proves is shown when the source states it).</p><ol class="steps">` +
-      n.steps.map(([num, w, line, kind, cites]) => `<li style="--lv:${num.split(".").length - 1}"><span class="num">${esc(num)}.</span><span class="k">${esc(kind)}</span>${md(w, cites)}<span class="ln">l.${line}</span></li>`).join("") + `</ol>`;
+      n.steps.map(([num, w, line, kind, cites]) => `<li style="--lv:${num.split(".").length - 1}"><span class="num">${esc(num)}.</span><span class="k">${esc(kind)}</span>${md(w, cites)}${line ? `<span class="ln">l.${line}</span>` : ""}</li>`).join("") + `</ol>`;
   } else if (dtab === "py") {
     if (n.pyerr) h = `<p class="note">Not rewritten: ${esc(n.pyerr)}</p>`;
     else {

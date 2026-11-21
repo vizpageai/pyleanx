@@ -444,8 +444,10 @@ def screen_raw_tactic(text: str) -> list[str]:
 # =====================================================================================
 
 
-def _names(names: Iterable[str]) -> tuple[str, ...]:
-    return tuple(validate_identifier(n, "hypothesis name") for n in names)
+def _names(names: Iterable[str], placeholder: bool = False) -> tuple[str, ...]:
+    """Validated names; with ``placeholder``, ``_`` (a part that is not named) is allowed."""
+    return tuple(n if placeholder and n == "_" else validate_identifier(n, "hypothesis name")
+                 for n in names)
 
 
 def _terms(lemmas: Iterable[TermLike]) -> tuple[Term, ...]:
@@ -518,7 +520,7 @@ def intro(*names: str) -> Intro:
     """
     if not names:
         raise TacticError("intro needs at least one name (anonymous intro is not supported)")
-    return Intro(names=_names(names), origin=caller_origin())
+    return Intro(names=_names(names, placeholder=True), origin=caller_origin())
 
 
 def exact(term: TermLike) -> Exact:
@@ -1003,9 +1005,11 @@ def show(prop: object) -> Show:
 
 
 def obtain(names: str | Iterable[str], source: TermLike) -> Obtain:
-    """``obtain ⟨x, hx⟩ := source`` (names space-separated or a list)."""
+    """``obtain ⟨x, hx⟩ := source`` (names space-separated or a list; ``_`` for a part
+    that needs no name)."""
     ns = names.split() if isinstance(names, str) else list(names)
-    return Obtain(names=_names(ns), source=_term(source), origin=caller_origin())
+    return Obtain(names=_names(ns, placeholder=True), source=_term(source),
+                  origin=caller_origin())
 
 
 def cases(source: TermLike, *alternatives: str | Iterable[str]) -> Cases:

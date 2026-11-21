@@ -317,8 +317,9 @@ class _Writer:
             names = rest.split()
             if names and all(_ok_name(n) for n in names):
                 return done(f"pl.intro({', '.join(map(repr, names))})")
-        if s.tactic == "obtain" and one_line:
-            m = re.fullmatch(r"⟨([^⟨⟩()]*)⟩\s*:=\s*(.+)", rest)
+        no_by = one_line or not re.search(r"(?<![\w.])by(?![\w'])", mask(rest)[0])
+        if s.tactic == "obtain" and no_by:
+            m = re.fullmatch(r"⟨([^⟨⟩()]*)⟩\s*:=\s*([\s\S]+)", rest)
             if m:
                 names = [x.strip() for x in m.group(1).split(",")]
                 if all(_ok_name(n) for n in names):
@@ -339,10 +340,66 @@ class _Writer:
                 r"(?<![\w.])by(?![\w'])", mask(rest)[0])):
             code = f"pl.{s.tactic}({self.term(rest)})"
             return done(code)
+        same = self.transparent(s.tactic, " ".join(lean.split()))
+        if same is not None:
+            return done(same)
         raw = f"pl.raw_tactic({lean!r})"
         if last:
             return done(f"pl.conclude(proof={raw})", False)
         return done(raw, False)
+
+    def transparent(self, tactic: str, lean: str) -> str | None:
+        """A PyLeanX tactic that renders back to ``lean`` itself (up to spaces and
+        parentheses): ``ring``, ``linarith [h, lemma x]``, ``simp only [a, b] at h``,
+        ``rw [lemma x, ← h] at h'``, ``unfold f``. The lemmas it lists become citations.
+        ``None`` when PyLeanX has no such tactic, or it would render differently."""
+        m = _TRANSPARENT.fullmatch(lean)
+        if not m or m.group("t") != tactic:
+            return None
+        t, only, items, at = m.group("t"), m.group("only"), m.group("items"), m.group("at")
+        if (only and t != "simp") or (at and t not in ("simp", "rw")) or \
+                (t == "rw" and items is None) or (t in _BARE and (items is not None or at)):
+            return None
+        if t == "unfold":
+            names = (m.group("names") or "").split()
+            return self.round_trip(f"pl.unfold({', '.join(map(repr, names))})", None, lean) \
+                if names else None
+        if m.group("names"):
+            return None
+        rules = _split_commas(items) if items is not None else []
+        if items is not None and not rules:
+            return None
+
+        def args(term: Any) -> str:
+            out = []
+            for r in rules:
+                back = re.match(r"(←|<-)\s*", r)
+                src = term(r[back.end():] if back else r)
+                out.append(f"pl.rev({src})" if back else src)
+            if only:
+                out.append("only=True")
+            if at:
+                out.append(f"at={at.split()!r}")
+            return ", ".join(out)
+
+        def plain(text: str) -> str:
+            return f"pl.lean_term({text!r})"
+
+        return self.round_trip(f"pl.{t}({args(self.term)})", f"pl.{t}({args(plain)})", lean)
+
+    def round_trip(self, code: str, plain: str | None, lean: str) -> str | None:
+        """``code`` if its Lean-text-only form ``plain`` renders as ``lean``."""
+        import pyleanx as pl
+
+        def key(text: str) -> str:
+            return "".join(ch for ch in text.replace("<-", "←")
+                           if not ch.isspace() and ch not in "()")
+
+        try:
+            built = eval(compile(plain or code, "<step>", "eval"), {"pl": pl})  # noqa: S307
+        except Exception:  # noqa: BLE001 - kept as Lean text
+            return None
+        return code if key(str(built)) == key(lean) else None
 
 
 def verify_rewrites(rewrites: list[Restructured], project: object = None, **kw: Any
@@ -358,6 +415,30 @@ def verify_rewrites(rewrites: list[Restructured], project: object = None, **kw: 
     if not proj.policy.allow_raw_tactics:
         proj = proj.with_(policy=dataclasses.replace(proj.policy, allow_raw_tactics=True))
     return verify_all([r.theorem for r in rewrites], proj, **kw)
+
+
+_BARE = ("ring", "omega", "positivity", "rfl", "decide", "constructor", "assumption")
+_TRANSPARENT = re.compile(
+    r"(?P<t>ring|omega|positivity|rfl|decide|constructor|assumption|linarith|nlinarith|"
+    r"norm_num|simp|rw|unfold)(?P<only> only)?(?: \[(?P<items>.*)\])?"
+    r"(?P<names>(?: [^\W\d][\w'.₀-₉]*)+)??(?: at(?P<at>(?: [^\W\d][\w'₀-₉]*)+))?")
+
+
+def _split_commas(text: str) -> list[str]:
+    """The items of a comma-separated list, split outside brackets ([] if unbalanced)."""
+    out, depth, start = [], 0, 0
+    for k, ch in enumerate(text):
+        if ch in "([{⟨":
+            depth += 1
+        elif ch in ")]}⟩":
+            depth -= 1
+            if depth < 0:
+                return []
+        elif ch == "," and depth == 0:
+            out.append(text[start:k].strip())
+            start = k + 1
+    out.append(text[start:].strip())
+    return out if depth == 0 and all(out) else []
 
 
 def _balanced(t: str) -> bool:
@@ -378,6 +459,8 @@ def _ok_name(n: str, allow_this: bool = False) -> bool:
 
     if n == "this":
         return allow_this
+    if n == "_":
+        return True
     try:
         validate_identifier(n)
     except PyLeanXError:

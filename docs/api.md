@@ -420,7 +420,11 @@ See [The core](core.md) for the design. The objects users meet:
 | `restate(decl, name=…)` | a library theorem as a PyLeanX theorem citing it: `.script`, `.theorem`, `.verify()`, `.same_statement()` |
 | `restructure(decl, idx)` (`pyleanx.reading`) | a library proof rewritten in PyLeanX: its top-level steps as `pl.obtain`/`pl.claim`/`pl.apply`/… citing the development by full name, each step's own proof as Lean text: `.script`, `.theorem`, `.outline()`, `.citations`, `.coverage()`, `.verify()`, `.same_statement()`; `verify_rewrites(list)` checks many at once |
 | `Blueprint.to_html(path, detail=None)` | an interactive page: outline, map to scale, each theorem's dependencies and dependents, its statement, proof in words, PyLeanX rewrite and source; CLI `pyleanx blueprint … --html PAGE` |
-| `SourceIndex.roots(k)`, `.overview()` | candidate main theorems; sizes, `sorry`/`admit`, declared axioms; CLI `pyleanx blueprint DIR --roots` |
+| `Blueprint(idx, [targets…], title=…)` | several main theorems explained together, from one extra top node (`.targets`, `.virtual`); everything else as for one theorem; CLI: repeat `--target`, `--title` |
+| `SourceIndex.cover(within="", share=0.95, k=12)` | main theorems that together need most of the development: (theorem, theorems it needs, theorems it adds); CLI `--cover [N] [--within TEXT]` |
+| `read_challenges(dir)`, `compare_statements(challenges, idx)` (`pyleanx.reading.comparator`) | the main theorems a repository declares in its comparator configurations, and whether each is stated with its challenge's text; CLI `--comparator DIR` |
+| `pl.Theorem(…, instances=["NeZero d"])` | instance arguments that are not a structure on a type parameter, as Lean text: rendered `[NeZero d]` after the variables |
+| `SourceIndex.roots(k, within="")`, `.overview()` | candidate main theorems; sizes, `sorry`/`admit`, declared axioms; CLI `pyleanx blueprint DIR --roots` |
 | `pl.Theorem(..., opens=["A", "A.B"])` | namespaces opened for this theorem (`open … in`) |
 | `pyleanx add … --narrow-imports` | vendor a library whose files `import Mathlib`, compiling each with only the Mathlib modules it uses |
 | `pl.lean_term(text, sort)`, `pl.lean_prop(text)` | a term or proposition as Lean text (validated; Lean elaborates it) |

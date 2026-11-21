@@ -123,7 +123,7 @@ def namespaces(decl: Declaration) -> list[str]:
     (outermost first) and the ones its file opens."""
     parts = decl.namespace.split(".") if decl.namespace else []
     out = [".".join(parts[:k]) for k in range(1, len(parts) + 1)]
-    own = decl.name.rsplit(".", 1)[0]
+    own = decl.name.rsplit(".", 1)[0] if "." in decl.name else ""
     if own and own not in out and own != decl.namespace:
         out.append(own)
     for o in decl.opens:
@@ -165,6 +165,7 @@ class StatementParts:
     opens: list[str]
     names: dict[int, str]          # variable object id -> identifier
     bound: dict[str, Any]          # Lean name -> variable
+    instances: list[str] = field(default_factory=list)   # ``[NeZero d]`` arguments, as text
 
     def script(self, label: str, comment: str, proof: str) -> str:
         """The whole script: ``theorem = pl.Theorem(label, …, proof=<proof>)``."""
@@ -175,6 +176,7 @@ class StatementParts:
             f"    {label!r}, [{', '.join(self.variables)}],",
             f"    assumptions={{{self.assumptions}}},", f"    conclusion={self.conclusion},",
             f"    imports={self.imports!r},", f"    opens={self.opens!r},",
+            *([f"    instances={self.instances!r},"] if self.instances else []),
             f"    proof={proof})", ""])
 
 
@@ -196,8 +198,9 @@ def statement_parts(decl: Declaration, imports: tuple[str, ...] | list[str] = ()
     names: dict[int, str] = {}
     bound: dict[str, Any] = {}
     lines: list[str] = []
+    instances: list[str] = []
     variables, assumptions, conclusion = statement_script(g, decl.name, lines, taken, names,
-                                                          bound)
+                                                          bound, instances)
     if verbatim:
         types = {n: h.type for h in g.hyps for n in h.names}
         assumptions = [(n, _as_written(e, types.get(n, ""), lean_prop))
@@ -218,7 +221,7 @@ def statement_parts(decl: Declaration, imports: tuple[str, ...] | list[str] = ()
     mods = list(dict.fromkeys([*imports, decl.module]))
     hyp_src = ", ".join(f"{n!r}: {_py(e, names)}" for n, e in assumptions)
     return StatementParts(lines, variables, hyp_src, _py(conclusion, names), args, mods,
-                          namespaces(decl), names, bound)
+                          namespaces(decl), names, bound, instances)
 
 
 def _as_written(e: Any, text: str, lean_prop: Any) -> Any:

@@ -66,3 +66,50 @@ def test_the_faithful_rewrite_verifies(proofs, lean_project):
     assert "pl.claim(" in rw.script and "name='h1'" in rw.script
     r = rw.verify(lean_project, use_cache=False, timeout=1800)
     assert r.verified, [e.message for e in r.errors][:2]
+
+
+STRUCTURED = """
+import Mathlib.Tactic.Linarith
+import Mathlib.Data.Real.Basic
+import Mathlib.Algebra.NeZero
+
+theorem st_pair (a b : ℝ) (h : 0 ≤ a ∧ a ≤ b) (hb : a ≤ b) : 0 ≤ b ∧ a ≤ b := by
+  obtain ⟨h0, _⟩ := h
+  constructor
+  · linarith [h0, hb]
+  · rw [← sub_nonneg]
+    linarith [hb]
+
+theorem st_inst (d : ℕ) [NeZero d] (f : Fin d → ℝ) (h : ∀ i, 0 ≤ f i) (i : Fin d) :
+    0 ≤ f i ∧ d ≠ 0 := by
+  constructor
+  · exact h i
+  · exact NeZero.ne d
+"""
+
+
+def test_restructured_proofs_verify(lean_project):
+    """Rewrites from the source text (pyleanx.reading.structure): an instance argument
+    (``[NeZero d]``), a ``_`` in a pattern, and tactics rewritten as PyLeanX's own
+    (``constructor``, ``linarith […]``, ``rw […]``) are accepted by Lean."""
+    from pyleanx.reading import SourceIndex, restructure
+    from pyleanx.reading.structure import verify_rewrites
+
+    idx = SourceIndex.from_text(STRUCTURED, "Structured")
+    imports = ["Mathlib.Tactic.Linarith", "Mathlib.Data.Real.Basic", "Mathlib.Algebra.NeZero"]
+    rewrites = []
+    for name in ("st_pair", "st_inst"):
+        r = restructure(idx[name], idx)
+        # the source is not a module Lean can import: state the theorem from Mathlib alone
+        script = r.script.replace("imports=['Structured']", f"imports={imports!r}")
+        ns: dict = {}
+        exec(compile(script, f"<{name}>", "exec"), ns)  # noqa: S102 - our own text
+        rewrites.append(type(r)(r.decl, script, r.steps, tuple(imports), r.opens, r.notes,
+                                r.name, ns["theorem"]))
+    assert "instances=['NeZero d']" in rewrites[1].script
+    assert "pl.obtain('h0 _', pl.lean_term('h'))" in rewrites[0].script
+    assert "pl.constructor()" in rewrites[0].script
+    assert "pl.rw(pl.rev(pl.lean_term('sub_nonneg')))" in rewrites[0].script
+    assert all(a == b for a, b in (r.coverage() for r in rewrites))   # no raw Lean text
+    results = verify_rewrites(rewrites, lean_project, timeout=1800)
+    assert [r.verified for r in results] == [True, True], [r.diagnostics for r in results]

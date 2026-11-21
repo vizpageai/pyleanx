@@ -1,0 +1,183 @@
+"""A development with several main theorems: dependencies read from the source, the
+theorems that cover it, comparator challenges, and their joint blueprint (no Lean run).
+
+What these features found on a real repository (OpenAI's forced Navier–Stokes
+computation, 9,728 theorems) is in ``docs/case-studies/navier-stokes.md``."""
+
+from __future__ import annotations
+
+import json
+from pathlib import Path
+
+import pytest
+
+import pyleanx as pl
+from pyleanx.errors import IdentifierError
+from pyleanx.reading.blueprint import Blueprint
+from pyleanx.reading.comparator import compare_statements, read_challenges
+from pyleanx.reading.explorer import explorer_data
+from pyleanx.reading.source import SourceIndex, body_local_types
+from pyleanx.reading.structure import restructure
+from pyleanx.render.lean import render_module
+from pyleanx.types import validate_type_text
+
+DEV = """import Mathlib
+
+namespace Demo
+
+structure Data where
+  K : ℝ
+  K_nonneg : 0 ≤ K
+
+namespace Shared
+theorem base (x : ℝ) : 0 ≤ x ^ 2 := sq_nonneg x
+theorem bound (x : ℝ) : 0 ≤ x ^ 2 + 1 := by
+  have := base x
+  linarith
+end Shared
+
+noncomputable def force (x : ℝ) : ℝ := Classical.choose ⟨x, Shared.base x⟩
+
+section
+variable (A : Data)
+
+theorem uses_field : 0 ≤ A.K + 0 := by
+  have h := A.K_nonneg
+  linarith
+end
+
+namespace First
+theorem helper (x : ℝ) : 0 ≤ x ^ 2 + 1 := Shared.bound x
+theorem main (x : ℝ) : ∃ y : ℝ, 0 ≤ y ∧ 0 ≤ x ^ 2 + 1 := by
+  intro
+  exact ⟨force x, Shared.base _, First.helper x⟩
+end First
+
+namespace Second
+theorem main (d : ℕ) [NeZero d] (f : Fin d → ℝ) (h : ∀ i, 0 ≤ f i) :
+    0 ≤ f (Fin.ofNat d (n := 0)) ∧ 0 ≤ (2 : ℝ) ^ 2 + 1 := by
+  obtain ⟨k, hk⟩ : ∃ k : ℕ, k = d := ⟨d, rfl⟩
+  exact ⟨h _, Shared.bound 2⟩
+end Second
+
+end Demo
+"""
+
+
+@pytest.fixture(scope="module")
+def idx() -> SourceIndex:
+    return SourceIndex.from_text(DEV, "Demo")
+
+
+def test_anonymous_constructor_in_a_term_cites(idx: SourceIndex) -> None:
+    # `exact ⟨force x, Shared.base _, First.helper x⟩` cites three declarations; only a
+    # pattern (`obtain ⟨k, hk⟩`) binds names
+    uses = idx.uses("Demo.First.main").proof
+    assert {"Demo.force", "Demo.Shared.base", "Demo.First.helper"} <= set(uses)
+    assert set(body_local_types("obtain ⟨k, hk⟩ := foo\nexact ⟨Foo.bar, baz⟩")) == {"k", "hk"}
+    assert "foo_lemma" not in body_local_types("intro x; exact foo_lemma x")
+    assert set(body_local_types("rcases h with ⟨a, b⟩ | c")) >= {"a", "b", "c"}
+
+
+def test_section_variable_types_resolve_fields(idx: SourceIndex) -> None:
+    assert "Demo.Data.K_nonneg" in idx.uses("Demo.uses_field").proof
+
+
+def test_cover_and_roots_within(idx: SourceIndex) -> None:
+    roots = dict(idx.roots(None))
+    assert {"Demo.First.main", "Demo.Second.main", "Demo.uses_field"} == set(roots)
+    assert [n for n, _ in idx.roots(None, within="Second")] == ["Demo.Second.main"]
+    cover = idx.cover(share=1.0)
+    assert cover[0] == ("Demo.First.main", 4, 4)          # main, helper, bound, base
+    assert ("Demo.Second.main", 3, 1) in cover
+    assert sum(add for _, _, add in cover) == 6
+
+
+def test_blueprint_of_several_theorems(idx: SourceIndex) -> None:
+    bp = Blueprint(idx, ["First.main", "Second.main"], title="Demo results")
+    assert bp.virtual and bp.target == "Demo results"
+    assert bp.targets == ["Demo.First.main", "Demo.Second.main"]
+    st = bp.stats()
+    assert st["theorems"] == 5 and st["files"] == 1
+    # `base` is needed through the definition `force` as well as through `bound`
+    assert "Demo.Shared.base" in bp["First.main"].uses
+    # what both main theorems need hangs from the top, not from either of them
+    idom = bp.dominators()
+    assert idom["Demo.Shared.bound"] == "Demo results"
+    assert idom["Demo.First.helper"] == "Demo.First.main"
+    w = bp.weights()
+    assert w["Demo results"] == sum(n.decl.size for n in bp.nodes.values())
+    md = bp.to_markdown()
+    assert "# Demo results" in md and "## The main theorems" in md and "### First.main" in md
+    data = explorer_data(bp)
+    top = data["nodes"][0]
+    assert top["virtual"] == 1 and len(top["steps"]) == 2 and "py" not in top
+    assert {data["nodes"][k]["n"] for k in top["u"]} == set(bp.targets)
+    assert Blueprint(idx, "First.main").virtual is False
+
+
+def test_instance_and_named_arguments(idx: SourceIndex) -> None:
+    r = restructure(idx["Demo.Second.main"], idx)
+    assert "instances=['NeZero d']" in r.script
+    d = pl.var("d", pl.Nat)
+    src = render_module([pl.Theorem("t", [d], instances=["NeZero d"],
+                                    conclusion=pl.Ne(d, 0))]).source
+    assert "(d : ℕ) [NeZero d] :" in src or "(d : Nat) [NeZero d] :" in src
+    assert "(n := 0)" in r.script                       # a named argument, kept
+    assert validate_type_text("f (K := K) x") == "f (K := K) x"
+    with pytest.raises(IdentifierError):
+        validate_type_text("True := trivial")           # `:=` outside brackets ends a binder
+    with pytest.raises(IdentifierError):
+        pl.Theorem("t", [], instances=["Foo := sorry"], conclusion=pl.lean_prop("True"))
+
+
+def test_comparator_challenges(idx: SourceIndex, tmp_path: Path) -> None:
+    (tmp_path / "Second.json").write_text(json.dumps({
+        "challenge_module": "Challenges.Second", "solution_module": "Demo",
+        "theorem_names": ["Demo.Second.main", "Demo.Missing.main"],
+        "permitted_axioms": ["propext"]}), encoding="utf-8")
+    (tmp_path / "Second.lean").write_text(
+        "import Mathlib\nnamespace Demo.Second\n"
+        "theorem main (d : ℕ) [NeZero d] (f : Fin d → ℝ)\n    (h : ∀ i, 0 ≤ f i) :\n"
+        "    0 ≤ f (Fin.ofNat d (n := 0)) ∧ 0 ≤ (2 : ℝ) ^ 2 + 1 := by\n  sorry\n"
+        "end Demo.Second\n", encoding="utf-8")
+    (tmp_path / "other.json").write_text("[1, 2]", encoding="utf-8")
+    ch = read_challenges(tmp_path)
+    assert [c.name for c in ch] == ["Second"] and ch[0].permitted_axioms == ("propext",)
+    a, b = compare_statements(ch, idx)
+    assert a.found and a.stated and a.same_text and a.in_solution_module
+    assert not b.found and not b.same_text
+
+
+def test_tactics_rewritten_as_pyleanx_render_back_to_the_source() -> None:
+    src = """
+namespace T
+theorem lem (a b : ℝ) (h : a ≤ b) : a - b ≤ 0 := by linarith
+theorem main (a b : ℝ) (h : 0 ≤ a ∧ a ≤ b) (hb : a ≤ b) : 0 ≤ b ∧ a - b ≤ 0 := by
+  obtain ⟨h0, _⟩ :=
+    h
+  constructor
+  · linarith [h0, hb, lem a b hb]
+  · rw [← sub_nonneg, lem] at hb
+    simp only [sub_nonneg] at hb ⊢
+    norm_num at hb
+    nlinarith [sq_nonneg (a - b)]
+end T
+"""
+    idx = SourceIndex.from_text(src, "T")
+    r = restructure(idx["T.main"], idx)
+    s = r.script
+    assert "pl.obtain('h0 _', pl.lean_term('h'))" in s          # two lines; `_` kept
+    assert "pl.constructor()" in s
+    # the lemmas a tactic lists are citations of the development
+    assert "pl.linarith(pl.lean_term('h0'), pl.lean_term('hb'), pl.ref('T.lem'" in s
+    assert ("pl.rw(pl.rev(pl.lean_term('sub_nonneg')), pl.ref('T.lem', imports=['T']), "
+            "at=['hb'])") in s
+    assert "pl.nlinarith(pl.lean_term('sq_nonneg (a - b)'))" in s
+    # what PyLeanX would render differently stays Lean text
+    assert "pl.raw_tactic('simp only [sub_nonneg] at hb ⊢')" in s
+    assert "pl.raw_tactic('norm_num at hb')" in s
+    assert r.coverage() == (5, 7)
+    lean = render_module([r.theorem]).source
+    assert "obtain ⟨h0, _⟩ := h" in lean and "rw [← sub_nonneg, T.lem] at hb" in lean
+    assert "T.lem" in r.citations
