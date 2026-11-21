@@ -164,12 +164,12 @@ noncomputable def PyLeanX.Hilbert.hilbert
 _LP = "Mathlib.MeasureTheory.Function.LpSpace.Basic"
 plancherel = lemma("MeasureTheory.Lp.norm_fourier_eq", "Mathlib.Analysis.Fourier.LpSpace",
                    label="Plancherel: ‖𝓕F‖₂ = ‖F‖₂")
-fourier_inv_fourier = lemma("fourierInv_fourier_eq", "Mathlib.Analysis.Fourier.LpSpace",
-                            label="𝓕⁻(𝓕F) = F")
-fourier_fourier_inv = lemma("fourier_fourierInv_eq", "Mathlib.Analysis.Fourier.LpSpace",
-                            label="𝓕(𝓕⁻F) = F")
-fourier_inv_neg = lemma("fourierInv_neg", "Mathlib.Analysis.Fourier.LpSpace",
-                        label="𝓕⁻(−F) = −𝓕⁻F")
+fourier_inv_fourier = lemma("FourierPair.fourierInv_fourier_eq",
+                            "Mathlib.Analysis.Fourier.LpSpace", label="𝓕⁻(𝓕F) = F")
+fourier_fourier_inv = lemma("FourierInvPair.fourier_fourierInv_eq",
+                            "Mathlib.Analysis.Fourier.LpSpace", label="𝓕(𝓕⁻F) = F")
+fourier_inv_neg = lemma("FourierTransform.fourierInv_neg",
+                        "Mathlib.Analysis.Fourier.LpSpace", label="𝓕⁻(−F) = −𝓕⁻F")
 coe_to_lp = lemma("MeasureTheory.MemLp.coeFn_toLp", _LP,
                   label="the L² class of a function agrees with it a.e.")
 coe_neg = lemma("MeasureTheory.Lp.coeFn_neg", _LP, label="(−F)(ξ) = −F(ξ) a.e.")

@@ -14,7 +14,8 @@ checked the proof and the axiom audit passed.
 
 ```python
 import pyleanx as pl
-import pyleanx.certifiers          # registers them; pyleanx.certifiers.disable() removes them
+import pyleanx.certifiers          # registers them on first import
+pyleanx.certifiers.enable()        # (again, if pyleanx.certifiers.disable() removed them)
 
 a, b, c = pl.symbols("a b c", pl.Real)
 amgm = pl.Theorem(

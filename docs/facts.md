@@ -446,9 +446,9 @@ that cites it and re-checked by Lean each time).
 | Cite as | Label | Lean | Source |
 |---|---|---|---|
 | `hil.plancherel` | Plancherel: ‖𝓕F‖₂ = ‖F‖₂ | `MeasureTheory.Lp.norm_fourier_eq` | Mathlib |
-| `hil.fourier_inv_fourier` | 𝓕⁻(𝓕F) = F | `fourierInv_fourier_eq` | Mathlib |
-| `hil.fourier_fourier_inv` | 𝓕(𝓕⁻F) = F | `fourier_fourierInv_eq` | Mathlib |
-| `hil.fourier_inv_neg` | 𝓕⁻(−F) = −𝓕⁻F | `fourierInv_neg` | Mathlib |
+| `hil.fourier_inv_fourier` | 𝓕⁻(𝓕F) = F | `FourierPair.fourierInv_fourier_eq` | Mathlib |
+| `hil.fourier_fourier_inv` | 𝓕(𝓕⁻F) = F | `FourierInvPair.fourier_fourierInv_eq` | Mathlib |
+| `hil.fourier_inv_neg` | 𝓕⁻(−F) = −𝓕⁻F | `FourierTransform.fourierInv_neg` | Mathlib |
 | `hil.coe_to_lp` | the L² class of a function agrees with it a.e. | `MeasureTheory.MemLp.coeFn_toLp` | Mathlib |
 | `hil.coe_neg` | (−F)(ξ) = −F(ξ) a.e. | `MeasureTheory.Lp.coeFn_neg` | Mathlib |
 | `hil.lp_ext` | L² elements equal a.e. are equal | `MeasureTheory.Lp.ext` | Mathlib |
