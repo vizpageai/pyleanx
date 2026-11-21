@@ -123,6 +123,14 @@ rewrite is a new theorem, so check it: `rw.verify()` runs Lean on it, and
 `rw.theorem.same_statement_as(...)` asks Lean whether it states the same proposition as
 the original declaration.
 
+## Where it sits in the paper
+
+When the proof formalises a paper, `Paper.from_tex("main.tex")` splits the paper's LaTeX
+into its statements and labelled equations, and `p.connections(paper)` lists the passages
+that share the most informative words with the proof (its name above all). These are
+suggestions for the reader, with the shared words shown; nothing checks that a passage and
+a Lean theorem say the same thing.
+
 ## Library proofs and big files
 
 * `pl.read_proof("Real.add_pow_le_pow_mul_pow_of_sq_le_sq")` reads a Mathlib proof through
@@ -139,5 +147,6 @@ From the command line:
 pyleanx read Paper.lean --theorem key_lemma --level outline
 pyleanx read Paper.lean --markdown > key_lemmas.md
 pyleanx read Paper.lean --rewrite natural
+pyleanx read Paper.lean --paper paper/main.tex     # suggested passages of the paper
 pyleanx explain Real.sin_sq_add_cos_sq --prose detail
 ```

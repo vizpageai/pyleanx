@@ -15,6 +15,15 @@ against the pinned Lean. The extension interface is **beta** (see
 [docs/stability.md](docs/stability.md)): domain packages will be added on top of it.
 
 ### Added
+- **Reading Lean proofs** (`pyleanx.reading`; `pl.read_lean`, `pl.read_proof`,
+  `pyleanx read FILE.lean`, `pyleanx explain NAME --prose`): any Lean proof read back as
+  mathematics: each step classified by its effect on the goals and said in words with its
+  line, the derivation graph, automation steps explained by certificates that Lean replays
+  on the step's proof state (and `simp?` for simp), a markdown page with the library facts
+  used, a rewrite as a PyLeanX written proof, suggested passages of a paper
+  (`--paper main.tex`), and `imports="minimal"` for files that import all of Mathlib.
+  `pl.lean_term` / `pl.lean_prop`: Lean text as a term or proposition.
+  [Tutorial](docs/tutorials/reading.md).
 - **Certifiers** (`pyleanx.justify.register_certifier`): a step's statement and the
   statements in its scope go to Python, which may search for a *certificate* (tactic text
   Lean only checks); certificates are tried before the rules and are never trusted.

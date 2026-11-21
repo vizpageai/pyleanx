@@ -581,8 +581,13 @@ def cmd_read(args: argparse.Namespace) -> int:
                 print(rewrite(p, mode=args.rewrite).script)
             except ValueError as exc:
                 print(f"# {p.name}: not rewritten ({exc})")
-        elif args.markdown:
-            print(p.to_markdown(level=args.level))
+        elif args.markdown or args.paper:
+            paper = None
+            if args.paper:
+                from .reading.paper import Paper
+
+                paper = Paper.from_tex(Path(args.paper))
+            print(p.to_markdown(level=args.level, paper=paper))
         else:
             print(p.prose(level=args.level, lean=args.lean))
         print()
@@ -776,6 +781,8 @@ def build_parser() -> argparse.ArgumentParser:
     s.add_argument("--markdown", action="store_true", help="a page per theorem")
     s.add_argument("--rewrite", choices=["faithful", "natural"],
                    help="print a PyLeanX written proof (a Python script) for each theorem")
+    s.add_argument("--paper", help="the paper's main .tex: suggest the passages each "
+                                   "theorem corresponds to (by shared vocabulary)")
     s.add_argument("--minimal-imports", action="store_true",
                    help="import only the Mathlib modules the file needs (not all of Mathlib)")
     s.add_argument("--no-automation", action="store_true",

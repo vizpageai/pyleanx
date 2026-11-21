@@ -243,7 +243,11 @@ def rewrite(p: LeanProof, *, mode: str = "faithful", imports: tuple[str, ...] | 
                          "conclusion")
     hyp_src = ", ".join(f"{n!r}: {stmt(e)}" for n, e in assumptions)
     short = p.name.split(".")[-1]
-    imps = list(dict.fromkeys(imports))
+    if not imports:     # the source's own imports (or those it was read with)
+        used = (p.evidence.get("imports") or {}).get("used") if isinstance(
+            p.evidence.get("imports"), dict) else None
+        imports = used or p.evidence.get("file_imports") or ()
+    imps = [m for m in dict.fromkeys(imports) if m != "Mathlib" or len(imports) == 1]
     lines += ["", "theorem = pl.Theorem(", f"    {short!r}, [{', '.join(variables)}],",
               f"    assumptions={{{hyp_src}}},", f"    conclusion={stmt(conclusion)},",
               *([f"    imports={imps!r},"] if imps else []),

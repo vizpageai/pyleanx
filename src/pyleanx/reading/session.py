@@ -181,6 +181,10 @@ def read_lean(source: str | Path, theorem: str | None = None, *, project: object
                         for s, u in zip(rec["steps"], lem["steps"], strict=True):
                             s["uses"] = u
                         rec["lemmas"] = lem.get("lemmas", [])
+                        docs = _docstrings(repl, env, [d["name"] for d in rec["lemmas"]
+                                                       if d.get("kind") == "theorem"], limit)
+                        for d in rec["lemmas"]:
+                            d["doc"] = docs.get(d["name"], "")
                     if automation:
                         from .automation import explain_steps
 
@@ -192,13 +196,49 @@ def read_lean(source: str | Path, theorem: str | None = None, *, project: object
             shutil.rmtree(work, ignore_errors=True)
         cache.parent.mkdir(parents=True, exist_ok=True)
         cache.write_text(json.dumps(raw, ensure_ascii=False), encoding="utf-8")
+    file_imports = [ln.split()[1] for ln in text.splitlines()
+                    if ln.startswith("import ") and len(ln.split()) > 1]
     proofs = {t["name"]: from_record(t, raw.get("file", ""), proj) for t in raw["theorems"]}
+    for p in proofs.values():
+        p.evidence["file_imports"] = file_imports
     if theorem is not None:
         return next(iter(proofs.values()))
     return proofs
 
 
 READ_VERSION = "1"
+
+_DOCS = r"""open Lean in
+#eval show MetaM Unit from do
+  let env ← getEnv
+  let names : Array String := @@NAMES@@
+  let mut out : Array Json := #[]
+  for n in names do
+    let d ← findDocString? env n.toName
+    out := out.push (Json.mkObj [("name", toJson n), ("doc", toJson (d.getD ""))])
+  IO.println (Json.compress (Json.arr out))
+"""
+
+
+def _docstrings(repl: Any, env: Any, names: list[str], limit: float) -> dict[str, str]:
+    """Lean name -> its docstring (Mathlib's own words for a lemma), where it has one."""
+    from ..explain import _lean_str
+
+    if not names:
+        return {}
+    cmd = _DOCS.replace("@@NAMES@@", "#[" + ", ".join(_lean_str(n) for n in names) + "]")
+    try:
+        r = repl._run(repl._li.Command(cmd=cmd, env=env), limit)
+    except Exception:  # noqa: BLE001 - docstrings are a convenience
+        return {}
+    for m in getattr(r, "messages", None) or []:
+        data = str(getattr(m, "data", "")).strip()
+        if data.startswith("["):
+            try:
+                return {d["name"]: d["doc"] for d in json.loads(data) if d.get("doc")}
+            except (ValueError, KeyError, TypeError):
+                return {}
+    return {}
 
 
 def _read_with_imports(source: str | Path, theorem: str | None, *, project: object,
@@ -283,7 +323,8 @@ def from_record(rec: dict[str, Any], file: str = "", project: Any = None) -> Lea
         {"package": "Lean source", "axioms": axioms, "errors": rec.get("errors", [])[:5],
          "reason": reason},
         {d["name"]: LemmaUse(d["name"], d.get("type", ""), d.get("kind", ""),
-                             d.get("module", "")) for d in rec.get("lemmas", [])},
+                             d.get("module", ""), doc=d.get("doc", ""))
+         for d in rec.get("lemmas", [])},
         file, rec.get("first_line", 0),
         {int(k): v for k, v in (rec.get("explanations") or {}).items()})
     connect(p)

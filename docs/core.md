@@ -152,6 +152,34 @@ falls from 22.8 to 7.7 (×10⁶) heartbeats; it rises on one (`√x + 1 > 0`, wh
 `Classical.choice`, `Quot.sound`. `tests/integration/test_certifiers_lean.py` checks a
 selection through `verify()` (axiom audit included) in CI.
 
+## Reading Lean proofs
+
+The other direction: a proof written in Lean, read back as mathematics
+([tutorial](tutorials/reading.md)). `pl.read_lean(file_or_text)` elaborates the source
+once in the pinned Lean REPL, and for each theorem records every tactic with the goals
+before and after it, the constants it used and its proof state; then Lean reports the
+statement, the statements of the lemmas used and `#print axioms`. From that record:
+
+| piece | module | what it gives |
+|---|---|---|
+| goals | `reading.goals` | Lean's goal display parsed: case, hypotheses (with `let` values), target |
+| steps | `reading.steps` | each tactic by its effect on the goals: assume, have, obtain, define, rewrite, reduce, split, witness, contradiction, close; the facts it cites; for `first | …` the alternative that worked |
+| words | `reading.proof` | `LeanProof.prose(level=…)`, a markdown page, the derivation graph (`Derivation`, as for PyLeanX proofs), the library facts used with their PyLeanX catalog names |
+| why | `reading.automation` | `linarith`/`nlinarith`/`positivity` steps explained by a certificate from the [certifiers](#certificates-search-in-python-checking-in-lean), **replayed by Lean on the step's proof state**; `simp` by Lean's own `simp?` on that state |
+| terms | `reading.terms` | Lean statements as PyLeanX expressions; parts PyLeanX has no vocabulary for stay Lean text (`pl.lean_term`, `pl.lean_prop`: validated, elaborated by Lean) |
+| rewrite | `reading.rewrite` | a Lean proof as a PyLeanX written proof script (faithful: each claim keeps its tactics; natural: the gap filler), checked by `verify()` |
+| paper | `reading.paper` | the passages of a paper (its LaTeX) a theorem most likely corresponds to, by shared vocabulary: suggestions, labelled as such |
+| imports | `reading.imports` | `imports="minimal"`: the Mathlib modules a file needs instead of `import Mathlib`, recorded in the evidence |
+
+A reading is `exact` when Lean accepted the source without errors in that theorem and its
+axioms pass the policy. Every sentence comes from Lean's record of one step and names its
+line; nothing is paraphrased beyond what the step does, and nothing a certifier proposes is
+shown unless Lean accepted it on that step.
+
+**Tested on openai/math** (the relativistic Vlasov–Maxwell development, revision
+`4eaee87`): files that `import Mathlib` were read with minimal imports. See the
+[roadmap](roadmap.md) entry of 2026-11-21 for the numbers.
+
 ## Constraints from Lean's mechanism
 
 * **Python never elaborates.** Implicit arguments, type-class instances, coercions and

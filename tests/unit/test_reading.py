@@ -202,3 +202,39 @@ def test_cli_read_is_registered():
 
     args = build_parser().parse_args(["read", "F.lean", "--theorem", "t", "--level", "outline"])
     assert args.func.__name__ == "cmd_read" and args.level == "outline"
+
+
+# --- paper connections ----------------------------------------------------------------
+
+def test_paper_blocks_and_suggested_connections(tmp_path):
+    from pyleanx.reading.paper import Paper
+
+    (tmp_path / "sections").mkdir()
+    (tmp_path / "main.tex").write_text(
+        r"""\begin{document}
+\input{sections/one}
+\end{document}
+""", encoding="utf-8")
+    (tmp_path / "sections" / "one.tex").write_text(r"""\section{Energy}
+\begin{lemma}[Gronwall bound]\label{l:gr}
+A tame Volterra majorant exists. % a comment
+\end{lemma}
+
+We record the estimate
+\begin{equation}\label{eq:tame}
+Y\le C\int Y
+\end{equation}
+which is tame.
+
+\section{Other}
+\begin{lemma}\label{l:o}
+Unrelated cutoff statement about angles.
+\end{lemma}
+""", encoding="utf-8")
+    paper = Paper.from_tex(tmp_path / "main.tex")
+    assert {(b.kind, b.label) for b in paper.blocks} == {
+        ("lemma", "l:gr"), ("equation", "eq:tame"), ("lemma", "l:o")}
+    found = paper.connect("exists_tame_volterra_majorant")
+    assert found[0].block.label == "l:gr" and "volterra" in found[0].shared
+    assert found[0].block.where == "Energy: lemma (l:gr)"
+    assert all(c.block.label != "l:o" for c in found)

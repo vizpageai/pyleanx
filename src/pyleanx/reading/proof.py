@@ -225,8 +225,27 @@ class LeanProof:
             "lemmas": {k: vars(v) for k, v in self.lemmas.items()},
         }
 
-    def to_markdown(self, *, level: str = "detail") -> str:
-        """A page: the statement, the proof in words, each step's Lean text and goal."""
+    def connections(self, paper: Any, top: int = 3) -> list[Any]:
+        """Passages of a paper (:class:`pyleanx.reading.paper.Paper`) that share the most
+        informative vocabulary with this proof: suggestions for a reader, not checked."""
+        return list(paper.connect(self, top=top))
+
+    def to_markdown(self, *, level: str = "detail", paper: Any = None) -> str:
+        """A page: the statement, the proof in words, each step's Lean text and goal (and,
+        with ``paper``, the passages of the paper it most likely corresponds to)."""
+        page = self._markdown(level)
+        if paper is None:
+            return page
+        found = self.connections(paper)
+        lines = ["", "## In the paper (suggested by shared vocabulary, not checked)", ""]
+        if not found:
+            lines.append("No passage shares enough vocabulary with this proof.")
+        for c in found:
+            lines.append(f"- **{c.block.where}** {c.block.title} (score {c.score}; shared: "
+                         f"{', '.join(c.shared)})  \n  {c.block.excerpt(300)}")
+        return page + "\n" + "\n".join(lines)
+
+    def _markdown(self, level: str) -> str:
         out = [f"# `{self.name}`", ""]
         if self.file:
             out.append(f"*{self.file}*, line {self.first_line}" +
@@ -247,7 +266,11 @@ class LeanProof:
                 st = f": `{' '.join(info.statement.split())[:160]}`" if info and info.statement \
                     else ""
                 py = f" (PyLeanX `{info.pyleanx}`: {info.label})" if info and info.pyleanx else ""
-                out.append(f"- `{u}`{st}{py}")
+                doc = ""
+                if info and info.doc:
+                    first = " ".join(info.doc.split()).split(". ")[0].rstrip(".")
+                    doc = f"  \n  {first[:200]}."
+                out.append(f"- `{u}`{st}{py}{doc}")
         return "\n".join(out)
 
 
