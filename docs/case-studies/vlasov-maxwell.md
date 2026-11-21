@@ -87,3 +87,51 @@ would lose the proof engineering. The useful integration is the other direction:
    `fun`, and named definitions are the first three.
 
 These are recorded on the [roadmap](../roadmap.md).
+
+## Reading the proofs (2026-11-21)
+
+With [`pyleanx.reading`](../tutorials/reading.md), PyLeanX reads OAI's own proofs back as
+mathematics. Seven files of the development at revision `4eaee87`, chosen because they depend
+on no other OAI file (`Retarded/VolterraMajorant`, `Regularity/LogSingularBound`,
+`Regularity/TameDerivative`, `Geometry/DensitySecondMoment`, `Maxwell/Variational`,
+`Population/DyadicCut`, `Regularity/SmoothIntegral`), were read with
+`pl.read_lean(path, imports="minimal")`: every file starts with `import Mathlib`, which does
+not load on the 16 GB test laptop, so each was elaborated with only the Mathlib modules it
+uses (25–61 modules, found in the Mathlib index; 94–148 s per file). The proofs are OAI's,
+unchanged.
+
+| measure | result |
+|---|---|
+| theorems read | 71 |
+| exact (Lean accepted the proof, axioms `propext`, `Classical.choice`, `Quot.sound`) | 70 (the other: a namespace the minimal imports missed, since fixed) |
+| steps classified by their effect on the goals | 842 of 855 (the rest are `simpa … using` shown as Lean text) |
+| automation steps (`linarith`, `nlinarith`, `positivity`, `simp`) explained by a certificate or `simp?` that Lean replayed on the step | 51 of 72 |
+| proofs rewritable as PyLeanX written-proof scripts | 55 of 71 |
+
+An excerpt of `exists_tame_volterra_majorant` read back (`p.prose()`):
+
+```text
+  3. We have hell : 0 ≤ ell:   [line 16]
+    3.1. By `dsimp`, it remains to show 0 ≤ 2 · C · (F + 2) + 1.
+    3.2. This holds by positivity (`positivity`); the certificate, found by PyLeanX
+         (inequality) and replayed by Lean on this step:
+         `linear_combination 4 * hC + 2 * (mul_nonneg (sub_nonneg.mpr hC) (sub_nonneg.mpr hF))`.
+  …
+    10.3. We have hsecond : (F + 2) · (1 + H u) ≤ 2 · (F + 2) · H u, by nonlinear arithmetic
+          (`nlinarith`); the certificate … replayed by Lean on this step:
+          `linear_combination 2 * h1 + (mul_nonneg (sub_nonneg.mpr hF) (sub_nonneg.mpr h1))`.
+  …
+  16. This holds by linear arithmetic (`linarith`); the certificate …: `linear_combination hi`.
+∎  (Lean checked this proof: axioms propext, Classical.choice, Quot.sound)
+```
+
+**Connection to the paper.** The paper's LaTeX is in the same repository. Split into its
+160 statements and labelled equations, it suggests for this lemma, first, equation
+`cont:tame` of "Classical uniqueness and local Sobolev solutions": the Gronwall step that
+bounds `Y_k(t) ≤ Y_k(0) + C∫…`, which the Lean lemma supplies as an explicit continuous,
+monotone majorant. (A suggestion by shared vocabulary, labelled as such: nothing checks that
+a passage and a Lean theorem state the same thing.)
+
+Not done in this run (stopped for low memory): a fresh read of the other six files with the
+later improvements of the term reader, and the check of the 55 rewrites inside their source
+files (`pyleanx.reading.rewrite.check_in_context`).

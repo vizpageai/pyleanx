@@ -314,4 +314,86 @@ def rewrite(p: LeanProof, *, mode: str = "faithful", imports: tuple[str, ...] | 
     return Rewrite(p, script, mode, notes, ns["theorem"], tuple(imps))
 
 
-__all__ = ["Rewrite", "rewrite"]
+@dataclass(frozen=True)
+class ContextCheck:
+    """A rewrite checked by Lean inside its source file (see :func:`check_in_context`)."""
+
+    name: str                 # the rewrite's name in the file
+    ok: bool                  # no errors in the rewrite, and axioms within the policy
+    errors: tuple[str, ...]
+    axioms: tuple[str, ...] | None
+
+
+def check_in_context(rewrites: list[Rewrite], source: str | Any, *, project: object = None,
+                     imports: list[str] | None = None, timeout: float | None = None,
+                     suffix: str = "_pyleanx") -> list[ContextCheck]:
+    """Check rewrites of theorems of ``source`` (a Lean file or its text) where they can
+    use everything the file defines: each rewritten theorem is rendered by PyLeanX, renamed
+    ``<name><suffix>``, and appended to the file inside the theorem's namespaces and the
+    file's ``open``s; Lean elaborates the result once and reports errors and ``#print
+    axioms`` for each rewrite. ``imports`` replaces the file's imports (e.g. the minimal
+    list a reading used)."""
+    from pathlib import Path
+
+    from ..backend.audit import parse_axiom_report
+    from ..backend.leaninteract import LeanRepl
+    from ..project import find_project
+    from ..render.lean import render_module
+    from .imports import _opens, with_imports
+
+    proj = find_project(project)  # type: ignore[arg-type]
+    text = Path(source).read_text(encoding="utf-8") if isinstance(source, Path) or (
+        "\n" not in str(source) and str(source).endswith(".lean")) else str(source)
+    if imports is not None:
+        text = with_imports(text, imports)
+    opens = [o for o in _opens(text)]
+    blocks: list[str] = []
+    names: list[str] = []
+    for rw in rewrites:
+        full = rw.source.name
+        ns, short = (full.rsplit(".", 1) if "." in full else ("", full))
+        src = render_module([rw.theorem], audit=False).source
+        start = src.index(f"theorem {rw.theorem.name}")
+        body = src[start:].replace(f"theorem {rw.theorem.name}",
+                                   f"theorem {short}{suffix}", 1).rstrip()
+        prefix = [f"namespace {part}" for part in ns.split(".")] if ns else []
+        suffix_lines = [f"end {part}" for part in reversed(ns.split("."))] if ns else []
+        opened = [f"open {o}" for o in opens if not ns.startswith(o)]
+        blocks.append("\n".join([*prefix, "noncomputable section", *opened, body, "end",
+                                 *suffix_lines]))
+        names.append(f"{ns}.{short}{suffix}" if ns else f"{short}{suffix}")
+    combined = text.rstrip() + "\n\n" + "\n\n".join(blocks) + "\n"
+    first_new = len(text.rstrip().splitlines()) + 1
+    work = Path(proj.path) / ".pyleanx" / "build" / "rewrite_check"
+    work.mkdir(parents=True, exist_ok=True)
+    path = work / "PyLeanXRewriteCheck.lean"
+    path.write_text(combined, encoding="utf-8", newline="\n")
+    limit = timeout or max(proj.timeout, 3600)
+    repl = LeanRepl(proj)
+    li = repl._li
+    out: list[ContextCheck] = []
+    try:
+        r = repl._run(li.FileCommand(path=str(path.resolve())), limit)
+        msgs = list(getattr(r, "messages", None) or [])
+        lines = combined.splitlines()
+        starts = [i + 1 for i, ln in enumerate(lines) if i + 1 >= first_new and
+                  any(ln.startswith(f"theorem {n.split('.')[-1]}") for n in names)]
+        starts.append(len(lines) + 1)
+        for k, name in enumerate(names):
+            lo, hi = starts[k], starts[k + 1]
+            errs = tuple(m.data for m in msgs if m.severity == "error" and m.start_pos
+                         and lo <= m.start_pos.line < hi)
+            axioms = None
+            if getattr(r, "env", None) is not None:
+                ax = repl._run(li.Command(cmd=f"#print axioms {name}", env=r.env), limit)
+                reps = [rep for m in getattr(ax, "messages", None) or []
+                        if (rep := parse_axiom_report(m.data)) is not None]
+                axioms = tuple(reps[0].axioms) if reps else None
+            problems = list(proj.policy.check(axioms)) if axioms is not None else ["no audit"]
+            out.append(ContextCheck(name, not errs and not problems, errs, axioms))
+    finally:
+        repl.close()
+    return out
+
+
+__all__ = ["ContextCheck", "Rewrite", "check_in_context", "rewrite"]

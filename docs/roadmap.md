@@ -226,6 +226,28 @@ explained; to investigate on an idle machine before claiming batch speedups).
 - [ ] Benchmark re-run with the upgraded baseline proposer.
 - Unit tests: 248 passed; ruff and mypy clean.
 
+### Reading Lean proofs (2026-11-21)
+- `pyleanx.reading` (core): `pl.read_lean`, `pl.read_proof`, `pyleanx read`; steps
+  classified by their effect on the goals; prose at three levels with source lines; the
+  derivation graph; automation explained by certificates Lean replays on the step's proof
+  state (`simp?` for simp); a page with the library facts used (PyLeanX names, Mathlib
+  docstrings); rewrites as PyLeanX scripts (type parameters, `pl.lean_term`/`pl.lean_prop`,
+  `pl.Type(..., depends_on=…)`); suggested paper passages; `imports="minimal"`.
+- **Tested on openai/math** (Vlasov–Maxwell, rev `4eaee87`; see the
+  [case study](case-studies/vlasov-maxwell.md#reading-the-proofs-2026-11-21)): 71 theorems in
+  7 files, 70 exact, 842/855 steps classified, 51/72 automation steps explained by replayed
+  certificates, 55/71 rewritable.
+- Unit tests `tests/unit/test_reading.py` (fixtures recorded from Lean);
+  `tests/integration/test_reading_lean.py` (written; **not run locally**: memory).
+- **Not run (low memory, the run was stopped by Claude Code)**: the fresh re-read of six OAI
+  files with the later term-reader fixes (only `VolterraMajorant` finished: 11 automation
+  steps explained); `check_in_context` of the 55 rewrites; the local Lean re-check of
+  `hilbert_isometry` / `hilbert_square` after their Fourier names were qualified (commit
+  fbe7a5a; CI's examples job checks them).
+- Known limits: `simpa … using` steps stay Lean text; rewrites group binders by sort, so a
+  rewrite can state the theorem with its variables in another order (equivalent, but not
+  identical for `same_statement_as`); full `import Mathlib` does not load on 16 GB.
+
 ### Release preparation: 0.2.0, the core (2026-11-20)
 - **CI on `011ccd4`** (all certifier work): every job green except `lint + types`: build +
   clean install, unit tests on Linux/macOS/Windows × Python 3.11–3.13, Lean integration
