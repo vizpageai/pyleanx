@@ -29,13 +29,36 @@ _TOKEN = re.compile(r"""
            [^\s⁻≤≥≠↔→∧∨¬∣∈∉⊆+*/^%<>=(),:|‖↑√∀∃⟨⟩\[\]{}·•∘]*)
   | (?P<sp>\s+)
 """, re.X)
-_BINDERS = ("∫", "∑", "∏", "⨆", "⨅", "fun", "λ", "∀", "∃", "∃!")
+_BINDERS = ("∫", "∫⁻", "∑", "∑'", "∏", "∏'", "⨆", "⨅", "fun", "λ", "∀", "∃", "∃!")
 _RELATIONS_AND_LOGIC = ("=", "≠", "<", ">", "≤", "≥", "∈", "∉", "⊆", "∣", "∧", "∨", "→", "↔")
 #: tokens that end a binder's body at depth 0 (from the notations' declared precedences)
 _BODY_STOPS: dict[str, tuple[str, ...]] = {
-    "∫": _RELATIONS_AND_LOGIC, "⨆": _RELATIONS_AND_LOGIC, "⨅": _RELATIONS_AND_LOGIC,
+    "∫": _RELATIONS_AND_LOGIC, "∫⁻": _RELATIONS_AND_LOGIC, "⨆": _RELATIONS_AND_LOGIC,
+    "⨅": _RELATIONS_AND_LOGIC,
     "∑": (*_RELATIONS_AND_LOGIC, "+", "-"), "∏": (*_RELATIONS_AND_LOGIC, "+", "-"),
+    "∑'": (*_RELATIONS_AND_LOGIC, "+", "-"), "∏'": (*_RELATIONS_AND_LOGIC, "+", "-"),
 }
+
+
+def alpha_key(text: str) -> str:
+    """``text`` with the variables bound by its leading binders renamed (``∫ (u : ℝ) in s,
+    f u`` and ``∫ (a : ℝ) in s, f a`` get the same key): equal terms up to bound names."""
+    t = " ".join(text.split())
+    names: list[str] = []
+    for m in re.finditer(r"(?:∫⁻?|∑'?|∏'?|⨆|⨅|fun|λ)\s*\(?\s*([^\s:(),]+)", t):
+        names.append(m.group(1))
+    for k, n in enumerate(dict.fromkeys(names)):
+        t = re.sub(rf"(?<![\w.']){re.escape(n)}(?![\w.'])", f"⟪{k}⟫", t)
+    return t
+
+
+#: Lean text of a term that Lean's positivity proves nonnegative (True: positive)
+_NONNEG_TEXT = (
+    (re.compile(r"^‖.*‖$"), False), (re.compile(r"^\|.*\|$"), False),
+    (re.compile(r"^(Real\.)?exp\b"), True), (re.compile(r"^(Real\.)?sqrt\b|^√"), False),
+    (re.compile(r"\.factorial$|^Nat\.factorial\b"), True),
+    (re.compile(r"^\(?\d+(\.\d+)?\)? \^ "), True),
+)
 
 
 class ParseError(Exception):
@@ -195,10 +218,12 @@ class _Parser:
         return self.power()
 
     def power(self) -> Any:
+        start = self.i
         a = self.app()
         if self.at("^"):
             self.take()
-            return ("pow", a, self.unary())
+            b = self.unary()
+            return ("pow", a, b, self.span(start, self.i))
         return a
 
     def app(self) -> Any:
@@ -324,6 +349,8 @@ class _Converter:
         self.vars: dict[tuple[str, str], Any] = {}
         #: casts of natural numbers met: proof term of 0 ≤ ↑n -> the cast atom
         self.casts: dict[str, Any] = {}
+        #: atoms positivity proves nonnegative: proof term -> (atom, strictly positive)
+        self.positives: dict[str, tuple[Any, bool]] = {}
 
     def cast_atom(self, name: str, sort: str) -> Any:
         """``↑name`` in ``sort``; remembers ``0 ≤ ↑name`` when ``name`` is a natural number."""
@@ -363,11 +390,25 @@ class _Converter:
         from .. import types
         from ..expr import Var
 
-        key = (name, sort)
+        key = (alpha_key(name), sort)
         if key not in self.vars:
             shown = f"({name})" if _needs_parens(name) else name
             self.vars[key] = Var(shown, getattr(types, sort))
+            if name not in self.types:          # an atom, not a variable of the context
+                self.atom_facts(name, self.vars[key], sort)
         return self.vars[key]
+
+    def atom_facts(self, text: str, v: Any, sort: str) -> None:
+        """Remember ``0 ≤ atom`` (or ``0 < atom``) when Lean's positivity proves it from the
+        shape of the term alone (a norm, an absolute value, exp, a factorial, 2 ^ n)."""
+        t = text.strip()
+        for pat, positive in _NONNEG_TEXT:
+            if pat.search(t):
+                rel = "<" if positive else "≤"
+                shown = f"({t})" if _needs_parens(t) else t
+                proof = f"(show (0 : {_LEAN[sort]}) {rel} {shown} by positivity)"
+                self.positives[proof] = (v, positive)
+                return
 
     def term(self, node: Any, sort: str) -> Any:
         from .. import types
@@ -406,6 +447,8 @@ class _Converter:
             b = node[2]
             if b[0] == "num" and b[1].denominator == 1:
                 return self.term(node[1], sort) ** int(b[1])
+            if len(node) > 3:                   # x ^ n, x ^ (i + 1): an atom
+                return self.var(node[3], sort)
             raise ParseError("power with a non-numeral exponent")
         if k == "bin":
             a, b = self.term(node[2], sort), self.term(node[3], sort)
@@ -474,6 +517,9 @@ def statements(goal: GoalState) -> tuple[Any, list[tuple[str, Any]]]:
 
     for proof, atom in conv.casts.items():
         hyps.append((proof, _compare("le", Lit(Fraction(0), atom.sort), atom)))
+    for proof, (atom, positive) in conv.positives.items():
+        hyps.append((proof, _compare("lt" if positive else "le", Lit(Fraction(0), atom.sort),
+                                     atom)))
     return target, hyps
 
 
