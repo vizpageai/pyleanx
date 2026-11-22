@@ -300,6 +300,7 @@ def add_library(
     timeout: float | None = None,
     progress: Callable[[str], None] = print,
     narrow_imports: bool = False,
+    extend: bool = False,
 ) -> Library:
     """Vendor the import closure of ``roots`` from ``source`` and (by default) build it.
 
@@ -309,7 +310,12 @@ def add_library(
     may have; a module that compiles with fewer imports is compiled, and its proofs checked
     by the kernel, exactly as written. The replacement is recorded per module
     (``Library.narrowed``) and is part of the library's content hash. A module that then
-    reports an unknown name gets the module defining it, and is compiled again."""
+    reports an unknown name gets the module defining it, and is compiled again.
+
+    ``extend``: add ``roots`` to the library ``name`` that is already vendored from the
+    same source and revision. Its modules keep their vendored text (and so their build);
+    only the new modules are fetched. Lean finds every module of one top-level namespace
+    in a single directory, so two results of one repository belong in one library."""
     from .project import find_project
 
     proj = find_project(project)  # type: ignore[arg-type]
@@ -325,6 +331,16 @@ def add_library(
     cache = Path(os.environ.get("PYLEANX_HOME", Path.home() / ".pyleanx")) / "sources"
     progress(f"fetching {source}{' @ ' + rev if rev else ''} …")
     src = _Source(source, rev, cache)
+    known = next((x for x in _load(proj.path) if x.name == name), None)
+    if extend:
+        if known is None:
+            raise LibraryError(f"no library named {name!r} to extend (see `pyleanx libs`)")
+        if (known.source, known.rev, known.subdir) != (source, src.rev, subdir):
+            raise LibraryError(
+                f"library {name!r} was vendored from {known.source} @ {known.rev[:12] or 'local'}"
+                f" ({known.subdir or '.'}); extend it from the same source, revision and subdir")
+        roots = [*known.roots, *(r for r in roots if r not in known.roots)]
+        opts = opts or known.lean_options
     _check_versions(src, subdir, proj, allow_version_mismatch, progress)
     progress(f"resolving the import closure of {', '.join(roots)} …")
     mods = _closure(src, subdir, roots, progress)
@@ -333,32 +349,62 @@ def add_library(
                   modules=order, lean_options=opts, toolchain=proj.toolchain or "",
                   mathlib_revision=proj.mathlib_revision or "",
                   added_at=time.strftime("%Y-%m-%dT%H:%M:%SZ", time.gmtime()))
+    others = [x for x in _load(proj.path) if x.name != name]
+    clash = {m for x in others for m in x.modules} & set(lib.modules)
+    if clash:
+        raise LibraryError(f"modules already provided by another library: {sorted(clash)[:5]}")
+    tops = {m.split(".")[0] for m in lib.modules}
+    for x in others:
+        shared = sorted(tops & {m.split(".")[0] for m in x.modules})
+        if shared:
+            raise LibraryError(
+                f"library {x.name!r} already provides modules of {', '.join(shared)}; Lean "
+                "looks for all modules of one top-level namespace in one directory. Add the "
+                f"new roots to it: pyleanx add {x.name} <same source> --extend --module …")
     root = lib.root_dir(proj.path)
-    if root.exists():
-        shutil.rmtree(root / "src", ignore_errors=True)
     srcdir = lib.src_dir(proj.path)
+    kept: set[str] = set()
+    if extend and known is not None:
+        lib.added_at = known.added_at
+        for mod in known.modules:      # as vendored: the text its build was made from
+            rel = mod.replace(".", "/") + ".lean"
+            if mod in mods and (srcdir / rel).is_file():
+                mods[mod] = (srcdir / rel).read_bytes()
+                kept.add(mod)
+                if rel in known.narrowed:
+                    lib.narrowed[rel] = known.narrowed[rel]
+    elif root.exists():
+        shutil.rmtree(root / "src", ignore_errors=True)
     if narrow_imports:
         from .reading.imports import minimal_imports, with_imports
 
         progress("narrowing `import Mathlib` to the modules each file uses …")
         for mod, data in list(mods.items()):
             text = data.decode("utf-8")
-            if not re.search(r"^import Mathlib\s*$", text, re.M):
+            if mod in kept:
                 continue
             chosen = minimal_imports(text, proj)
-            mods[mod] = with_imports(text, chosen).encode("utf-8")
+            if re.search(r"^import Mathlib\s*$", text, re.M):
+                mods[mod] = with_imports(text, chosen).encode("utf-8")
+            else:
+                # no `import Mathlib` of its own: it had all of Mathlib through the modules
+                # it imports, which now bring only what they use themselves
+                own = module_imports(text)
+                chosen = [m for m in chosen if m not in own and m not in mods]
+                if not chosen:
+                    continue
+                mods[mod] = with_imports(text, [*own, *chosen]).encode("utf-8")
             lib.narrowed[mod.replace(".", "/") + ".lean"] = chosen
     for mod, data in mods.items():
         rel = mod.replace(".", "/") + ".lean"
+        if mod in kept and known is not None and rel in known.files:
+            lib.files[rel] = known.files[rel]      # the record its build stamp was made from
+            continue
         dst = srcdir / rel
         dst.parent.mkdir(parents=True, exist_ok=True)
         dst.write_bytes(data)
         lib.files[rel] = hashlib.sha256(data).hexdigest()
     _write_notice(src, subdir, lib, root)
-    others = [x for x in _load(proj.path) if x.name != name]
-    clash = {m for x in others for m in x.modules} & set(lib.modules)
-    if clash:
-        raise LibraryError(f"modules already provided by another library: {sorted(clash)[:5]}")
     _save(proj.path, [*others, lib])
     progress(f"vendored {len(order)} module(s) into {srcdir}")
     if build:
@@ -464,14 +510,14 @@ def build_library(name: str, project: object = None, *, timeout: float | None = 
         cmd = [lean, *opts, "-o", str(olean), "-i", str(outdir / (rel + ".ilean")), rel + ".lean"]
         progress(f"[{i}/{len(lib.modules)}] {mod}")
         t0 = time.monotonic()
-        for _attempt in range(4):
+        for _attempt in range(6):
             try:
                 out = subprocess.run(cmd, cwd=srcdir, env=run_env, capture_output=True,
                                      text=True, encoding="utf-8", errors="replace",
                                      timeout=timeout or max(proj.timeout, 1800), check=False)
             except subprocess.TimeoutExpired as exc:
                 raise LibraryError(f"building {mod} timed out") from exc
-            if out.returncode == 0 or rel + ".lean" not in lib.narrowed:
+            if out.returncode == 0 or not lib.narrowed:
                 break
             added = _widen(lib, rel + ".lean", srcdir, out.stdout + out.stderr, proj)
             if not added:
@@ -526,13 +572,14 @@ def _widen(lib: Library, rel: str, srcdir: Path, output: str, proj: object) -> l
         open_ns = [w for line in opens for w in line.split() if w[:1].isupper()]
         by_name = modules_for(names, index, open_ns) | namespace_modules(sorted(names), index)
         found |= by_name or modules_by_suffix(names, index)
-    added = sorted(found - set(lib.narrowed[rel]) - {"Init"})
+    had = lib.narrowed.get(rel, [])     # a module without imports of Mathlib of its own
+    added = sorted(found - set(had) - {"Init"})
     if not added:
         return []
-    lib.narrowed[rel] = sorted({*lib.narrowed[rel], *added})
+    lib.narrowed[rel] = sorted({*had, *added})
     imports = [ln.split()[1] for ln in text.splitlines() if ln.startswith("import ")]
     text = with_imports(text, sorted({*imports, *added}))
-    path.write_text(text, encoding="utf-8")
+    path.write_bytes(text.encode("utf-8"))    # the bytes hashed (no newline translation)
     lib.files[rel] = hashlib.sha256(text.encode("utf-8")).hexdigest()
     return added
 

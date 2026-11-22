@@ -417,7 +417,8 @@ def cmd_add(args: argparse.Namespace) -> int:
     lib = add_library(args.name, args.source, rev=args.rev or "", subdir=args.subdir or "",
                       roots=args.module, project=args.project, build=not args.no_build,
                       lean_options=opts, allow_version_mismatch=args.allow_version_mismatch,
-                      timeout=args.timeout, narrow_imports=args.narrow_imports)
+                      timeout=args.timeout, narrow_imports=args.narrow_imports,
+                      extend=args.extend)
     print(f"added {lib.name}: {len(lib.modules)} module(s) @ {lib.rev[:12] or 'local'}")
     return 0
 
@@ -793,6 +794,9 @@ def build_parser() -> argparse.ArgumentParser:
     s.add_argument("--allow-version-mismatch", action="store_true")
     s.add_argument("--narrow-imports", action="store_true",
                    help="replace `import Mathlib` by the Mathlib modules each file uses")
+    s.add_argument("--extend", action="store_true",
+                   help="add the --module roots to the library NAME already vendored "
+                        "from the same source and revision")
     s.add_argument("--project")
     s.add_argument("--timeout", type=float)
     s.set_defaults(func=cmd_add)

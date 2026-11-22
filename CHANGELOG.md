@@ -11,6 +11,11 @@ Explaining whole Lean developments, and connecting them to their paper and to Py
 
 ### Added
 
+- `pyleanx add NAME SOURCE --extend --module …` (`add_library(extend=True)`): add root
+  modules to a library already vendored from the same source and revision; its modules
+  keep their vendored text and their build. `add` refuses a second library that shares
+  a top-level namespace with an existing one (Lean looks for all modules of one
+  namespace in one directory).
 - Large repositories with several main theorems (tested on OpenAI's forced Navier–Stokes
   computation: 9,728 theorems in 1,006 files; `docs/case-studies/navier-stokes.md`,
   `examples/navier_stokes_explorer.py`):
@@ -97,6 +102,10 @@ Explaining whole Lean developments, and connecting them to their paper and to Py
 
 ### Fixed
 
+- Libraries with `--narrow-imports`: a module with no `import Mathlib` of its own (it had
+  Mathlib through the modules it imports) now gets the Mathlib modules it uses, and the
+  build's retry on unknown names covers it; a module whose imports were widened during
+  a build is written with the bytes that were hashed (no CRLF translation on Windows).
 - Source reading (`pyleanx.reading.source`), found on the Navier–Stokes development:
   an anonymous constructor in a term (`exact ⟨Foo.bar, baz x⟩`) was read as a pattern
   binding its names, so its citations were lost (only `⟨…⟩` after `obtain`, `rintro`,

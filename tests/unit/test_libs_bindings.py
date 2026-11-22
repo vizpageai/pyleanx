@@ -60,6 +60,33 @@ def test_add_local_library_vendors_the_import_closure(tmp_path):
     assert L.list_libraries(proj) == [] and L.libraries_hash(proj.path) == ""
 
 
+def test_extend_adds_roots_and_keeps_what_is_vendored(tmp_path):
+    proj = _project(tmp_path)
+    src = _source(tmp_path)
+    (src / "Lib" / "C.lean").write_text("import Lib.Sub.B\n\ndef c : Nat := 3\n")
+    (src / "Lib" / "D.lean").write_text("def d : Nat := 4\n")
+    quiet = {"project": proj, "build": False, "progress": lambda *_: None}
+    first = L.add_library("demo", str(src.parent), subdir="lean", roots=["Lib.A"], **quiet)
+    # Lean looks for every `Lib.*` module in one directory: no second library of `Lib`
+    with pytest.raises(L.LibraryError, match="--extend"):
+        L.add_library("more", str(src.parent), subdir="lean", roots=["Lib.D"], **quiet)
+    assert not (proj.path / ".pyleanx" / "libs" / "more").exists()
+    vendored = proj.path / ".pyleanx" / "libs" / "demo" / "src" / "Lib" / "Sub" / "B.lean"
+    vendored.write_text("import Mathlib.Data.Nat.Init\n\ndef b : Nat := 2\n")   # as built
+    lib = L.add_library("demo", str(src.parent), subdir="lean", roots=["Lib.C"], extend=True,
+                        **quiet)
+    assert lib.roots == ["Lib.A", "Lib.C"]
+    assert set(lib.modules) == {"Lib.Sub.B", "Lib.A", "Lib.C"}
+    assert "Mathlib.Data.Nat.Init" in vendored.read_text()           # kept, not fetched again
+    assert lib.files["Lib/Sub/B.lean"] == first.files["Lib/Sub/B.lean"]   # and so is its build
+    assert (vendored.parent.parent / "C.lean").exists()
+    with pytest.raises(L.LibraryError, match="same source"):
+        L.add_library("demo", str(src.parent), subdir="", roots=["Lib.C"], extend=True, **quiet)
+    with pytest.raises(L.LibraryError, match="to extend"):
+        L.add_library("none", str(src.parent), subdir="lean", roots=["Lib.C"], extend=True,
+                      **quiet)
+
+
 def test_missing_modules_and_version_mismatches_are_reported(tmp_path):
     proj = _project(tmp_path)
     src = _source(tmp_path)
