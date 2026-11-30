@@ -16,10 +16,13 @@ theorem but many. This script reads it the way one reads an unfamiliar large rep
 5. **The explorer page**: the proof graph, each theorem's dependencies, statement, proof
    in words, PyLeanX rewrite and Lean source.
 
-Nothing here runs Lean: everything is read from the source text, so it takes about a
-minute. Lean checked the development when its authors built it; this is a map of what it
-checked. (The rewritten proofs are checked by Lean in ``vlasov_maxwell_paper.py``, where
-part of that library is built; none of this one is built here.)
+Without ``--verify`` nothing here runs Lean: everything is read from the source text, so
+it takes about a minute. Lean checked the development when its authors built it; this is
+a map of what it checked. ``--verify`` has Lean check the rewrite of the theorem shown
+(``--show``), with its axiom audit; the modules of that theorem must be built first:
+
+    pyleanx add oai https://github.com/openai/math --rev <commit> --subdir lean \
+        --module OAI.MathematicalPhysics.AlternatingFlow.Main --narrow-imports
 
     git clone --filter=blob:none --sparse https://github.com/openai/math
     python examples/navier_stokes_explorer.py --oai math/lean --html ns.html
@@ -51,6 +54,10 @@ def main() -> None:
     ap.add_argument("--markdown", help="write the blueprint page here")
     ap.add_argument("--show", default="OAI.AlternatingNS.alternating",
                     help="the theorem whose rewrite is printed")
+    ap.add_argument("--verify", action="store_true",
+                    help="Lean checks the rewrite of --show (its modules must be built: "
+                         "`pyleanx add … --module <its module> --narrow-imports`)")
+    ap.add_argument("--timeout", type=float, default=3000.0, help="--verify: seconds")
     args = ap.parse_args()
     if not args.oai:
         ap.error("give --oai <checkout>/lean (or set OAI_MATH_LEAN)")
@@ -116,7 +123,18 @@ def main() -> None:
     for f in failed[:5]:
         print("   not rewritten:", f)
     print(f"\n   {args.show}, rewritten:\n")
-    print(bp.restructure(args.show).script)
+    shown = bp.restructure(args.show)
+    print(shown.script)
+    if args.verify:
+        from pyleanx.reading.structure import verify_rewrites
+
+        t0 = time.time()
+        v = verify_rewrites([shown], timeout=args.timeout)[0]
+        print(f"\n   Lean: {args.show} rewritten: verified={v.verified} ({v.status.value}); "
+              f"axioms: {', '.join(v.axioms) if v.axioms is not None else 'not audited'} "
+              f"({time.time() - t0:.0f} s)")
+        for d in v.diagnostics[:10]:
+            print("    ", d)
 
     # ---- 5. the pages
     if args.markdown:

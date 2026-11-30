@@ -191,10 +191,10 @@ def field_modules(output: str, text: str, index: dict[str, Any]) -> set[str]:
     table = index.get("names", {})
     out: set[str] = set()
     for f in fields:
-        for h in heads:
-            hit = table.get(f"{h}.{f}")
-            if hit:
-                out.add(hit[0])
+        found = {table[f"{h}.{f}"][0] for h in heads if f"{h}.{f}" in table}
+        # the field of a term that is not a hypothesis (`(ContDiff.contDiffAt hF).foo`):
+        # the few Mathlib names ending in `.foo`
+        out |= found or modules_by_suffix({f}, index)
     return out
 
 

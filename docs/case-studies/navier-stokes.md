@@ -12,10 +12,10 @@ This is the large-repository test of [explaining a Lean development](../tutorial
 It differs from the [Vlasov–Maxwell case study](vlasov-maxwell.md) in two ways that
 needed new core features: it is three times larger, and it has **no single main theorem**.
 
-Everything on this page is read from the source text. **No Lean was run on this
-development here**: none of its modules is built on the test machine, so the rewritten
-proofs below are not checked by Lean (the same rewriting is checked by Lean on the
-Vlasov–Maxwell modules and in the integration tests).
+Everything on this page except the section [Checked by Lean](#checked-by-lean) is read
+from the source text. Lean checked **one** rewritten proof here, that of the main theorem
+`OAI.AlternatingNS.alternating`, after building the 40 modules it needs; the other 9,727
+rewrites are not checked by Lean.
 
 ```console
 $ git clone --filter=blob:none --sparse https://github.com/openai/math
@@ -125,6 +125,39 @@ theorem = pl.Theorem(
         pl.exact(pl.lean_term('⟨Construction.force ν M w, Construction.velocity M w, X, …⟩'))))
 ```
 
+## Checked by Lean
+
+The rewrite above, as printed, was checked by the pinned Lean (2026-11-30):
+
+```console
+$ pyleanx add oai https://github.com/openai/math --rev 4eaee87548250b2682affda7d05d947c05554bae \
+      --subdir lean --module OAI.MathematicalPhysics.AlternatingFlow.Main --narrow-imports
+$ # (with --extend when the library `oai` already holds other modules of that commit)
+$ python examples/navier_stokes_explorer.py --oai math/lean --verify
+   Lean: OAI.AlternatingNS.alternating rewritten: verified=True (verified);
+   axioms: propext, Classical.choice, Quot.sound
+```
+
+What this establishes, and what it does not:
+
+* Lean compiled the 40 modules that `OAI.MathematicalPhysics.AlternatingFlow.Main` imports
+  (7,870 lines) from the pinned commit, each with `import Mathlib` replaced by the Mathlib
+  modules it uses and nothing else changed (`--narrow-imports`; all of Mathlib does not
+  load on the test machine). Most take about a minute; under memory pressure some took up
+  to 23 minutes.
+* The PyLeanX theorem `alternating_rewritten` has the statement of
+  `OAI.AlternatingNS.alternating` and the six top-level steps of its proof, five of them
+  PyLeanX constructs. Lean accepted it, and its axiom audit lists `propext`,
+  `Classical.choice` and `Quot.sound`: the three axioms the comparator challenge permits,
+  and no `sorryAx` anywhere below it.
+* The steps cite the development's own lemmas (`Effective.Certified.programs`,
+  `Construction.alternating_analytic`, …). Their proofs are the authors' Lean, compiled
+  above; they are not rewritten proofs.
+* The statement is still `AlternatingConclusion ν`, a definition of the development. The
+  check does not make it more readable, and it is not a comparison with the challenge
+  statement by the `comparator` tool.
+* The other four declared theorems and the eight from the cover are not built or checked.
+
 ## The explorer page
 
 `bp.to_html("ns.html", detail=400)` writes one 8 MB page in about 30 s: the outline, the
@@ -163,10 +196,10 @@ Each of these was found here and fixed in the core; none is specific to this rep
 
 ## Not done
 
-* No Lean check of this development or of its rewrites here: its 1,006 modules are not
-  built on the test machine (loading Mathlib alone timed out there on the day of the
-  test). The instance-argument and tactic rewriting has a Lean integration test
-  (`tests/integration/test_reading_lean.py`), which runs in CI.
+* Lean checked one rewrite, the main theorem's ([Checked by Lean](#checked-by-lean)); 40
+  of the 1,006 modules are built on the test machine. The instance-argument and tactic
+  rewriting has a Lean integration test (`tests/integration/test_reading_lean.py`), which
+  runs in CI.
 * The cover is chosen by size, not by importance: `supported_solutionJetValue_smooth_time`
   is a large lemma nothing in the index uses, not a headline result.
 * Each step's own proof stays Lean text; `have h := term`, `refine`, `calc`, `change` and

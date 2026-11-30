@@ -11,6 +11,9 @@ Explaining whole Lean developments, and connecting them to their paper and to Py
 
 ### Added
 
+- `examples/navier_stokes_explorer.py --verify`: Lean checks the rewrite of the shown
+  theorem and prints its axioms. The main theorem `OAI.AlternatingNS.alternating` is
+  verified this way (40 modules of the development built with narrowed imports).
 - `pyleanx add NAME SOURCE --extend --module …` (`add_library(extend=True)`): add root
   modules to a library already vendored from the same source and revision; its modules
   keep their vendored text and their build. `add` refuses a second library that shares
@@ -102,6 +105,9 @@ Explaining whole Lean developments, and connecting them to their paper and to Py
 
 ### Fixed
 
+- Import widening: for Lean's "Invalid field" on a term that is not a hypothesis
+  (`(ContDiff.contDiffAt hF).isSymmSndFDerivAt`), the Mathlib names ending in that field
+  are tried.
 - Libraries with `--narrow-imports`: a module with no `import Mathlib` of its own (it had
   Mathlib through the modules it imports) now gets the Mathlib modules it uses, and the
   build's retry on unknown names covers it; a module whose imports were widened during

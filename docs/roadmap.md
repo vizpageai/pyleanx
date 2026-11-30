@@ -255,13 +255,16 @@ explained; to investigate on an idle machine before claiming batch speedups).
   the re-check of the 154 Vlasov–Maxwell rewrites with the new tactic rewriting are
   pending CI or a machine with the library built. None of the Navier–Stokes modules is
   built locally.
-- **Lean check of the main theorem, started 2026-11-21, not finished**: the 40 modules
+- **Lean check of the main theorem (2026-11-30)**: the 40 modules
   `OAI.AlternatingNS.alternating` needs were added to the `oai` library
   (`pyleanx add oai … --module OAI.MathematicalPhysics.AlternatingFlow.Main
-  --narrow-imports --extend`); `pyleanx build-lib oai` built 5 of them (about 70 s each)
-  before the run was stopped for lack of memory. The rewrite is **not verified**. This
-  needed `--extend`, and fixes to import narrowing and to recorded hashes (changelog).
-  The narrowing of modules without their own `import Mathlib` has no unit test yet.
+  --narrow-imports --extend`) and built with the pinned Lean (`pyleanx build-lib oai`,
+  51 modules; five runs, three of them stopped for lack of memory and resumed). Then
+  `python examples/navier_stokes_explorer.py --oai … --verify`: the PyLeanX rewrite
+  `alternating_rewritten` is **verified** (758 s), axioms `propext`, `Classical.choice`,
+  `Quot.sound`. Only this rewrite is checked; see the case study for what that covers.
+  This needed `--extend` and fixes to import narrowing (modules without their own
+  `import Mathlib`; fields of terms that are not hypotheses) and to recorded hashes.
 - Known limits: `cover` chooses by size, not importance; `have h := term`, `refine`,
   `calc`, `change`, pattern matches stay Lean text; one Vlasov–Maxwell statement (a
   binder with a default value) is not rewritten; no paper links for this development.

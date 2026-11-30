@@ -87,6 +87,33 @@ def test_extend_adds_roots_and_keeps_what_is_vendored(tmp_path):
                       **quiet)
 
 
+def test_narrowing_reaches_modules_that_had_mathlib_through_their_imports(tmp_path, monkeypatch):
+    index = {"names": {"Real.exp": ["Mathlib.Analysis.SpecialFunctions.Exp", "def"],
+                       "Real.sqrt": ["Mathlib.Analysis.Real.Sqrt", "def"]}}
+    monkeypatch.setattr("pyleanx.mathlib_index.load_index", lambda *a, **k: index)
+    proj = _project(tmp_path)
+    src = tmp_path / "upstream" / "lean"
+    (src / "Lib").mkdir(parents=True)
+    (src / "lean-toolchain").write_text("leanprover/lean4:v4.34.1\n")
+    (src / "Lib" / "Base.lean").write_text(
+        "import Mathlib\n\nnoncomputable def b : Real := Real.sqrt 2\n")
+    # no `import Mathlib` of its own: `Real.exp` came through Lib.Base
+    (src / "Lib" / "Top.lean").write_text(
+        "import Lib.Base\n\nnoncomputable def t : Real := Real.exp b\n")
+    lib = L.add_library("demo", str(src.parent), subdir="lean", roots=["Lib.Top"], project=proj,
+                        build=False, narrow_imports=True, progress=lambda *_: None)
+    vendored = lib.src_dir(proj.path) / "Lib"
+    base, top = (vendored / "Base.lean").read_text(), (vendored / "Top.lean").read_text()
+    assert "import Mathlib.Analysis.Real.Sqrt" in base and "import Mathlib\n" not in base
+    assert "import Lib.Base" in top and "import Mathlib.Analysis.SpecialFunctions.Exp" in top
+    assert "Mathlib.Analysis.SpecialFunctions.Exp" in lib.narrowed["Lib/Top.lean"]
+    assert "Lib.Base" not in lib.narrowed["Lib/Top.lean"]
+    # the bytes on disk are the bytes recorded
+    import hashlib
+    assert lib.files["Lib/Top.lean"] == hashlib.sha256(
+        (vendored / "Top.lean").read_bytes()).hexdigest()
+
+
 def test_missing_modules_and_version_mismatches_are_reported(tmp_path):
     proj = _project(tmp_path)
     src = _source(tmp_path)
