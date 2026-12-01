@@ -29,6 +29,41 @@ Compiled libraries are on Lean's search path for verification, sessions and bind
 their content hash is part of every verification fingerprint. The pinned Lake files are not
 modified. Building a library runs its Lean code, like any Lean build.
 
+### On a laptop: `--narrow-imports`
+
+Research formalizations usually begin every file with `import Mathlib`. Loading all of
+Mathlib takes several gigabytes and, on a machine short of memory, many minutes per file.
+
+```bash
+python -m pyleanx add oai https://github.com/openai/math --rev 4eaee87… --subdir lean \
+    --module OAI.MathematicalPhysics.AlternatingFlow.Main --narrow-imports
+```
+
+With `--narrow-imports` each vendored file gets, instead of `import Mathlib`, the Mathlib
+modules it uses. Nothing else in the file changes, and Lean compiles and checks every
+proof as written. The modules are found from the names, tactics and notation in the
+file; when Lean then reports something missing (an unknown name, an instance, a lemma
+`fun_prop` needs, a notation), the module that provides it is added and the file is
+compiled again. A file that still fails is compiled with all of Mathlib, as its authors
+did. Every choice is recorded (`pyleanx libs --json`, under `narrowed`) and is part of the
+library's content hash.
+
+On OpenAI's forced Navier–Stokes development this built the modules of all five declared
+main theorems on a 16 GB laptop, most files in under a minute
+([case study](../case-studies/navier-stokes.md)).
+
+### More of the same library: `--extend`
+
+Lean looks for every module of one top-level namespace (`OAI.*`) in one directory, so a
+second result of the same repository belongs in the same library:
+
+```bash
+python -m pyleanx add oai https://github.com/openai/math --rev 4eaee87… --subdir lean \
+    --module OAI.Analysis.BoxTransport.Routing --narrow-imports --extend
+```
+
+`--extend` adds the new modules and keeps the ones already vendored, and their build.
+
 ## Generated bindings
 
 ```py

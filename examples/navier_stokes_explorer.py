@@ -56,8 +56,9 @@ def main() -> None:
     ap.add_argument("--show", default="OAI.AlternatingNS.alternating",
                     help="the theorem whose rewrite is printed")
     ap.add_argument("--verify", action="store_true",
-                    help="Lean checks the rewrite of --show (its modules must be built: "
-                         "`pyleanx add … --module <its module> --narrow-imports`)")
+                    help="Lean checks the rewrite and the restatement of --show and of every "
+                         "declared main theorem whose modules are built (`pyleanx add … "
+                         "--module <its module> --narrow-imports`)")
     ap.add_argument("--timeout", type=float, default=3000.0, help="--verify: seconds")
     args = ap.parse_args()
     if not args.oai:
@@ -85,6 +86,7 @@ def main() -> None:
               + ("  [same text as its challenge]" if r.same_text else "  [TEXT DIFFERS]"))
         if r.theorem not in targets:
             targets.append(r.theorem)
+    declared = list(targets)
     print("   Theorems that together need most of it (theorems needed, theorems added):")
     for name, need, add in idx.cover("NavierStokes", k=10):
         print(f"   {name}  ({need}, +{add})")
@@ -139,20 +141,34 @@ def main() -> None:
         print(f"     {d.kind} {d.short} {' '.join(d.binders.split())}".rstrip()
               + (f" := {body[:150]}{'…' if len(body) > 150 else ''}" if body else ""))
 
-    def lean_says(what: str, v: Any) -> None:
+    def lean_says(name: str, what: str, v: Any) -> None:
         axioms = ", ".join(v.axioms) if v.axioms is not None else "not audited"
-        print(f"   Lean: {args.show} {what}: verified={v.verified} ({v.status.value}); "
+        print(f"   Lean: {name} {what}: verified={v.verified} ({v.status.value}); "
               f"axioms: {axioms}")
         for d in v.diagnostics[:10]:
-            print("    ", d)
+            if getattr(d, "severity", "") == "error":
+                print("    ", d)
 
     if args.verify:
+        # every declared main theorem whose modules are built: its rewritten proof, and its
+        # statement as PyLeanX states it (the definition in the conclusion written out)
+        from pyleanx.reading.audit import built_modules
         from pyleanx.reading.structure import verify_rewrites
 
+        built = built_modules()
         print()
-        lean_says("rewritten", verify_rewrites([shown], timeout=args.timeout)[0])
-        if stated.unfolded:
-            lean_says("written out", stated.verify(timeout=args.timeout))
+        for name in dict.fromkeys([args.show, *declared]):
+            if idx[name].module not in built:
+                print(f"   {name}: its module is not built (pyleanx add … --module "
+                      f"{idx[name].module} --narrow-imports --extend)")
+                continue
+            r = bp.restructure(name)
+            done_, total_ = r.coverage()
+            lean_says(name, f"rewritten ({done_} of {total_} steps as PyLeanX constructs)",
+                      verify_rewrites([r], timeout=args.timeout)[0])
+            s = restate(name, idx, unfold=True, name=f"{idx[name].short}_stated")
+            lean_says(name, "stated" + (" (written out)" if s.unfolded else ""),
+                      s.verify(timeout=args.timeout))
 
     # ---- 5. the pages
     if args.markdown:
