@@ -391,7 +391,8 @@ class _Decoder:
             return P.Claim(name=d[1], prop=self.expr(d[2]),
                            facts=tuple(self.term(t) for t in d[3]), note=d[4],
                            proof=self.opt_tactic(d[5]), unfold=tuple(d[6]),
-                           binders=str(d[7]) if len(d) > 7 else "")
+                           binders=str(d[7]) if len(d) > 7 else "",
+                           as_term=bool(d[8]) if len(d) > 8 else False)
         if kw == "conclude":
             return P.Conclude(facts=tuple(self.term(t) for t in d[1]), note=d[2],
                               proof=self.opt_tactic(d[3]), unfold=tuple(d[4]))
@@ -474,7 +475,8 @@ def theorem_from_canonical(data: Mapping[str, Any], *, imports: Iterable[str] = 
         proof =dec.tactic(data["proof"]) if data.get("proof") is not None else None
         thm_imports = list(dict.fromkeys([*data.get("imports", []), *imports]))
         thm = Theorem(data["name"], variables, hyps, concl, imports=thm_imports, proof=proof,
-                      avoid=data.get("avoid", ()), opens=data.get("opens", ()))
+                      avoid=data.get("avoid", ()), opens=data.get("opens", ()),
+                      instances=data.get("instances", ()), implicit=data.get("implicit", ()))
     except SerializationError:
         raise
     except (KeyError, TypeError, ValueError, IndexError) as exc:

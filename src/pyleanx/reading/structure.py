@@ -416,7 +416,9 @@ class _Writer:
             lemma = self.local_lemma(lean)
             if lemma is not None:
                 return self.with_proof(s, lemma[0], lemma[1], done)
-        if s.tactic in ("exact", "apply") and rest and (one_line or not re.search(
+        # `apply f at h` works on a hypothesis: `at h` is not part of the term
+        located = len(_split_top(" ".join(rest.split()), " at ")) > 1
+        if s.tactic in ("exact", "apply") and rest and not located and (one_line or not re.search(
                 r"(?<![\w.])by(?![\w'])", mask(rest)[0])):
             code = f"pl.{s.tactic}({self.term(rest)})"
             return done(code)
@@ -498,6 +500,14 @@ class _Writer:
             branch = []
         if branch and any(t.structured for b in branch for t in b.walk()):
             code = head + _block_code(branch, "                 ") + ")"
+            # `have h : P := term` in the source: the term is the proof, read with `P`
+            masked, _ = mask(strip_comments(s.source))
+            from .source import top_level
+
+            at = top_level(masked, re.compile(r":="))
+            given_as_term = at >= 0 and not masked[at + 2:].lstrip().startswith("by")
+            if given_as_term and len(branch) == 1 and branch[0].code.startswith("pl.exact("):
+                code = code[:-1] + ", term=True)"
             if self.builds(code):
                 step: StructuredStep = done(code)
                 step.children = branch
@@ -521,7 +531,8 @@ class _Writer:
                     codes.append(code)
                 return f"{make}({', '.join(codes)})"
         code = self.transparent(tactic, lean) or self.written(tactic, lean)
-        if code is None and tactic in ("exact", "apply") and len(lean) > len(tactic) + 1:
+        plain_term = len(lean) > len(tactic) + 1 and len(_split_top(lean, " at ")) == 1
+        if code is None and tactic in ("exact", "apply") and plain_term:
             code = self.round_trip(
                 f"pl.{tactic}({self.term(lean[len(tactic):].strip())})",
                 f"pl.{tactic}(pl.lean_term({lean[len(tactic):].strip()!r}))", lean)

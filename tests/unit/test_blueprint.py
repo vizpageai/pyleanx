@@ -164,7 +164,7 @@ def test_restate_cites_the_declaration(idx: SourceIndex) -> None:
     assert r.citation == "Demo.Good.bound" and r.imports == ("Demo.Model",)
     assert namespaces(idx["Good.bound"]) == ["Demo", "Demo.Good", "Set"]
     lean = r.theorem.to_lean() if hasattr(r.theorem, "to_lean") else r.theorem.lean()
-    assert "open Demo Demo.Good Set in\ntheorem demo_bound (d : Datum) (v : Real)" in lean
+    assert "open Demo Demo.Good Set in\ntheorem demo_bound {d : Datum} (v : Real)" in lean
     assert "exact Demo.Good.bound hd v" in lean
     with pytest.raises(ValueError, match="not a theorem"):
         restate(idx["Demo.q"])

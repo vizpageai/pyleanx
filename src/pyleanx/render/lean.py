@@ -236,15 +236,19 @@ def render_expr(e: Expr, unicode_types: bool = False) -> str:
     return _ExprRenderer(unicode_types).render(e, asc)[0]
 
 
-def binder_groups(variables: Sequence[Var], unicode_types: bool = False) -> str:
-    """``(x y : Real) (n : Nat)`` grouping consecutive variables of the same sort."""
-    groups: list[tuple[Sort, list[str]]] = []
+def binder_groups(variables: Sequence[Var], unicode_types: bool = False,
+                  implicit: Sequence[str] = ()) -> str:
+    """``(x y : Real) {n : Nat}`` grouping consecutive variables of the same sort (and the
+    same kind: the names in ``implicit`` are written in braces)."""
+    groups: list[tuple[Sort, bool, list[str]]] = []
     for v in variables:
-        if groups and groups[-1][0] is v.sort:
-            groups[-1][1].append(v.name)
+        hidden = v.name in implicit
+        if groups and groups[-1][0] is v.sort and groups[-1][1] == hidden:
+            groups[-1][2].append(v.name)
         else:
-            groups.append((v.sort, [v.name]))
-    return " ".join(f"({' '.join(ns)} : {s.lean_name(unicode_types)})" for s, ns in groups)
+            groups.append((v.sort, hidden, [v.name]))
+    return " ".join(("{%s : %s}" if hidden else "(%s : %s)")
+                    % (" ".join(ns), s.lean_name(unicode_types)) for s, hidden, ns in groups)
 
 
 # =====================================================================================
@@ -369,6 +373,8 @@ def _structured_lines(t: Tactic) -> list[str]:
         return ["first", *("  | " + alt for alt in t.alternatives())]
     if isinstance(t, Claim):
         head = (t.name or "this") + (f" {t.binders}" if t.binders else "")
+        if t.as_term and isinstance(t.proof, Exact):
+            return [f"have {head} : {render_expr(t.prop)} := {render_term(t.proof.term)}"]
         return _attach(f"have {head} : {render_expr(t.prop)} :=", _by(t.justification()))
     if isinstance(t, Conclude):
         return render_tactic_lines(t.justification())
@@ -541,7 +547,8 @@ def _statement_parts(thm: Theorem, r: _ExprRenderer) -> tuple[str, str]:
     """(``theorem name binders :``, rendered conclusion)."""
     binders = [type_param_binders(thm)] if theorem_type_params(thm) else []
     if thm.variables:
-        binders.append(binder_groups(thm.variables, r.unicode_types))
+        binders.append(binder_groups(thm.variables, r.unicode_types,
+                                     getattr(thm, "implicit", ())))
     binders.extend(f"[{i}]" for i in getattr(thm, "instances", ()))
     for h in thm.assumptions:
         binders.append(f"({h.name} : {r.render(h.prop)[0]})")

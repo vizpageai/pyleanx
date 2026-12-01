@@ -458,7 +458,8 @@ end R
     lean = render_module([r.theorem]).source
     # a binder with no type: a type variable when plainly one, else a hole Lean fills in
     assert "{α : Type*} [Primcodable α] {β : Type*} [Primcodable β]" in lean
-    assert "(i : _)" in lean
+    assert "{i : _}" in lean                       # and its braces: Lean infers it
+    assert "{p : α → Prop} {f g : α → β}" in lean
     # `open A (x)` opens x only (opening all of A made `none` ambiguous)
     assert "'Nat.Partrec (Code)'" in r.script and "open Nat.Partrec (Code) in" in lean
     assert "open R in\n" in lean
@@ -588,3 +589,43 @@ def test_cli_prints_a_rewrite_and_a_statement_written_out(tmp_path, capsys) -> N
     assert "# 2 of 2 steps as PyLeanX constructs" in out
     assert "conclusion=pl.lean_prop('∃ c : ℝ, Small c ∧ a ≤ c')" in out      # written out
     assert "# def Small (x : ℝ) := |x| ≤ 1" in out                           # and what it uses
+
+
+def test_more_of_what_lean_rejected_in_whole_module_checks() -> None:
+    """Implicit variables, `apply … at h`, and claims proved by a term."""
+    from pyleanx.errors import SortError, TacticError
+    from pyleanx.serialize import theorem_from_canonical
+
+    src = """
+theorem sep {n : ℕ} (a : Fin n → ℝ) {i j : Fin n} (hij : i ≠ j) (he : a i - 1 = 0) :
+    a i = 1 := by
+  have hd : HasFDerivAt id _ (a i) := hasFDerivAt_id (a i)
+  apply sub_eq_iff_eq_add.mp at he
+  exact he
+"""
+    idx = SourceIndex.from_text(src, "S")
+    r = restructure(idx["sep"], idx)
+    lean = render_module([r.theorem]).source
+    # braces are kept: what `wlog … generalizing i j` or a later lemma gives depends on them
+    assert "implicit=['n', 'i', 'j']" in r.script
+    head = next(ln for ln in lean.splitlines() if ln.startswith("theorem"))
+    assert head.startswith("theorem sep_rewritten {n : Nat} (a : ")
+    assert "{i j : Fin n} (hij : i ≠ j)" in head
+    # `at he` is not part of the term
+    assert "  apply sub_eq_iff_eq_add.mp at he\n" in lean and "pl.apply(" not in r.script
+    # a term proof stays a term: `by exact t` would read `HasFDerivAt id _ (a i)` first
+    assert "proof=pl.exact(pl.lean_term('hasFDerivAt_id (a i)')), term=True)" in r.script
+    assert "  have hd : (HasFDerivAt id _ (a i)) := (hasFDerivAt_id (a i))\n" in lean
+
+    x, y = pl.var("x", pl.Real), pl.var("y", pl.Real)
+    thm = pl.Theorem("t", [x, y], assumptions={"h": pl.Le(x, y)}, conclusion=pl.Le(x, y),
+                     implicit=[x], proof=pl.proof(
+                         pl.claim(pl.Le(x, y), name="k", proof=pl.exact("h"), term=True),
+                         pl.exact("k")))
+    assert "theorem t {x : Real} (y : Real) (h : x ≤ y)" in thm.to_lean()
+    assert "  have k : x ≤ y := h\n" in thm.to_lean()
+    assert theorem_from_canonical(thm.canonical()).to_lean() == thm.to_lean()
+    with pytest.raises(SortError, match="not variables"):
+        pl.Theorem("t", [x], conclusion=pl.Le(x, x), implicit=["z"])
+    with pytest.raises(TacticError, match="needs proof=pl.exact"):
+        pl.claim(pl.Le(x, y), name="k", proof=pl.linarith(), term=True)

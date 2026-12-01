@@ -101,6 +101,7 @@ class Theorem:
         avoid: Iterable[Any] = (),
         opens: Iterable[str] = (),
         instances: Iterable[str] = (),
+        implicit: Iterable[Any] = (),
     ) -> None:
         self.name = validate_identifier(name, "theorem name")
         #: namespaces opened for this theorem alone (``open A B in``), so that a statement
@@ -112,6 +113,14 @@ class Theorem:
         #: after the variables (a type parameter's own classes go on ``pl.type_param``)
         self.instances: tuple[str, ...] = tuple(validate_type_text(i) for i in instances)
         self.variables: tuple[Var, ...] = tuple(variables)
+        #: variables Lean is to infer (``{i j : Fin n}`` instead of ``(i j : Fin n)``): the
+        #: statement is the same, but a lemma applied later, or what ``wlog … generalizing``
+        #: gives, then takes them without being told
+        names = [getattr(v, "name", v) for v in implicit]
+        unknown = [n for n in names if n not in {v.name for v in self.variables}]
+        if unknown:
+            raise SortError(f"implicit: {unknown} are not variables of {name}")
+        self.implicit: tuple[str, ...] = tuple(dict.fromkeys(names))
         self.assumptions: tuple[Hypothesis, ...] = _normalize_assumptions(assumptions)
         if conclusion is None:
             raise SortError("Theorem needs a conclusion proposition")
@@ -193,6 +202,8 @@ class Theorem:
             data["opens"] = list(self.opens)
         if self.instances:
             data["instances"] = list(self.instances)
+        if self.implicit:
+            data["implicit"] = list(self.implicit)
         from .defs import theorem_definitions
 
         defs = theorem_definitions(self)

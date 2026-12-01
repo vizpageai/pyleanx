@@ -288,6 +288,7 @@ class StatementParts:
     names: dict[int, str]          # variable object id -> identifier
     bound: dict[str, Any]          # Lean name -> variable
     instances: list[str] = field(default_factory=list)   # ``[NeZero d]`` arguments, as text
+    implicit: list[str] = field(default_factory=list)    # variables written ``{x : T}``
 
     def script(self, label: str, comment: str, proof: str) -> str:
         """The whole script: ``theorem = pl.Theorem(label, …, proof=<proof>)``."""
@@ -299,6 +300,7 @@ class StatementParts:
             f"    assumptions={{{self.assumptions}}},", f"    conclusion={self.conclusion},",
             f"    imports={self.imports!r},", f"    opens={self.opens!r},",
             *([f"    instances={self.instances!r},"] if self.instances else []),
+            *([f"    implicit={self.implicit!r},"] if self.implicit else []),
             f"    proof={proof})", ""])
 
 
@@ -342,8 +344,11 @@ def statement_parts(decl: Declaration, imports: tuple[str, ...] | list[str] = ()
                 args.append(f"pl.lean_term({n!r})")
     mods = list(dict.fromkeys([*imports, decl.module]))
     hyp_src = ", ".join(f"{n!r}: {_py(e, names)}" for n, e in assumptions)
+    hidden = [n for names_, _, bracket in [*section_variables(decl),
+                                           *binder_groups(decl.binders, untyped=True)]
+              if bracket in "{⦃" for n in names_.split() if n in bound]
     return StatementParts(lines, variables, hyp_src, _py(conclusion, names), args, mods,
-                          namespaces(decl), names, bound, instances)
+                          namespaces(decl), names, bound, instances, hidden)
 
 
 def _as_written(e: Any, text: str, lean_prop: Any) -> Any:
