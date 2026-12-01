@@ -210,6 +210,7 @@ class _Writer:
         self.local = local_types(decl)
         self.local.update(body_local_types(decl.body))
         self.notes: list[str] = []
+        self.plain = False        # statements inside the proof as Lean text only
 
     def builds(self, code: str) -> bool:
         """Does the PyLeanX step ``code`` build (names, Lean text accepted by PyLeanX)?"""
@@ -265,7 +266,9 @@ class _Writer:
                 return f"pl.hyp({a!r})"
             except PyLeanXError:
                 pass
-        if a.startswith("(") and a.endswith(")") and _balanced(a[1:-1]):
+        # `(by simp)` and `(fun x => by …)` are terms only in their brackets
+        if a.startswith("(") and a.endswith(")") and _balanced(a[1:-1]) and not _top_by(
+                a[1:-1]):
             a = a[1:-1]
         return f"pl.lean_term({a!r})"
 
@@ -273,6 +276,8 @@ class _Writer:
         from ..terms import lean_prop
         from .restate import _as_written
 
+        if self.plain:
+            return f"pl.lean_prop({' '.join(text.split())!r})"
         try:
             e = _as_written(_statement(text, _Local(None, self.st.bound)), text, lean_prop)
             return _py(e, self.st.names)
@@ -756,7 +761,21 @@ def verify_rewrites(rewrites: list[Restructured], project: object = None, **kw: 
     proj = find_project(project)  # type: ignore[arg-type]
     if not proj.policy.allow_raw_tactics:
         proj = proj.with_(policy=dataclasses.replace(proj.policy, allow_raw_tactics=True))
-    return verify_all([r.theorem for r in rewrites], proj, **kw)
+    # two lemmas `A.congr` and `B.congr` are both `congr_rewritten`: one Lean file each
+    batches: list[list[int]] = []
+    for k, r in enumerate(rewrites):
+        for batch in batches:
+            if all(rewrites[j].name != r.name for j in batch):
+                batch.append(k)
+                break
+        else:
+            batches.append([k])
+    results: list[Any] = [None] * len(rewrites)
+    for batch in batches:
+        for k, v in zip(batch, verify_all([rewrites[k].theorem for k in batch], proj, **kw),
+                        strict=True):
+            results[k] = v
+    return results
 
 
 _BARE = ("ring", "omega", "positivity", "rfl", "decide", "constructor", "assumption")
@@ -873,19 +892,29 @@ def _block_code(steps: list[StructuredStep], indent: str) -> str:
 
 
 def restructure(decl: Declaration | str, index: SourceIndex, *, name: str = "",
-                imports: tuple[str, ...] | list[str] = ()) -> Restructured:
-    """The proof of ``decl`` with its top-level structure in PyLeanX (module docstring)."""
+                imports: tuple[str, ...] | list[str] = (), _plainer: int = 0) -> Restructured:
+    """The proof of ``decl`` with its top-level structure in PyLeanX (module docstring).
+
+    The result always builds as a PyLeanX theorem: if the structured form does not (a
+    statement inside the proof binds a name the theorem already uses, say), the
+    statements inside the proof are kept as Lean text, and failing that the proof is one
+    Lean block; a note says so."""
     if isinstance(decl, str):
         decl = index[decl]
     st = statement_parts(decl, imports, verbatim=True)
     w = _Writer(decl, index, st)
+    w.plain = _plainer >= 1
     label = name or decl.short.replace(".", "_") + "_rewritten"
     masked_body, _ = mask(decl.body)
     notes: list[str] = []
     steps_: list[StructuredStep]
-    if _UNSUPPORTED.search(masked_body):
-        kw = _UNSUPPORTED.search(masked_body).group(1)  # type: ignore[union-attr]
-        notes.append(f"the proof uses `{kw}`: kept as one Lean block")
+    if _plainer == 1:
+        notes.append("the statements inside the proof are kept as Lean text (as PyLeanX "
+                     "expressions they did not build)")
+    if _UNSUPPORTED.search(masked_body) or _plainer >= 2:
+        found = _UNSUPPORTED.search(masked_body)
+        notes.append(f"the proof uses `{found.group(1)}`: kept as one Lean block" if found
+                     else "the structured proof did not build: kept as one Lean block")
         steps_ = [StructuredStep("1", "other", "", strip_comments(decl.body.strip()),
                                  "The proof, as written in Lean.", decl.body_line)]
         body = strip_comments(decl.body.strip())
@@ -927,8 +956,15 @@ def restructure(decl: Declaration | str, index: SourceIndex, *, name: str = "",
                f"structure in PyLeanX\n(pyleanx.reading.structure; {done_} of {total} "
                f"steps as PyLeanX constructs, the rest and each step's own proof as Lean)")
     script = st.script(label, comment, proof)
-    return Restructured(decl, script, steps_, tuple(st.imports), tuple(st.opens), notes,
-                        label)
+    out = Restructured(decl, script, steps_, tuple(st.imports), tuple(st.opens), notes, label)
+    if _plainer < 2:
+        try:
+            out.theorem.to_lean()
+        except Exception:  # noqa: BLE001 - a plainer form is tried
+            if _NO_LADDER:
+                raise
+            return restructure(decl, index, name=name, imports=imports, _plainer=_plainer + 1)
+    return out
 
 
 def _with_comment(s: StructuredStep) -> str:
@@ -937,5 +973,8 @@ def _with_comment(s: StructuredStep) -> str:
         words = words[:89] + "…"
     return f"# {s.number}. {words} (line {s.line})\n        {s.code}" if words else s.code
 
+
+#: debugging: let the error of a structured form that does not build escape
+_NO_LADDER = False
 
 __all__ = ["Restructured", "StructuredStep", "restructure", "strip_comments", "verify_rewrites"]

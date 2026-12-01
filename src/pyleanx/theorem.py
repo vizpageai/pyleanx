@@ -11,7 +11,7 @@ from ._origin import Origin, caller_origin, resolve_annotations
 from .binders import check_scope, contains_untyped_literal
 from .errors import ScopeError, SortError, TacticError
 from .expr import Expr, Var, _as_prop, make_var
-from .names import validate_identifier, validate_qualified_name
+from .names import validate_identifier, validate_namespace, validate_qualified_name
 from .proofs import Tactic
 from .types import Sort as SortT
 from .types import validate_type_text
@@ -119,7 +119,7 @@ class Theorem:
         #: around the theorem, which itself keeps its name: ``theorem _root_.name``). A
         #: name of ``A.B`` then wins over one at the root (``Field``), as in a file of A.B;
         #: with ``opens`` the two would be ambiguous.
-        self.namespace: str = validate_qualified_name(namespace, "namespace") if namespace \
+        self.namespace: str = validate_namespace(namespace, "namespace") if namespace \
             else ""
         #: instances a library's file makes available only locally
         #: (``attribute [local instance] name``); needed again wherever its statements are read
@@ -393,15 +393,15 @@ def theorem(
 def _validate_open(o: str) -> str:
     """``"A.B"``, ``"scoped A.B"``, or ``"A.B (x y)"`` (only ``x`` and ``y`` of ``A.B``)."""
     if isinstance(o, str) and o.startswith("scoped "):
-        return "scoped " + validate_qualified_name(o[len("scoped "):].strip(),
+        return "scoped " + validate_namespace(o[len("scoped "):].strip(),
                                                    "opened namespace")
     if isinstance(o, str) and o.endswith(")") and " (" in o:
         ns, _, ids = o[:-1].partition(" (")
         names = [validate_qualified_name(n, "opened name") for n in ids.split()]
         if not names:
             raise ValueError(f"open {o!r}: list the names to open")
-        return f"{validate_qualified_name(ns.strip(), 'opened namespace')} ({' '.join(names)})"
-    return validate_qualified_name(o, "opened namespace")
+        return f"{validate_namespace(ns.strip(), 'opened namespace')} ({' '.join(names)})"
+    return validate_namespace(o, "opened namespace")
 
 
 def open_lines(opens: Iterable[str]) -> list[str]:

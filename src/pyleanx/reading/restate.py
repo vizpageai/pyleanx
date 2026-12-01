@@ -82,7 +82,12 @@ def goal_of(decl: Declaration) -> GoalState:
     """The declaration's binders and type as a goal (hypotheses ⊢ statement)."""
     hyps: list[Hyp] = []
     k = 0
-    groups = [*section_variables(decl), *binder_groups(decl.binders, untyped=True)]
+    own = binder_groups(decl.binders, untyped=True)
+    # an argument of the theorem hides a section variable of the same name
+    hidden = {n for names, _, _ in own for n in names.split()}
+    section = [(" ".join(n for n in names.split() if n not in hidden), typ, bracket)
+               for names, typ, bracket in section_variables(decl)]
+    groups = [*[g for g in section if g[0] or g[2] == "["], *own]
     used = {n for names, _, _ in groups for n in names.split()}
     anon = 0
     for names, typ, bracket in groups:

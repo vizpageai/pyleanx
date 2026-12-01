@@ -290,10 +290,18 @@ def parse_source(text: str, module: str = "", path: str = "") -> SourceFile:
             # `open scoped X` activates X's notation and instances, not its names
             mark = "scoped " if m.group(1) else ""
             names: list[str] = []
+            # a declaration written with a little indentation after the `open` is in this
+            # chunk (commands are found at column 0): it starts on its own line
+            opened, decl_after = m.group(2), None
+            later = re.search(r"\n[ \t]+(?=(?:@\[|(?:private|protected|noncomputable)\s+)*"
+                              r"(?:theorem|lemma|def|abbrev|instance|structure|inductive)\b)",
+                              opened)
+            if later and not re.search(r"(?<![\w.])in\s*$", opened[:later.start()]):
+                opened, decl_after = opened[:later.start()], later
             # `open A (x y)` opens only x and y of A: kept as the one entry "A (x y)"
             listed = re.sub(r"(\S+)\s*\(([^()]*)\)",
                             lambda g: g.group(1) + "\x00" + "\x01".join(g.group(2).split()),
-                            m.group(2))
+                            opened)
             for w in listed.split():
                 if "\x00" in w:
                     ns_, ids = w.split("\x00")
@@ -308,7 +316,13 @@ def parse_source(text: str, module: str = "", path: str = "") -> SourceFile:
                 names.append(w)
             ns_now = ".".join(n for kd, n in stack if kd == "ns")
             opens[-1].extend(mark + _qualify_open(w, ns_now) for w in names)
-            if pending and "\n" in head.strip():
+            if decl_after is not None:
+                # the declaration after the `open`, read as its own command
+                before = head[:m.start(2) + decl_after.end()]
+                k = k + before.count("\n")
+                chunk = head[m.start(2) + decl_after.end():]
+                head = chunk
+            elif pending and "\n" in head.strip():
                 # `open X in` followed by the declaration on the next lines of the chunk
                 rest = head.split("\n", 1)[1]
                 k = k + 1

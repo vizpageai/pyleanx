@@ -53,6 +53,18 @@ def validate_identifier(name: object, what: str = "identifier") -> str:
     return name
 
 
+#: reserved names that are namespaces of Lean's core (`open Real`, `namespace Nat`)
+CORE_NAMESPACES = frozenset("Nat Int Rat Real Not And Or Iff Eq".split())
+
+
+def validate_namespace(name: object, what: str = "namespace") -> str:
+    """Validate a namespace to open or to state a theorem in: a dotted name; ``Real`` and
+    the other core namespaces are allowed, keywords are not."""
+    if isinstance(name, str) and name in CORE_NAMESPACES:
+        return name
+    return validate_qualified_name(name, what)
+
+
 def validate_qualified_name(name: object, what: str = "declaration name") -> str:
     """Validate a dotted library name such as ``Nat.add_zero``.
 
