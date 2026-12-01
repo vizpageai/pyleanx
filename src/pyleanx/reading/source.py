@@ -363,6 +363,11 @@ def _declaration(dm: re.Match[str], ns: str, module: str, path: str, line: int, 
     stop = re.compile(r":=|\bwhere\b|^\s*\|(?=(?:[^()⟨⟩\[\]\n]|[(⟨\[][^()⟨⟩\[\]\n]*"
                       r"[)⟩\]])*=>)", re.M)
     k = top_level(rest, stop)
+    # `… → let f := value ⏎ P f := by …`: the `:=` of a `let` inside the statement is
+    # not where the proof starts
+    while k >= 0 and rest.startswith(":=", k) and _LET_BEFORE.search(rest[:k]):
+        nxt = top_level(rest[k + 2:], stop)
+        k = -1 if nxt < 0 else k + 2 + nxt
     header, body = (rest, "") if k < 0 else (rest[:k], rest[k:])
     if body.startswith(":="):
         body = body[2:]
@@ -370,6 +375,9 @@ def _declaration(dm: re.Match[str], ns: str, module: str, path: str, line: int, 
         body = body[5:]
     colon = top_level(header, re.compile(r":(?!=)"))
     binders, statement = (header, "") if colon < 0 else (header[:colon], header[colon + 1:])
+    # a `let` in the statement ends at its line; written on one line it needs the `;`
+    statement = re.sub(r"^([ \t]*let\s[^\n;]*:=[^\n]*[^;\s])[ \t]*$", r"\1;", statement,
+                       flags=re.M)
     if kind == "structure":
         # `structure S (params) extends T where` : no type after the binders
         binders = re.split(r"\bextends\b", binders)[0]
@@ -384,6 +392,9 @@ def _declaration(dm: re.Match[str], ns: str, module: str, path: str, line: int, 
     return Declaration(full, kind, ns, module, path, line, end, binders.strip(),
                        statement.strip(), body.strip("\n"), doc, attributes, private, opens,
                        body_line)
+
+
+_LET_BEFORE = re.compile(r"(?:^|[\s(→,])let\s+[^\n:=]*(?::(?!=)[^\n=]*)?$")
 
 
 def _fields(decl: Declaration) -> Iterator[Declaration]:

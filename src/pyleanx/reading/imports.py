@@ -134,6 +134,24 @@ def _opens(text: str) -> list[str]:
     return out
 
 
+def nested_opens(opens: list[str], index: dict[str, Any]) -> list[str]:
+    """``opens`` and, as Lean reads ``open Turing PartrecToTM2``, each namespace found
+    inside another opened one (``Turing.PartrecToTM2``), when Mathlib has names there."""
+    if len(opens) < 2:
+        return list(opens)
+    spaces: set[str] = set()
+    for k in index.get("names", {}):
+        parts = k.split(".")
+        for i in range(2, len(parts)):
+            spaces.add(".".join(parts[:i]))
+    out = list(opens)
+    for a in opens:
+        for b in opens:
+            if a != b and f"{a}.{b}" in spaces and f"{a}.{b}" not in out:
+                out.append(f"{a}.{b}")
+    return out
+
+
 def modules_for(names: list[str] | set[str], index: dict[str, Any], opens: list[str]
                 ) -> set[str]:
     """Modules defining ``names`` (each tried as is and under each open namespace; for a
@@ -257,7 +275,7 @@ def minimal_imports(text: str, project: Any = None) -> list[str]:
     index = load_index(project)
     body = re.sub(r"--[^\n]*|/-.*?-/", " ", text, flags=re.S)
     names = set(_IDENT.findall(body)) | dot_candidates(text)
-    opens = _opens(text)
+    opens = nested_opens(_opens(text), index)
     mods = modules_for(names, index, opens)
     own = _declared_namespaces(text)
     mods |= namespace_modules([ns for ns in opens if ns not in own and ns != "_root_"
@@ -321,7 +339,7 @@ def modules_by_suffix(names: set[str], index: dict[str, Any], limit: int = 4) ->
 
 
 __all__ = ["BASE", "INSTANCE_MODULES", "TACTIC_MODULES", "dot_candidates", "field_modules",
-           "fun_prop_modules", "notation_modules", "NOTATION_MODULES",
+           "fun_prop_modules", "notation_modules", "NOTATION_MODULES", "nested_opens",
            "instance_modules", "minimal_imports",
            "modules_by_suffix", "modules_for", "register_instance_modules", "unknown_names",
            "with_imports"]

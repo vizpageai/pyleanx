@@ -109,6 +109,11 @@ def validate_type_text(text: str) -> str:
             elif c in _PAIRS.values():
                 depth -= 1
             elif c == ":" and text[k:k + 2] == ":=" and depth <= 0:
+                # `∀ ν, let f := g ν; P f`: a local definition inside the proposition,
+                # closed by its `;`
+                if re.search(r"(?:^|[\s(,→])let\s+[^\W\d][\w'₀-₉]*\s*(?::(?!=)[^;=]*)?$",
+                             text[:k]) and ";" in text[k:]:
+                    continue
                 raise IdentifierError(
                     f"Lean type text {text!r} contains forbidden token ':=' outside brackets")
     for tok in _FORBIDDEN_TYPE_TOKENS[1:]:

@@ -306,8 +306,16 @@ explained; to investigate on an idle machine before claiming batch speedups).
   `cases … with | … => …` pattern match stays Lean text (next thing to structure). Two
   instance classes were added to the import table (`IsNegInvariant`,
   `IsOrderedAddMonoid`), and a class printed with dot notation on its argument
-  (`volume.IsNegInvariant`) is now recognized. Not built:
-  `balanced_three_stack_realization` (60 modules), `VelocityDetection.main_result` (152).
+  (`volume.IsNegInvariant`) is now recognized.
+- **A fourth (2026-12-01)**: `OAI.BalancedTransport.balanced_three_stack_realization` (60
+  more modules; library 144). Lean **verified** its rewrite (22 of 26 steps PyLeanX
+  constructs, 28 s) and its restatement. Its statement holds a `let`, which the source
+  reader split at; fixed. The three earlier theorems were re-verified with the rewriter
+  of that day (`alternating` 6 of 6 steps, `sheet_theorem` 19 of 19).
+- **Rewriter (2026-12-01)**: pattern matches, claims with arguments, nested proofs, and
+  some thirty tactics as constructs: 42,518 of 46,177 steps of the development (92.1%),
+  from 58%. Checked by Lean on whole modules: after four fixes it found, 164 of 164
+  rewrites of the first three modules verified.
   This needed `--extend` and fixes to import narrowing (modules without their own
   `import Mathlib`; fields of terms that are not hypotheses) and to recorded hashes.
 - Known limits: `cover` chooses by size, not importance; `have h := term`, `refine`,

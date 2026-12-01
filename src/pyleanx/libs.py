@@ -558,6 +558,7 @@ def _widen(lib: Library, rel: str, srcdir: Path, output: str, proj: object) -> l
         modules_by_suffix,
         modules_for,
         namespace_modules,
+        nested_opens,
         notation_modules,
         with_imports,
     )
@@ -576,7 +577,8 @@ def _widen(lib: Library, rel: str, srcdir: Path, output: str, proj: object) -> l
     if names:
         index = load_index(proj)
         opens = re.findall(r"^\s*open\s+(?:scoped\s+)?([^\n]+)", text, re.M)
-        open_ns = [w for line in opens for w in line.split() if w[:1].isupper()]
+        open_ns = nested_opens(
+            [w for line in opens for w in line.split() if w[:1].isupper()], index)
         by_name = modules_for(names, index, open_ns) | namespace_modules(sorted(names), index)
         found |= by_name or modules_by_suffix(names, index)
     had = lib.narrowed.get(rel, [])     # a module without imports of Mathlib of its own

@@ -144,6 +144,10 @@ Explaining whole Lean developments, and connecting them to their paper and to Py
   when plainly one, else a hole `(i : _)`); `open A (x)` was rendered as `open A`;
   `lemma.to_comp.comp a b` was cited as `lemma a b`; `apply t <;> s` was written
   `apply (t <;> s)`.
+- A `let` inside a statement (`∀ ν, 0 < ν → let f := g ν ⏎ P f`): its `:=` was taken for
+  the start of the proof. The statement is now read whole and written `let f := g ν; P f`
+  (Lean text accepts a `let … := …;`, still no `:=` that would end its binder).
+- Narrowed imports: `open Turing PartrecToTM2` finds names of `Turing.PartrecToTM2`.
 - Narrowed imports: notation that names no declaration (`![a, b]`) brings its module.
 - Import widening never adds a Mathlib module that the project's Mathlib does not have;
   `Primcodable`, `Denumerable`, `Encodable` are in the instance table.

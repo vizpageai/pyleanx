@@ -519,3 +519,38 @@ theorem main (f : ℕ → ℝ) (h : ∀ᶠ n in Filter.atTop, 0 ≤ f n) (k : �
     assert "pl.filter_upwards(pl.lean_term('h'), names=['n', 'hn'])" in s
     assert "pl.field_simp()" in s and "pl.exact_mod_cast(pl.lean_term('hn'))" in s
     assert "pl.rintro('⟨a, b⟩')" in s and "raw_tactic" not in s
+
+
+def test_a_let_inside_a_statement() -> None:
+    src = """
+theorem main (g : ℝ → ℝ) : ∀ ν : ℝ, 0 < ν →
+    let f := g ν
+    f = g ν ∧ True := by
+  intro ν hν
+  exact ⟨rfl, trivial⟩
+"""
+    idx = SourceIndex.from_text(src, "L")
+    d = idx["main"]
+    # the `:=` of the `let` is part of the statement; the proof starts at the next one
+    assert d.statement.splitlines()[1].strip() == "let f := g ν;"
+    assert d.body.strip().startswith("by")
+    r = restructure(d, idx)
+    assert "pl.intro('ν', 'hν')" in r.script
+    lean = render_module([r.theorem]).source
+    assert "(∀ ν : ℝ, 0 < ν → let f := g ν; f = g ν ∧ True) := by" in lean
+    # Lean text may hold a local definition closed by `;`, never a `:=` that ends the binder
+    assert pl.lean_prop("∀ ν : ℝ, let f := g ν; P f").text
+    for bad in ("True := by trivial", "let f := 1"):
+        with pytest.raises(IdentifierError):
+            pl.lean_prop(bad)
+
+
+def test_names_in_a_namespace_opened_inside_another() -> None:
+    from pyleanx.reading.imports import nested_opens
+
+    index = {"names": {"Turing.PartrecToTM2.K'.main": ["Mathlib.Computability.X", "def"],
+                       "Turing.Tape.mk": ["Mathlib.Computability.Tape", "def"]}}
+    # `open Turing PartrecToTM2`: the second is found inside the first
+    assert nested_opens(["Turing", "PartrecToTM2"], index) == [
+        "Turing", "PartrecToTM2", "Turing.PartrecToTM2"]
+    assert nested_opens(["Turing"], index) == ["Turing"]
