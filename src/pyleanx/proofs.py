@@ -751,6 +751,8 @@ class CasesWith(Tactic):
     tactic: str = "cases"
     target: Term = None  # type: ignore[assignment]
     arms: tuple[tuple[str, tuple[str, ...], Tactic], ...] = ()   # (constructor, names, proof)
+    using: str = ""                       # an induction principle: Finset.induction_on
+    generalizing: tuple[str, ...] = ()    # variables the induction hypothesis quantifies
 
     def imports(self) -> tuple[str, ...]:
         return (*term_imports(self.target),
@@ -760,8 +762,25 @@ class CasesWith(Tactic):
         return tuple(t for _, _, t in self.arms)
 
     def canonical(self) -> Any:
+        extra = [self.using, list(self.generalizing)] if self.using or self.generalizing else []
         return ["cases_with", self.tactic, _canon_term(self.target),
-                [[c, list(ns), t.canonical()] for c, ns, t in self.arms]]
+                [[c, list(ns), t.canonical()] for c, ns, t in self.arms], *extra]
+
+
+@dataclass(frozen=True)
+class ThenAll(Tactic):
+    """``t <;> s``: run ``t``, then ``s`` on every goal it leaves."""
+
+    tactics: tuple[Tactic, ...] = ()
+
+    def imports(self) -> tuple[str, ...]:
+        return tuple(i for t in self.tactics for i in t.imports())
+
+    def sub_tactics(self) -> tuple[Tactic, ...]:
+        return self.tactics
+
+    def canonical(self) -> Any:
+        return ["then_all", [t.canonical() for t in self.tactics]]
 
 
 @dataclass(frozen=True)
@@ -1158,13 +1177,47 @@ def cases(source: TermLike, *alternatives: str | Iterable[str]) -> Cases:
     return Cases(source=_term(source), alternatives=alts, origin=caller_origin())
 
 
-def cases_with(target: TermLike, *arms: tuple[str, Tactic], tactic: str = "cases"
-               ) -> CasesWith:
+def then_all(first: Tactic, *then: Tactic) -> ThenAll:
+    """``first <;> then``: run ``first``, then ``then`` on every goal it leaves
+    (``pl.then_all(pl.constructor(), pl.linarith())``). Each must be a one-line tactic."""
+    tactics = (first, *then)
+    if len(tactics) < 2:
+        raise TacticError("then_all needs a tactic and what to run on the goals it leaves")
+    for t in tactics:
+        if not isinstance(t, Tactic):
+            raise TacticError(f"then_all expects tactics, got {t!r}")
+        if "\n" in str(t):
+            raise TacticError("then_all: each tactic must be one line; use pl.branches for "
+                              "a block per goal")
+    return ThenAll(tactics=tactics, origin=caller_origin())
+
+
+def fin_cases(*names: str) -> Named:
+    """``fin_cases i``: one goal for each value of ``i`` in a finite type."""
+    return _named("fin_cases", names, need=True)
+
+
+def split_ifs(*names: str) -> Named:
+    """``split_ifs with h₁ h₂``: one goal for each branch of the ``if``s in the goal."""
+    ns = _names(names)
+    return Named(keyword="split_ifs with" if ns else "split_ifs", names=ns,
+                 origin=caller_origin())
+
+
+def classical() -> Named:
+    """``classical``: every proposition is decidable for the rest of the proof."""
+    return _named("classical", [])
+
+
+def cases_with(target: TermLike, *arms: tuple[str, Tactic], tactic: str = "cases",
+               using: str = "", generalizing: str | Iterable[str] = ()) -> CasesWith:
     """``cases target with | zero => p₀ | succ n => p₁``: a proof for each constructor.
 
     Each arm is ``("succ n", proof)``: the constructor, then the names for what it
     carries (``_`` for one that needs no name). ``tactic="induction"`` gives
-    ``induction target with …``, where an arm also names its induction hypotheses."""
+    ``induction target with …``, where an arm also names its induction hypotheses;
+    ``using="Finset.induction_on"`` names the induction principle and ``generalizing="m"``
+    the variables its hypothesis quantifies."""
     if tactic not in ("cases", "induction"):
         raise TacticError(f"cases_with: tactic must be 'cases' or 'induction', got {tactic!r}")
     if not arms:
@@ -1184,8 +1237,11 @@ def cases_with(target: TermLike, *arms: tuple[str, Tactic], tactic: str = "cases
         if proof is None:
             raise TacticError(f"cases_with arm {ctor}: give its proof")
         out.append((ctor, _names(words[1:], placeholder=True), proof))
-    return CasesWith(tactic=tactic, target=_term(target), arms=tuple(out),
-                     origin=caller_origin())
+    if using:
+        validate_qualified_name(using, "induction principle")
+    gen = _names(generalizing.split() if isinstance(generalizing, str) else generalizing)
+    return CasesWith(tactic=tactic, target=_term(target), arms=tuple(out), using=using,
+                     generalizing=gen, origin=caller_origin())
 
 
 def note(name: str, term: TermLike) -> Note:

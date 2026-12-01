@@ -75,6 +75,21 @@ INSTANCE_MODULES: dict[str, tuple[str, ...]] = {
 }
 
 
+#: notation that names no declaration: the text that uses it -> the module defining it.
+#: Without the module the text still parses, as something else (`![a, b]` is `!` applied
+#: to a list), so no unknown name is reported.
+NOTATION_MODULES: dict[str, str] = {
+    "!![": "Mathlib.LinearAlgebra.Matrix.Notation",
+    "![": "Mathlib.Data.Fin.VecNotation",
+}
+
+
+def notation_modules(text: str) -> set[str]:
+    """Modules of the notations ``text`` uses (see :data:`NOTATION_MODULES`)."""
+    body = re.sub(r"--[^\n]*|/-.*?-/", " ", text, flags=re.S)
+    return {m for mark, m in NOTATION_MODULES.items() if mark in body}
+
+
 def register_instance_modules(type_class: str, *modules: str) -> None:
     """Modules providing instances of ``type_class`` (for narrowed imports)."""
     INSTANCE_MODULES[type_class] = tuple(dict.fromkeys(
@@ -252,7 +267,7 @@ def minimal_imports(text: str, project: Any = None) -> list[str]:
                                                                         body)}
     keep = [ln.split()[1] for ln in text.splitlines()
             if ln.startswith("import ") and len(ln.split()) > 1 and ln.split()[1] != "Mathlib"]
-    return sorted({*BASE, *mods, *tactics, *keep} - {"Init"})
+    return sorted({*BASE, *mods, *tactics, *notation_modules(text), *keep} - {"Init"})
 
 
 def with_imports(text: str, modules: list[str]) -> str:
@@ -306,7 +321,7 @@ def modules_by_suffix(names: set[str], index: dict[str, Any], limit: int = 4) ->
 
 
 __all__ = ["BASE", "INSTANCE_MODULES", "TACTIC_MODULES", "dot_candidates", "field_modules",
-           "fun_prop_modules",
+           "fun_prop_modules", "notation_modules", "NOTATION_MODULES",
            "instance_modules", "minimal_imports",
            "modules_by_suffix", "modules_for", "register_instance_modules", "unknown_names",
            "with_imports"]

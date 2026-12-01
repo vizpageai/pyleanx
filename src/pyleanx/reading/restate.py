@@ -82,10 +82,15 @@ def goal_of(decl: Declaration) -> GoalState:
     """The declaration's binders and type as a goal (hypotheses ⊢ statement)."""
     hyps: list[Hyp] = []
     k = 0
-    groups = [*section_variables(decl), *binder_groups(decl.binders)]
+    groups = [*section_variables(decl), *binder_groups(decl.binders, untyped=True)]
     used = {n for names, _, _ in groups for n in names.split()}
     anon = 0
     for names, typ, bracket in groups:
+        if not typ and bracket != "[":
+            # `{α β}`: Lean infers the type. A type variable when it is plainly one (an
+            # argument of an arrow, the type of a binder, the subject of an instance);
+            # otherwise a hole `(i : _)`, which Lean fills in as it did for the source.
+            typ = "Type*" if all(_used_as_type(n, groups) for n in names.split()) else "_"
         if bracket == "[":
             k += 1
             hyps.append(Hyp((f"inst✝{'' if k == 1 else k}",), typ))
@@ -100,6 +105,20 @@ def goal_of(decl: Declaration) -> GoalState:
             named.append(n)
         hyps.append(Hyp(tuple(named), typ))
     return GoalState(None, tuple(hyps), " ".join(decl.statement.split()))
+
+
+def _used_as_type(name: str, groups: list[tuple[str, str, str]]) -> bool:
+    """Is ``name`` used as a type in the other binders: ``(x : α)``, ``f : α → β``,
+    ``[Primcodable α]``, ``Set α``?"""
+    word = re.compile(r"(?<![\w.'])" + re.escape(name) + r"(?![\w.'])")
+    for _, typ, bracket in groups:
+        if not typ or not word.search(typ):
+            continue
+        parts = [x.strip(" ()") for x in re.split(r"→|×|->", typ)]
+        if name in parts or (bracket == "[" and typ.split()[-1].strip("()") == name) or \
+                re.search(rf"(?:Set|Finset|List|Option|Multiset) \(?{re.escape(name)}\b", typ):
+            return True
+    return False
 
 
 def section_variables(decl: Declaration) -> list[tuple[str, str, str]]:

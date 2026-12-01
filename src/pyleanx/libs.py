@@ -558,6 +558,7 @@ def _widen(lib: Library, rel: str, srcdir: Path, output: str, proj: object) -> l
         modules_by_suffix,
         modules_for,
         namespace_modules,
+        notation_modules,
         with_imports,
     )
 
@@ -569,6 +570,7 @@ def _widen(lib: Library, rel: str, srcdir: Path, output: str, proj: object) -> l
         found |= field_modules(output, text, load_index(proj))
     if "No theorems found for" in output:
         found |= fun_prop_modules(output, load_index(proj))
+    found |= notation_modules(text)       # a notation that parsed as something else
     if not names and not found:
         return []
     if names:

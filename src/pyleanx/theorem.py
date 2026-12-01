@@ -354,16 +354,24 @@ def theorem(
 
 
 def _validate_open(o: str) -> str:
-    """``"A.B"`` or ``"scoped A.B"``."""
+    """``"A.B"``, ``"scoped A.B"``, or ``"A.B (x y)"`` (only ``x`` and ``y`` of ``A.B``)."""
     if isinstance(o, str) and o.startswith("scoped "):
         return "scoped " + validate_qualified_name(o[len("scoped "):].strip(),
                                                    "opened namespace")
+    if isinstance(o, str) and o.endswith(")") and " (" in o:
+        ns, _, ids = o[:-1].partition(" (")
+        names = [validate_qualified_name(n, "opened name") for n in ids.split()]
+        if not names:
+            raise ValueError(f"open {o!r}: list the names to open")
+        return f"{validate_qualified_name(ns.strip(), 'opened namespace')} ({' '.join(names)})"
     return validate_qualified_name(o, "opened namespace")
 
 
 def open_lines(opens: Iterable[str]) -> list[str]:
     """``open A B in`` / ``open scoped C in`` lines for a theorem's ``opens``."""
-    plain = [o for o in opens if not o.startswith("scoped ")]
+    only = [o for o in opens if o.endswith(")")]
+    plain = [o for o in opens if not o.startswith("scoped ") and o not in only]
     scoped = [o[len("scoped "):] for o in opens if o.startswith("scoped ")]
     return ([f"open {' '.join(plain)} in"] if plain else []) + (
-        [f"open scoped {' '.join(scoped)} in"] if scoped else [])
+        [f"open scoped {' '.join(scoped)} in"] if scoped else []) + [
+        f"open {o} in" for o in only]

@@ -269,9 +269,47 @@ end P
     lean = render_module([r.theorem]).source
     assert "  cases N with\n  | zero => exact rfl\n  | succ n =>\n" in lean
     assert "      induction n with\n      | zero => rfl\n" in lean
-    # a form PyLeanX does not write (`generalizing`) stays Lean text, still a valid proof
+    # the induction principle and the generalized variables are part of the construct
     g = restructure(idx["P.general"], idx)
-    assert "pl.cases_with" not in g.script and "generalizing m with" in g.script
+    assert "tactic='induction', generalizing=['m'])" in g.script
+    assert "induction n generalizing m with" in render_module([g.theorem]).source
+
+
+def test_combinators_and_patterns_are_rewritten() -> None:
+    src = """
+theorem main (a b : ℝ) (s : Finset ℕ) (h : a ≤ b ∧ 0 ≤ a) (hor : a = b ∨ a < b) :
+    (a ≤ b ∧ 0 ≤ b) ∧ True := by
+  classical
+  rcases h with ⟨h1, h2⟩
+  rcases hor with he | hlt
+  · constructor <;> simp
+  · constructor <;> first | linarith | trivial
+  split_ifs with hx <;> omega
+  unfold foo; positivity
+  induction s using Finset.induction_on with
+  | empty => simp
+  | @insert x t hx ih => exact ih
+"""
+    idx = SourceIndex.from_text(src, "C")
+    r = restructure(idx["main"], idx)
+    s = r.script
+    assert "pl.classical()" in s
+    assert "pl.cases(pl.lean_term('h'), 'h1 h2')" in s          # ⟨h1, h2⟩: one alternative
+    assert "pl.cases(pl.lean_term('hor'), 'he', 'hlt')" in s    # he | hlt: two
+    assert "pl.then_all(pl.constructor(), pl.simp())" in s
+    assert "pl.then_all(pl.split_ifs('hx'), pl.omega())" in s
+    assert "pl.steps(pl.unfold('foo'), pl.positivity())" in s   # `a; b`: one after the other
+    assert "('@insert x t hx ih', pl.exact(pl.lean_term('ih')))" in s
+    assert "tactic='induction', using='Finset.induction_on')" in s
+    # a combinator with a part PyLeanX does not write stays whole, as Lean text
+    assert "pl.raw_tactic('constructor <;> first | linarith | trivial')" in s
+    lean = render_module([r.theorem]).source
+    assert "  rcases h with ⟨h1, h2⟩\n  rcases hor with he | hlt\n  · constructor <;> simp\n" in lean
+    assert "  induction s using Finset.induction_on with\n  | empty => simp\n" in lean
+    both = pl.then_all(pl.constructor(), pl.linarith(), pl.simp())
+    assert str(both) == "constructor <;> linarith <;> simp"
+    with pytest.raises(pl.errors.TacticError, match="one line"):
+        pl.then_all(pl.constructor(), pl.proof(pl.simp(), pl.rfl()))
 
 
 def test_more_steps_have_their_own_constructs() -> None:

@@ -229,11 +229,15 @@ class _Writer:
         local), if any."""
         if head.split(".")[0] in self.local:
             return None
-        for hit in self.index.resolve(head, self.decl, None):
-            d = self.index.decls.get(hit)
-            if d is not None and d.kind == "theorem" and not d.private and hit != \
-                    self.decl.name:
-                return hit
+        hits = self.index.resolve(head, self.decl, None)
+        # `lemma.to_comp.comp a b` applies what the lemma gives, not the lemma: only a name
+        # that is the theorem itself (nothing projected from it) becomes a citation
+        if len(hits) != 1 or hits[0].split(".")[-1] != head.split(".")[-1]:
+            return None
+        d = self.index.decls.get(hits[0])
+        if d is not None and d.kind == "theorem" and not d.private and hits[0] != \
+                self.decl.name:
+            return hits[0]
         return None
 
     def term(self, text: str) -> str:
@@ -311,7 +315,8 @@ class _Writer:
         the steps at ``k`` are not of that form (the caller keeps them as they are)."""
         s = steps[k]
         head = " ".join(strip_comments(s.source).split())
-        m = re.fullmatch(r"(cases|induction) (.+) with", head)
+        m = re.fullmatch(r"(cases|induction) (.+?)(?: using ([^\W\d][\w'.]*))?"
+                         r"(?: generalizing((?: [^\W\d][\w']*)+))? with", head)
         if m is None or s.tactic not in ("cases", "induction"):
             return None
         target = m.group(2)
@@ -350,6 +355,8 @@ class _Writer:
             kids.append(StructuredStep(g.number, "cases", code, src, f"Case {pattern}.",
                                        g.line, (), True, branch))
         extra = "" if m.group(1) == "cases" else f",\n            tactic={m.group(1)!r}"
+        extra += f", using={m.group(3)!r}" if m.group(3) else ""
+        extra += f", generalizing={m.group(4).split()!r}" if m.group(4) else ""
         code = (f"pl.cases_with({self.term(target)},\n            "
                 + ",\n            ".join(codes) + extra + ")")
         if not self.builds(code):
@@ -371,6 +378,17 @@ class _Writer:
                                   structured)
 
         rest = lean[len(s.tactic):].strip() if lean.startswith(s.tactic) else ""
+        flat = " ".join(lean.split())
+        several = len(_split_top(flat, ";")) > 1 or len(_split_top(flat, "<;>")) > 1
+        if several and not _top_by(flat):
+            # several tactics in one step: all of them PyLeanX, or the step as written
+            # (never `exact (t <;> s)`: the combinator is not part of the term)
+            joined = None if re.search(r"(?<![\w.])by(?![\w'])", mask(lean)[0]) and \
+                not one_line else self.one_line(s.tactic, flat)
+            if joined is not None:
+                return done(joined)
+            raw = f"pl.raw_tactic({lean!r})"
+            return done(f"pl.conclude(proof={raw})" if last else raw, False)
         if s.tactic == "intro" and one_line:
             names = rest.split()
             if names and all(_ok_name(n) for n in names):
@@ -402,9 +420,8 @@ class _Writer:
                 r"(?<![\w.])by(?![\w'])", mask(rest)[0])):
             code = f"pl.{s.tactic}({self.term(rest)})"
             return done(code)
-        same = self.transparent(s.tactic, " ".join(lean.split()))
-        if same is None and no_by:
-            same = self.written(s.tactic, " ".join(lean.split()))
+        same = self.one_line(s.tactic, " ".join(lean.split())) if no_by else \
+            self.transparent(s.tactic, " ".join(lean.split()))
         if same is not None:
             return done(same)
         raw = f"pl.raw_tactic({lean!r})"
@@ -486,6 +503,29 @@ class _Writer:
                 step.children = branch
                 return step
         return done(f"{head}pl.raw_tactic({proof!r}))")
+
+    def one_line(self, tactic: str, lean: str) -> str | None:
+        """A step on one line as PyLeanX: a tactic PyLeanX writes itself, or several of
+        them joined by ``<;>`` (``pl.then_all``) or ``;`` (one after the other)."""
+        for sep, make in ((";", "pl.steps"), ("<;>", "pl.then_all")):
+            parts = _split_top(lean, sep)
+            if len(parts) > 1:
+                if _top_by(lean):       # `have h : P := by a; b`: both belong to the `by`
+                    return None
+                codes = []
+                for part in parts:
+                    word = re.match(r"[^\W\d][\w'?!]*|·", part)
+                    code = self.one_line(word.group(0), part) if word else None
+                    if code is None:
+                        return None
+                    codes.append(code)
+                return f"{make}({', '.join(codes)})"
+        code = self.transparent(tactic, lean) or self.written(tactic, lean)
+        if code is None and tactic in ("exact", "apply") and len(lean) > len(tactic) + 1:
+            code = self.round_trip(
+                f"pl.{tactic}({self.term(lean[len(tactic):].strip())})",
+                f"pl.{tactic}(pl.lean_term({lean[len(tactic):].strip()!r}))", lean)
+        return code
 
     def local_lemma(self, lean: str) -> tuple[str, str] | None:
         """``have h (x : T) (hx : P x) : Q x := proof``, a claim with its own arguments:
@@ -616,11 +656,35 @@ class _Writer:
                 return f"pl.{tactic}({', '.join(args)})"
 
             return both(simp)
-        if tactic in ("funext", "ext", "subst", "by_contra"):
+        if tactic in ("funext", "ext", "subst", "by_contra", "fin_cases"):
             names = rest.split()
             if all(_ok_name(n) for n in names) and (names or tactic == "by_contra"):
                 return self.round_trip(f"pl.{tactic}({', '.join(map(repr, names))})", None, lean)
             return None
+        if tactic == "split_ifs":
+            m = re.fullmatch(rf"split_ifs(?: with((?: {name})+))?", lean)
+            if m is None:
+                return None
+            names = (m.group(1) or "").split()
+            return self.round_trip(f"pl.split_ifs({', '.join(map(repr, names))})", None, lean)
+        if tactic == "classical" and not rest:
+            return self.round_trip("pl.classical()", None, lean)
+        if tactic == "rcases":
+            # `rcases h with ⟨a, b⟩` and `rcases h with a | b`: names only, one level
+            m = re.fullmatch(r"rcases (.+) with (.+)", lean)
+            if m is None:
+                return None
+            alts = []
+            for alt in m.group(2).split("|"):
+                alt = alt.strip()
+                inner = re.fullmatch(r"⟨([^⟨⟩|]*)⟩", alt)
+                names = [x.strip() for x in inner.group(1).split(",")] if inner else [alt]
+                if not all(re.fullmatch(name, n) and _ok_name(n) for n in names) or \
+                        (inner and len(names) < 2):
+                    return None
+                alts.append(" ".join(names))
+            return both(lambda t: f"pl.cases({t(m.group(1))}, "
+                                  f"{', '.join(map(repr, alts))})")
         if tactic in ("push_cast", "fun_prop") and not rest:
             return self.round_trip(f"pl.{tactic}()", None, lean)
         if tactic == "congr" and re.fullmatch(r"\d*", rest):
@@ -662,6 +726,41 @@ _TRANSPARENT = re.compile(
     r"(?P<t>ring|omega|positivity|rfl|decide|constructor|assumption|linarith|nlinarith|"
     r"norm_num|simp|rw|unfold)(?P<only> only)?(?: \[(?P<items>.*)\])?"
     r"(?P<names>(?: [^\W\d][\w'.₀-₉]*)+)??(?: at(?P<at>(?: [^\W\d][\w'₀-₉]*)+))?")
+
+
+def _top_by(text: str) -> bool:
+    """Does ``text`` have a ``by`` outside brackets (a tactic block that takes the rest)?"""
+    depth = 0
+    for m in re.finditer(r"[(\[{⟨]|[)\]}⟩]|(?<![\w.'])by(?![\w'])", text):
+        tok = m.group(0)
+        if tok in "([{⟨":
+            depth += 1
+        elif tok in ")]}⟩":
+            depth -= 1
+        elif depth == 0:
+            return True
+    return False
+
+
+def _split_top(text: str, sep: str) -> list[str]:
+    """``text`` split at ``sep`` outside brackets (``[text]`` if a part would be empty or
+    the brackets do not balance). ``;`` does not split inside ``<;>``."""
+    out, depth, start, k = [], 0, 0, 0
+    while k < len(text):
+        ch = text[k]
+        if ch in "([{⟨":
+            depth += 1
+        elif ch in ")]}⟩":
+            depth -= 1
+        elif depth == 0 and text.startswith(sep, k) and not (
+                sep == ";" and (text[k - 1:k] == "<" and text[k + 1:k + 2] == ">")):
+            out.append(text[start:k].strip())
+            start = k + len(sep)
+            k += len(sep)
+            continue
+        k += 1
+    out.append(text[start:].strip())
+    return out if depth == 0 and all(out) else [text]
 
 
 def _split_commas(text: str) -> list[str]:

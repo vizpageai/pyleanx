@@ -364,10 +364,14 @@ class _Decoder:
             return P.Named(keyword=str(d[1]), names=tuple(d[2]))
         if kw == "by_cases":
             return P.ByCases(name=str(d[1]), prop=self.expr(d[2]))
+        if kw == "then_all":
+            return P.ThenAll(tactics=tuple(self.tactic(t) for t in d[1]))
         if kw == "cases_with":
             return P.CasesWith(tactic=str(d[1]), target=self.term(d[2]),
                                arms=tuple((str(c), tuple(ns), self.tactic(t))
-                                          for c, ns, t in d[3]))
+                                          for c, ns, t in d[3]),
+                               using=str(d[4]) if len(d) > 4 else "",
+                               generalizing=tuple(d[5]) if len(d) > 5 else ())
         if kw == "induction":
             return P.Induction(var=d[1], zero=self.opt_tactic(d[2]), succ=self.opt_tactic(d[3]),
                                succ_names=tuple(d[4]))

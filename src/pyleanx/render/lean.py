@@ -355,6 +355,7 @@ def _structured_lines(t: Tactic) -> list[str]:
         Obtain,
         Refine,
         Show,
+        ThenAll,
         Unfold,
     )
 
@@ -387,6 +388,8 @@ def _structured_lines(t: Tactic) -> list[str]:
         alts = " | ".join(
             (f"⟨{', '.join(a)}⟩" if len(a) > 1 else a[0]) for a in t.alternatives)
         return [f"rcases {render_term(t.source)} with {alts}"]
+    if isinstance(t, ThenAll):
+        return [" <;> ".join(ln for x in t.tactics for ln in render_tactic_lines(x))]
     if isinstance(t, Note):
         return [f"have {t.name + ' ' if t.name else ''}:= {render_term(t.term)}"]
     if isinstance(t, LocalDef):
@@ -400,7 +403,10 @@ def _structured_lines(t: Tactic) -> list[str]:
     if isinstance(t, ByCases):
         return [f"by_cases {t.name} : {render_expr(t.prop)}"]
     if isinstance(t, CasesWith):
-        return [f"{t.tactic} {render_term(t.target)} with",
+        head = f"{t.tactic} {render_term(t.target)}"
+        head += f" using {t.using}" if t.using else ""
+        head += (" generalizing " + " ".join(t.generalizing)) if t.generalizing else ""
+        return [head + " with",
                 *(ln for c, ns, p in t.arms
                   for ln in _alternative("| " + " ".join([c, *ns]) + " =>", p))]
     if isinstance(t, Induction):

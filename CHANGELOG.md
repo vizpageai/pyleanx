@@ -11,6 +11,12 @@ Explaining whole Lean developments, and connecting them to their paper and to Py
 
 ### Added
 
+- `pl.then_all(t, s)` (`t <;> s`), `pl.fin_cases`, `pl.split_ifs`, `pl.classical`;
+  `pl.cases_with(…, using="Finset.induction_on", generalizing="m")`; `rcases h with ⟨a, b⟩`
+  and `a | b` are `pl.cases`; `a; b` on one line is `pl.steps`. Navier–Stokes: 41,889 of
+  46,175 steps (90.7%).
+- `pl.Theorem(opens=["Nat.Partrec (Code)"])`: open only the listed names
+  (`open Nat.Partrec (Code) in`).
 - Rewritten proofs are PyLeanX at every depth: the proof of a claim (`have h : P := by …`)
   and of each arm of a pattern match is rewritten in turn, numbered under its step
   (`2.1.1`). `pl.claim(prop, name=…, given="(x : ℝ) (hx : 0 < x)", proof=…)` is a claim
@@ -132,6 +138,12 @@ Explaining whole Lean developments, and connecting them to their paper and to Py
   the failing one (they were all compiled again on the next run).
 - Rewritten claims: a name a proof step obtained or a pattern bound is Lean text of
   unknown sort (`pl.lean_term('k')`), no longer marked as a real number.
+- Found by having Lean check every rewrite of a module (first run: 105 of 164 verified):
+  a binder with no type (`{α β}`) was dropped from the statement (now a type variable
+  when plainly one, else a hole `(i : _)`); `open A (x)` was rendered as `open A`;
+  `lemma.to_comp.comp a b` was cited as `lemma a b`; `apply t <;> s` was written
+  `apply (t <;> s)`.
+- Narrowed imports: notation that names no declaration (`![a, b]`) brings its module.
 - Import widening never adds a Mathlib module that the project's Mathlib does not have;
   `Primcodable`, `Denumerable`, `Encodable` are in the instance table.
 - Import widening: a missing instance whose class is printed with dot notation on its

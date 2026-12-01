@@ -194,7 +194,9 @@ class Declaration:
                 "variables": self.variables}
 
 
-def binder_groups(binders: str) -> list[tuple[str, str, str]]:
+def binder_groups(binders: str, untyped: bool = False) -> list[tuple[str, str, str]]:
+    """``(names, type, bracket)`` for each binder group. A group that gives no type
+    (``{α β}``) is left out unless ``untyped``, where its type is ``""``."""
     out: list[tuple[str, str, str]] = []
     i, s = 0, binders
     while i < len(s):
@@ -213,6 +215,8 @@ def binder_groups(binders: str) -> list[tuple[str, str, str]]:
                 out.append((inner[:k].strip(), " ".join(inner[k + 1:].split()), c))
             elif c == "[":
                 out.append(("", " ".join(inner.split()), c))
+            elif untyped and inner.strip():
+                out.append((" ".join(inner.split()), "", c))
             i = j
         else:
             i += 1
@@ -278,7 +282,15 @@ def parse_source(text: str, module: str = "", path: str = "") -> SourceFile:
             # `open scoped X` activates X's notation and instances, not its names
             mark = "scoped " if m.group(1) else ""
             names: list[str] = []
-            for w in m.group(2).split():
+            # `open A (x y)` opens only x and y of A: kept as the one entry "A (x y)"
+            listed = re.sub(r"(\S+)\s*\(([^()]*)\)",
+                            lambda g: g.group(1) + "\x00" + "\x01".join(g.group(2).split()),
+                            m.group(2))
+            for w in listed.split():
+                if "\x00" in w:
+                    ns_, ids = w.split("\x00")
+                    names.append(f"{ns_} ({' '.join(ids.split(chr(1)))})")
+                    continue
                 if w in ("hiding", "renaming") or w.startswith("("):
                     break
                 if w == "in":
@@ -532,6 +544,10 @@ class SourceIndex:
             if self._known(cand):
                 return cand
         for o in decl.opens:
+            if " (" in o:                      # `open A (x y)`: only the listed names
+                o, _, ids = o.partition(" (")
+                if name.split(".")[0] not in ids.rstrip(")").split():
+                    continue
             for sp in [*_prefixes(decl.namespace)[:-1], ""]:
                 full_o = f"{sp}.{o}" if sp else o
                 cand = f"{full_o}.{name}"
