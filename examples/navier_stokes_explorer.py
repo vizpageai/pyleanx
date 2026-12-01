@@ -118,9 +118,9 @@ def main() -> None:
             failed.append(f"{n.name}: {e}")
             continue
         done, steps, total = done + 1, steps + a, total + b
-    print(f"\n4. {done} of {done + len(failed)} proofs rewritten top-level in PyLeanX "
+    print(f"\n4. {done} of {done + len(failed)} proofs rewritten in PyLeanX, at every depth "
           f"({steps:,} of {total:,} steps as PyLeanX constructs, the rest kept as Lean "
-          f"text; {time.time() - t0:.0f} s; not checked by Lean here).")
+          f"text; {time.time() - t0:.0f} s; checked by Lean with --verify).")
     for f in failed[:5]:
         print("   not rewritten:", f)
     print(f"\n   {args.show}, rewritten:\n")
