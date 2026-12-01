@@ -58,6 +58,13 @@ INSTANCE_MODULES: dict[str, tuple[str, ...]] = {
     "CompleteSpace": ("Mathlib.Analysis.Normed.Module.FiniteDimension",),
     "FiniteDimensional": ("Mathlib.Analysis.InnerProductSpace.PiL2",),
     "ProperSpace": ("Mathlib.Analysis.Normed.Module.FiniteDimension",),
+    # negation-invariance of Lebesgue measure: Haar measures on ℝ and on ℝ-vector spaces
+    "IsNegInvariant": ("Mathlib.MeasureTheory.Measure.Haar.Unique",
+                       "Mathlib.MeasureTheory.Measure.Lebesgue.EqHaar"),
+    "IsInvInvariant": ("Mathlib.MeasureTheory.Measure.Haar.Unique",),
+    # the order on products and function spaces (`convex_Icc` in ℝ × (Fin 3 → ℝ))
+    "IsOrderedAddMonoid": ("Mathlib.Algebra.Order.Monoid.Prod", "Mathlib.Algebra.Order.Pi"),
+    "IsOrderedMonoid": ("Mathlib.Algebra.Order.Monoid.Prod", "Mathlib.Algebra.Order.Pi"),
     "HasContDiffBump": ("Mathlib.Analysis.Calculus.BumpFunction.InnerProduct",
                         "Mathlib.Analysis.Calculus.BumpFunction.FiniteDimension"),
 }
@@ -72,9 +79,14 @@ def register_instance_modules(type_class: str, *modules: str) -> None:
 def instance_modules(output: str) -> set[str]:
     """Modules for the type classes Lean ``failed to synthesize`` in ``output``."""
     out: set[str] = set()
-    for cls in re.findall(r"failed to synthesize(?: instance of type class)?\s+(?:@)?"
-                          r"([A-Z][\w.]*)", output):
-        out.update(INSTANCE_MODULES.get(cls.split(".")[-1], ()))
+    # the class is the head, or (dot notation on its argument, `volume.IsNegInvariant`)
+    # the last capitalized part of the first word
+    for word in re.findall(r"failed to synthesize(?: instance of type class)?\s+(?:@)?"
+                           r"([^\W\d][\w.]*)", output):
+        for part in reversed(word.split(".")):
+            if part[:1].isupper():
+                out.update(INSTANCE_MODULES.get(part, ()))
+                break
     return out
 
 

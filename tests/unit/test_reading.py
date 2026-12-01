@@ -211,6 +211,11 @@ def test_imports_for_errors_that_name_no_unknown_identifier():
            "  No theorems found for `Real.exp` in order to prove `ContDiff ℝ ∞ fun θ0 => "
            "Real.exp θ0`")
     assert I.fun_prop_modules(out, index) == {"Mathlib.Analysis.SpecialFunctions.ExpDeriv"}
+    # a class printed with dot notation on its argument
+    out = "error: failed to synthesize instance of type class\n  volume.IsNegInvariant\n"
+    assert "Mathlib.MeasureTheory.Measure.Haar.Unique" in I.instance_modules(out)
+    assert I.instance_modules("failed to synthesize\n  BorelSpace ℝ") == {
+        "Mathlib.MeasureTheory.Constructions.BorelSpace.Basic"}
     # a field of a term that is not a hypothesis: found by the field's name
     out = ("error: Invalid field `isSymmSndFDerivAt`: The environment does not contain "
            "`Function.isSymmSndFDerivAt`")

@@ -1,5 +1,29 @@
 # Roadmap and status
 
+## Rearrangement proof proposal (2026-12-01)
+
+- Added `examples/pythagoras_rearrangement.py`: a conditional algebraic lemma
+  deriving `a^2 + b^2 = c^2` from `(a+b)^2 = 4*(a*b/2) + c^2`, using typed
+  `have` / `ring` / `linarith` steps and the existing axiom-audited backend.
+- This is **not a complete geometric rearrangement proof**: the area identity
+  is an explicit hypothesis. The geometry API has no polygon-area or dissection
+  operations. Remaining work is to construct the four congruent right triangles,
+  prove the central region is a square of hypotenuse side length, and establish
+  coverage, disjoint interiors and area additivity without invoking Pythagoras.
+- Retained integration tests for the conditional lemma and rejection of the
+  unconditional claim about arbitrary real lengths.
+- Environment: Python 3.13.14, PyLeanX 0.2.0, Lean 4.34.1 (commit
+  `5045d0056413266e57c625dcd7c365b10e377c52`), Mathlib
+  `d13f23b723b8a846827a245b89c10fc7d3f11612`; existing cache used.
+- `.venv/Scripts/python.exe -m pyleanx doctor`: exit 0, all checks passed.
+- `.venv/Scripts/python.exe -m ruff check examples/pythagoras_rearrangement.py tests/integration/test_pythagoras_rearrangement.py`:
+  exit 0, all checks passed.
+- `.venv/Scripts/python.exe -m pytest tests/integration/test_pythagoras_rearrangement.py -q`:
+  exit 0, **2 passed in 174.34 s**, using real pinned Lean with result-cache reuse
+  disabled. The conditional lemma passed its axiom audit under the standard policy;
+  the unconditional claim was rejected. This does not certify the geometric construction.
+- No milestone completion or milestone commit: this is a scoped example proposal.
+
 Current planning review: [reusable mathematical foundations and textbook authoring](foundations.md).
 See the [2026-11-17 review evidence](#foundation-review-2026-11-17) for current local checks;
 the dated implementation entries below are historical records.
@@ -275,8 +299,15 @@ explained; to investigate on an idle machine before claiming batch speedups).
   constructs) and its restatement, 26 s each, axioms `propext`, `Classical.choice`,
   `Quot.sound`. Found and fixed on the way: a failed `build-lib` dropped the up-to-date
   record of later modules (no unit test: it needs a compiler), and `fun_prop` lemmas
-  were not imported. Not built: `sheet_theorem` (26 modules),
-  `balanced_three_stack_realization` (60), `VelocityDetection.main_result` (152).
+  were not imported.
+- **A third (2026-12-01)**: `OAI.Solenoidal.sheet_theorem` (26 more modules; library `oai`
+  84 modules). Lean **verified** its rewrite (1,777 s under memory pressure) and its
+  restatement (25 s), same three axioms. The rewrite is 0 of 3 steps PyLeanX constructs: a
+  `cases … with | … => …` pattern match stays Lean text (next thing to structure). Two
+  instance classes were added to the import table (`IsNegInvariant`,
+  `IsOrderedAddMonoid`), and a class printed with dot notation on its argument
+  (`volume.IsNegInvariant`) is now recognized. Not built:
+  `balanced_three_stack_realization` (60 modules), `VelocityDetection.main_result` (152).
   This needed `--extend` and fixes to import narrowing (modules without their own
   `import Mathlib`; fields of terms that are not hypotheses) and to recorded hashes.
 - Known limits: `cover` chooses by size, not importance; `have h := term`, `refine`,

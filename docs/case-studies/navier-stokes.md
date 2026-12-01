@@ -13,10 +13,10 @@ It differs from the [Vlasov–Maxwell case study](vlasov-maxwell.md) in two ways
 needed new core features: it is three times larger, and it has **no single main theorem**.
 
 Everything on this page except the section [Checked by Lean](#checked-by-lean) is read
-from the source text. Lean checked **two** rewritten proofs here, those of the declared theorems
-`OAI.AlternatingNS.alternating` (with its statement written out in full) and
-`OAI.BoxTransport.Routing.balanced_box_routing`, after building the 47 modules they
-need; the other 9,726 rewrites are not checked by Lean.
+from the source text. Lean checked **three** rewritten proofs here, those of the declared theorems
+`OAI.AlternatingNS.alternating` (with its statement written out in full),
+`OAI.BoxTransport.Routing.balanced_box_routing` and `OAI.Solenoidal.sheet_theorem`, after
+building the 73 modules they need; the other 9,725 rewrites are not checked by Lean.
 
 ```console
 $ git clone --filter=blob:none --sparse https://github.com/openai/math
@@ -226,9 +226,13 @@ What this establishes, and what it does not:
   restatement are verified with the same three axioms. Its statement names no single
   conclusion to write out; it reads `∃ U Φ, AdmissibleField U ∧ IsGlobalFlow U Φ ∧
   Delivers a b h k Φ` as written.
-* The other three declared theorems (`sheet_theorem`, 26 modules to build;
-  `balanced_three_stack_realization`, 60; `VelocityDetection.main_result`, 152) and the
-  eight from the cover are not built or checked.
+* A third, `OAI.Solenoidal.sheet_theorem` (26 more modules): its rewrite and its
+  restatement are verified with the same three axioms. Here the check says little about
+  the rewriting: the proof is a pattern match (`cases N with | zero => … | succ N => …`),
+  which stays Lean text, so 0 of its 3 steps are PyLeanX constructs.
+* The other two declared theorems (`balanced_three_stack_realization`, 60 modules to
+  build; `VelocityDetection.main_result`, 152) and the eight from the cover are not built
+  or checked.
 
 ## The explorer page
 
