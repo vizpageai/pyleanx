@@ -765,6 +765,121 @@ class CasesWith(Tactic):
 
 
 @dataclass(frozen=True)
+class Note(Tactic):
+    """``have h := term``: name what a lemma or a term gives (its statement is the
+    term's type; nothing is restated)."""
+
+    name: str = ""
+    term: Term = None  # type: ignore[assignment]
+
+    def imports(self) -> tuple[str, ...]:
+        return term_imports(self.term)
+
+    def canonical(self) -> Any:
+        return ["note", self.name, _canon_term(self.term)]
+
+
+@dataclass(frozen=True)
+class LocalDef(Tactic):
+    """``let x : T := value``: a local definition (``T`` optional)."""
+
+    name: str = ""
+    value: Term = None  # type: ignore[assignment]
+    type: str = ""
+
+    def imports(self) -> tuple[str, ...]:
+        return term_imports(self.value)
+
+    def canonical(self) -> Any:
+        return ["local_def", self.name, _canon_term(self.value), self.type]
+
+
+@dataclass(frozen=True)
+class Refine(Tactic):
+    """``refine term``: the goal follows from ``term``; each ``?_`` in it is a new goal."""
+
+    term: Term = None  # type: ignore[assignment]
+
+    def imports(self) -> tuple[str, ...]:
+        return term_imports(self.term)
+
+    def canonical(self) -> Any:
+        return ["refine", _canon_term(self.term)]
+
+
+@dataclass(frozen=True)
+class Change(Tactic):
+    """``change P`` (``at h``): restate the goal, or a hypothesis, as ``P``; Lean checks
+    the two are the same by definition."""
+
+    prop: Expr = None  # type: ignore[assignment]
+    at: tuple[str, ...] = ()
+
+    def canonical(self) -> Any:
+        return ["change", self.prop.canonical(), list(self.at)]
+
+
+@dataclass(frozen=True)
+class Simpa(_WithLemmas):
+    """``simpa [lemmas] using term``: simplify the goal and ``term`` until they agree."""
+
+    keyword: str = "simpa"
+    only: bool = False
+    using: Term | None = None
+
+    def imports(self) -> tuple[str, ...]:
+        return (*super().imports(), *(term_imports(self.using) if self.using is not None else ()))
+
+    def canonical(self) -> Any:
+        return ["simpa", self.only, [_canon_term(t) for t in self.lemmas],
+                _canon_term(self.using) if self.using is not None else None]
+
+
+@dataclass(frozen=True)
+class Dsimp(Simp):
+    """``dsimp [lemmas]``: simplify by definitional unfolding only."""
+
+    keyword: str = "dsimp"
+
+    def canonical(self) -> Any:
+        return ["dsimp", self.only, [_canon_term(t) for t in self.lemmas], list(self.at)]
+
+
+@dataclass(frozen=True)
+class SimpRw(_WithLemmas):
+    """``simp_rw [rules] at h``: rewrite with each rule in turn, also under binders."""
+
+    keyword: str = "simp_rw"
+    at: tuple[str, ...] = ()
+
+    def canonical(self) -> Any:
+        return ["simp_rw", [_canon_term(t) for t in self.lemmas], list(self.at)]
+
+
+@dataclass(frozen=True)
+class Named(Tactic):
+    """A tactic that is a keyword and names: ``funext x``, ``subst h``, ``by_contra h``,
+    ``push_cast``, ``fun_prop``, ``congr 1``."""
+
+    keyword: str = ""
+    names: tuple[str, ...] = ()
+
+    def canonical(self) -> Any:
+        return ["named", self.keyword, list(self.names)]
+
+
+@dataclass(frozen=True)
+class ByCases(Tactic):
+    """``by_cases h : P``: two goals, one with ``h : P`` and one with ``h : ¬P``."""
+
+    name: str = "h"
+    prop: Expr = None  # type: ignore[assignment]
+
+    def canonical(self) -> Any:
+        return ["by_cases", self.name, self.prop.canonical()]
+
+
+@dataclass(frozen=True)
 class Induction(Tactic):
     """``induction n with | zero => … | succ k ih => …`` on a natural number."""
 
@@ -1069,6 +1184,106 @@ def cases_with(target: TermLike, *arms: tuple[str, Tactic], tactic: str = "cases
         out.append((ctor, _names(words[1:], placeholder=True), proof))
     return CasesWith(tactic=tactic, target=_term(target), arms=tuple(out),
                      origin=caller_origin())
+
+
+def note(name: str, term: TermLike) -> Note:
+    """``have name := term``: name what ``term`` proves (``name=""`` for ``this``)."""
+    if name:
+        validate_identifier(name, "hypothesis name")
+    return Note(name=name, term=_term(term), origin=caller_origin())
+
+
+def local_def(name: str, value: TermLike, type: str = "") -> LocalDef:  # noqa: A002
+    """``let name : type := value`` inside a proof (``type`` is optional Lean type text)."""
+    from .types import validate_type_text
+
+    validate_identifier(name, "local definition name")
+    if type:
+        validate_type_text(type)
+    return LocalDef(name=name, value=_term(value), type=" ".join(type.split()),
+                    origin=caller_origin())
+
+
+def refine(term: TermLike) -> Refine:
+    """``refine term``: prove the goal with ``term``, leaving each ``?_`` as a new goal."""
+    return Refine(term=_term(term), origin=caller_origin())
+
+
+def change(prop: object, *, at: str | Iterable[str] = ()) -> Change:
+    """``change P`` (``at="h"`` for a hypothesis): restate it; Lean checks it is the same."""
+    from .expr import _as_prop
+
+    return Change(prop=_as_prop(prop, "change"), at=_names([at] if isinstance(at, str) else at),
+                  origin=caller_origin())
+
+
+def simpa(*lemmas: TermLike, using: TermLike | None = None, only: bool = False) -> Simpa:
+    """``simpa [lemmas] using term`` (``only=True`` for ``simpa only``)."""
+    return Simpa(lemmas=_terms(lemmas), only=only,
+                 using=_term(using) if using is not None else None, origin=caller_origin())
+
+
+def dsimp(*lemmas: TermLike, only: bool = False, at: str | Iterable[str] = ()) -> Dsimp:
+    """``dsimp [lemmas]`` (``only=True``, ``at="h"`` as for :func:`simp`)."""
+    return Dsimp(lemmas=_terms(lemmas), only=only,
+                 at=_names([at] if isinstance(at, str) else at), origin=caller_origin())
+
+
+def simp_rw(*rules: TermLike, at: str | Iterable[str] = ()) -> SimpRw:
+    """``simp_rw [rules]`` (``at="h"`` for a hypothesis)."""
+    if not rules:
+        raise TacticError("simp_rw needs at least one rule")
+    return SimpRw(lemmas=_terms(rules), at=_names([at] if isinstance(at, str) else at),
+                  origin=caller_origin())
+
+
+def _named(keyword: str, names: Iterable[str], *, need: bool = False) -> Named:
+    ns = _names(names)
+    if need and not ns:
+        raise TacticError(f"{keyword} needs at least one name")
+    return Named(keyword=keyword, names=ns, origin=caller_origin())
+
+
+def funext(*names: str) -> Named:
+    """``funext x``: prove two functions equal by proving it at each argument."""
+    return _named("funext", names, need=True)
+
+
+def subst(*names: str) -> Named:
+    """``subst h``: replace a variable using the equation ``h`` (or the variable itself)."""
+    return _named("subst", names, need=True)
+
+
+def by_contra(name: str = "") -> Named:
+    """``by_contra h``: assume the negation of the goal as ``h`` and derive ``False``."""
+    return _named("by_contra", [name] if name else [])
+
+
+def push_cast() -> Named:
+    """``push_cast``: move coercions (``↑``) towards the leaves."""
+    return _named("push_cast", [])
+
+
+def fun_prop() -> Named:
+    """``fun_prop``: prove continuity / differentiability / measurability of a function
+    from the lemmas registered for its parts."""
+    return _named("fun_prop", [])
+
+
+def congr(depth: int | None = None) -> Named:
+    """``congr n``: reduce an equality ``f a = f b`` to equalities of the arguments."""
+    if depth is not None and (not isinstance(depth, int) or depth < 0):
+        raise TacticError(f"congr depth must be a natural number, got {depth!r}")
+    return Named(keyword="congr", names=() if depth is None else (str(depth),),
+                 origin=caller_origin())
+
+
+def by_cases(name: str, prop: object) -> ByCases:
+    """``by_cases name : prop``: split on whether ``prop`` holds."""
+    from .expr import _as_prop
+
+    return ByCases(name=validate_identifier(name, "hypothesis name"),
+                   prop=_as_prop(prop, "by_cases"), origin=caller_origin())
 
 
 def induction(var: str, zero: Tactic | None = None, succ: Tactic | None = None, *,

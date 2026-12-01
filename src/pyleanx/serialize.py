@@ -344,6 +344,26 @@ class _Decoder:
             return P.Obtain(names=tuple(d[1]), source=self.term(d[2]))
         if kw == "cases":
             return P.Cases(source=self.term(d[1]), alternatives=tuple(tuple(a) for a in d[2]))
+        if kw == "note":
+            return P.Note(name=str(d[1]), term=self.term(d[2]))
+        if kw == "local_def":
+            return P.LocalDef(name=str(d[1]), value=self.term(d[2]), type=str(d[3]))
+        if kw == "refine":
+            return P.Refine(term=self.term(d[1]))
+        if kw == "change":
+            return P.Change(prop=self.expr(d[1]), at=tuple(d[2]))
+        if kw == "simpa":
+            return P.Simpa(only=bool(d[1]), lemmas=tuple(self.term(t) for t in d[2]),
+                           using=self.term(d[3]) if d[3] is not None else None)
+        if kw == "dsimp":
+            return P.Dsimp(only=bool(d[1]), lemmas=tuple(self.term(t) for t in d[2]),
+                           at=tuple(d[3]))
+        if kw == "simp_rw":
+            return P.SimpRw(lemmas=tuple(self.term(t) for t in d[1]), at=tuple(d[2]))
+        if kw == "named":
+            return P.Named(keyword=str(d[1]), names=tuple(d[2]))
+        if kw == "by_cases":
+            return P.ByCases(name=str(d[1]), prop=self.expr(d[2]))
         if kw == "cases_with":
             return P.CasesWith(tactic=str(d[1]), target=self.term(d[2]),
                                arms=tuple((str(c), tuple(ns), self.tactic(t))

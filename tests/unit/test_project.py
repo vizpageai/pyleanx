@@ -272,3 +272,86 @@ end P
     # a form PyLeanX does not write (`generalizing`) stays Lean text, still a valid proof
     g = restructure(idx["P.general"], idx)
     assert "pl.cases_with" not in g.script and "generalizing m with" in g.script
+
+
+def test_more_steps_have_their_own_constructs() -> None:
+    from pyleanx.errors import TacticError
+    from pyleanx.serialize import theorem_from_canonical
+
+    a, b = pl.var("a", pl.Real), pl.var("b", pl.Real)
+    steps = [
+        (pl.note("h1", pl.hyp("h")), "have h1 := h"),
+        (pl.note("", pl.hyp("h")), "have := h"),
+        (pl.local_def("c", pl.hyp("a"), type="ℝ"), "let c : ℝ := a"),
+        (pl.local_def("d", pl.hyp("c")), "let d := c"),
+        (pl.refine(pl.hyp("h")), "refine h"),
+        (pl.change(pl.Le(a, b)), "change a ≤ b"),
+        (pl.change(pl.Le(a, b), at="h"), "change a ≤ b at h"),
+        (pl.simpa(using=pl.hyp("h")), "simpa using h"),
+        (pl.simpa(pl.hyp("h1"), using=pl.hyp("h"), only=True), "simpa only [h1] using h"),
+        (pl.simpa(), "simpa"),
+        (pl.dsimp(only=True), "dsimp only"),
+        (pl.dsimp(pl.hyp("h1"), at="h"), "dsimp [h1] at h"),
+        (pl.simp_rw(pl.hyp("h1"), at="h"), "simp_rw [h1] at h"),
+        (pl.funext("x", "y"), "funext x y"),
+        (pl.subst("h"), "subst h"),
+        (pl.by_contra("hn"), "by_contra hn"),
+        (pl.by_contra(), "by_contra"),
+        (pl.push_cast(), "push_cast"),
+        (pl.fun_prop(), "fun_prop"),
+        (pl.congr(1), "congr 1"),
+        (pl.congr(), "congr"),
+        (pl.by_cases("hab", pl.Eq(a, b)), "by_cases hab : a = b"),
+    ]
+    for tactic, lean in steps:
+        assert str(tactic) == lean
+    thm = pl.Theorem("t", [a, b], assumptions={"h": pl.Le(a, b)}, conclusion=pl.Le(a, b),
+                     proof=pl.proof(*(t for t, _ in steps), pl.exact("h")))
+    assert theorem_from_canonical(thm.canonical()).to_lean() == thm.to_lean()
+    for bad in (lambda: pl.simp_rw(), lambda: pl.funext(), lambda: pl.congr(-1),
+                lambda: pl.subst()):
+        with pytest.raises(TacticError):
+            bad()
+    with pytest.raises(IdentifierError):
+        pl.note("h 1", pl.hyp("h"))
+
+
+def test_those_steps_are_rewritten_when_they_render_back() -> None:
+    src = """
+namespace Q
+theorem lem (a b : ℝ) (h : a ≤ b) : a - b ≤ 0 := by linarith
+theorem main (a b : ℝ) (f g : ℝ → ℝ) (h : a ≤ b) (hfg : ∀ x, f x = g x) :
+    f = g ∧ a - b ≤ 0 := by
+  have h1 := lem a b h
+  let c : ℝ := a + b
+  refine ⟨?_, ?_⟩
+  · funext x
+    change f x = g x
+    simpa using hfg x
+  · by_cases hab : a = b
+    · subst hab
+      simp_rw [sub_self]
+      simpa only [sub_self] using le_refl (0 : ℝ)
+    · by_contra hc
+      have h2 := lem a b
+        (by exact h)
+      exact hc h1
+end Q
+"""
+    idx = SourceIndex.from_text(src, "Q")
+    r = restructure(idx["Q.main"], idx)
+    s = r.script
+    # what a lemma gives is named, and the lemma is a citation of the development
+    assert "pl.note('h1', pl.ref('Q.lem', imports=['Q'])(pl.hyp('a'), pl.hyp('b'), " in s
+    assert "pl.local_def('c', pl.lean_term('a + b'), type='ℝ')" in s
+    assert "pl.refine(pl.lean_term('⟨?_, ?_⟩'))" in s
+    assert "pl.funext('x')" in s and "pl.subst('hab')" in s and "pl.by_contra('hc')" in s
+    assert "pl.simpa(using=pl.lean_term('hfg x'))" in s
+    assert "pl.simpa(pl.lean_term('sub_self'), using=pl.lean_term('le_refl (0 : ℝ)'), " in s
+    assert "pl.by_cases('hab', " in s and "pl.simp_rw(pl.lean_term('sub_self'))" in s
+    # a term with a tactic block on a later line keeps its layout: Lean text
+    assert "pl.raw_tactic('have h2 := lem a b\\n  (by exact h)')" in s
+    assert r.coverage() == (12, 13)
+    lean = render_module([r.theorem]).source
+    assert "  have h1 := Q.lem a b h\n  let c : ℝ := (a + b)\n  refine ⟨?_, ?_⟩\n" in lean
+    assert "    · subst hab\n      simp_rw [sub_self]\n" in lean

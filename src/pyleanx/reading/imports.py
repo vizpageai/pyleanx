@@ -65,6 +65,11 @@ INSTANCE_MODULES: dict[str, tuple[str, ...]] = {
     # the order on products and function spaces (`convex_Icc` in ℝ × (Fin 3 → ℝ))
     "IsOrderedAddMonoid": ("Mathlib.Algebra.Order.Monoid.Prod", "Mathlib.Algebra.Order.Pi"),
     "IsOrderedMonoid": ("Mathlib.Algebra.Order.Monoid.Prod", "Mathlib.Algebra.Order.Pi"),
+    # codes for computability: ℚ and ℤ are countable, lists and `Fin n → α` are coded
+    "Primcodable": ("Mathlib.Data.Rat.Denumerable", "Mathlib.Basic.Denumerable",
+                    "Mathlib.Computability.Primrec.List"),
+    "Denumerable": ("Mathlib.Data.Rat.Denumerable", "Mathlib.Basic.Denumerable"),
+    "Encodable": ("Mathlib.Data.Rat.Denumerable", "Mathlib.Logic.Encodable.Basic"),
     "HasContDiffBump": ("Mathlib.Analysis.Calculus.BumpFunction.InnerProduct",
                         "Mathlib.Analysis.Calculus.BumpFunction.FiniteDimension"),
 }

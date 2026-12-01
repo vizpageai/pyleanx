@@ -37,6 +37,8 @@ from ..proofs import (
     RawTactic,
     Rewrite,
     Simp,
+    Simpa,
+    SimpRw,
     Steps,
     Tactic,
     Term,
@@ -281,9 +283,17 @@ def render_tactic_lines(t: Tactic) -> list[str]:
             out.append("· " + lines[0])
             out.extend("  " + ln for ln in lines[1:])
         return out
-    if isinstance(t, Simp):
-        head = "simp only" if t.only else "simp"
+    if isinstance(t, Simpa):
+        head = "simpa only" if t.only else "simpa"
         lem = (" " + _lemma_list(t.lemmas)) if (t.lemmas or t.only) else ""
+        return [head + lem + (f" using {render_term(t.using)}" if t.using is not None else "")]
+    if isinstance(t, SimpRw):
+        return ["simp_rw " + _lemma_list(t.lemmas) + _at(t.at)]
+    if isinstance(t, Simp):
+        head = f"{t.keyword} only" if t.only else t.keyword
+        # `simp only []` states that no lemma is used; `dsimp only` is written bare
+        listed = t.lemmas or (t.only and t.keyword == "simp")
+        lem = (" " + _lemma_list(t.lemmas)) if listed else ""
         return [head + lem + _at(t.at)]
     if isinstance(t, _WithLemmas):
         return [t.keyword + ((" " + _lemma_list(t.lemmas)) if t.lemmas else "")]
@@ -327,9 +337,11 @@ def _attach(head: str, block: list[str], indent: str = "  ") -> list[str]:
 def _structured_lines(t: Tactic) -> list[str]:
     from ..proofs import (
         Auto,
+        ByCases,
         Calc,
         Cases,
         CasesWith,
+        Change,
         Claim,
         Conclude,
         Ext,
@@ -337,7 +349,11 @@ def _structured_lines(t: Tactic) -> list[str]:
         Induction,
         Justify,
         Let,
+        LocalDef,
+        Named,
+        Note,
         Obtain,
+        Refine,
         Show,
         Unfold,
     )
@@ -371,6 +387,18 @@ def _structured_lines(t: Tactic) -> list[str]:
         alts = " | ".join(
             (f"⟨{', '.join(a)}⟩" if len(a) > 1 else a[0]) for a in t.alternatives)
         return [f"rcases {render_term(t.source)} with {alts}"]
+    if isinstance(t, Note):
+        return [f"have {t.name + ' ' if t.name else ''}:= {render_term(t.term)}"]
+    if isinstance(t, LocalDef):
+        return [f"let {t.name}{' : ' + t.type if t.type else ''} := {render_term(t.value)}"]
+    if isinstance(t, Refine):
+        return [f"refine {render_term(t.term)}"]
+    if isinstance(t, Change):
+        return [f"change {render_expr(t.prop)}" + _at(t.at)]
+    if isinstance(t, Named):
+        return [" ".join([t.keyword, *t.names])]
+    if isinstance(t, ByCases):
+        return [f"by_cases {t.name} : {render_expr(t.prop)}"]
     if isinstance(t, CasesWith):
         return [f"{t.tactic} {render_term(t.target)} with",
                 *(ln for c, ns, p in t.arms

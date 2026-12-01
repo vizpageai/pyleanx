@@ -11,6 +11,14 @@ Explaining whole Lean developments, and connecting them to their paper and to Py
 
 ### Added
 
+- More proof steps as PyLeanX constructs, each rendering the Lean it names: `pl.note(name,
+  term)` (`have h := term`), `pl.local_def(name, value, type=…)` (`let`), `pl.refine`,
+  `pl.change(prop, at=…)`, `pl.simpa(*lemmas, using=…, only=…)`, `pl.dsimp`, `pl.simp_rw`,
+  `pl.by_cases(name, prop)`, `pl.funext`, `pl.subst`, `pl.by_contra`, `pl.push_cast`,
+  `pl.fun_prop`, `pl.congr(n)`. The rewriter uses them when the PyLeanX step renders back
+  to the source step (lemmas they name become `pl.ref` citations): 33,711 of 40,584 steps
+  of the Navier–Stokes development (83.1%) are now PyLeanX constructs, from 60.5%. The
+  integration test with these steps and a pattern match passes with the pinned Lean.
 - `pl.cases_with(target, ("zero", proof), ("succ n", proof), tactic="cases" | "induction")`:
   a proof per constructor (`cases n with | zero => … | succ n => …`). The rewriter
   (`restructure`) writes pattern-match proofs with it, each arm structured in turn
@@ -119,6 +127,8 @@ Explaining whole Lean developments, and connecting them to their paper and to Py
   the failing one (they were all compiled again on the next run).
 - Rewritten claims: a name a proof step obtained or a pattern bound is Lean text of
   unknown sort (`pl.lean_term('k')`), no longer marked as a real number.
+- Import widening never adds a Mathlib module that the project's Mathlib does not have;
+  `Primcodable`, `Denumerable`, `Encodable` are in the instance table.
 - Import widening: a missing instance whose class is printed with dot notation on its
   argument (`volume.IsNegInvariant`) is recognized; `IsNegInvariant`, `IsInvInvariant`,
   `IsOrderedAddMonoid`, `IsOrderedMonoid` are in the instance table.

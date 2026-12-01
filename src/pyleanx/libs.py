@@ -578,7 +578,15 @@ def _widen(lib: Library, rel: str, srcdir: Path, output: str, proj: object) -> l
         by_name = modules_for(names, index, open_ns) | namespace_modules(sorted(names), index)
         found |= by_name or modules_by_suffix(names, index)
     had = lib.narrowed.get(rel, [])     # a module without imports of Mathlib of its own
-    added = sorted(found - set(had) - {"Init"})
+    # a module the table names but this Mathlib does not have would break the import
+    mathlib = Path(getattr(proj, "path", ".")) / ".lake" / "packages" / "mathlib"
+
+    def exists(mod: str) -> bool:
+        if not mathlib.is_dir() or not mod.startswith("Mathlib."):
+            return True
+        return (mathlib / (mod.replace(".", "/") + ".lean")).is_file()
+
+    added = sorted(m for m in found - set(had) - {"Init"} if exists(m))
     if not added:
         return []
     lib.narrowed[rel] = sorted({*had, *added})

@@ -92,6 +92,20 @@ theorem st_cases (n : ℕ) : n = 0 ∨ 0 < n := by
   | succ k =>
     have hk : 0 < k + 1 := Nat.succ_pos k
     exact Or.inr hk
+
+theorem st_more (a b : ℝ) (f g : ℝ → ℝ) (h : a ≤ b) (hfg : ∀ x, f x = g x) :
+    f = g ∧ a - b ≤ 0 := by
+  have h1 := sub_nonpos.mpr h
+  let c : ℝ := a + b
+  refine ⟨?_, ?_⟩
+  · funext x
+    change f x = g x
+    simpa using hfg x
+  · by_cases hab : a = b
+    · subst hab
+      simpa only [sub_self] using le_refl (0 : ℝ)
+    · by_contra hc
+      exact hc h1
 """
 
 
@@ -106,7 +120,7 @@ def test_restructured_proofs_verify(lean_project):
     idx = SourceIndex.from_text(STRUCTURED, "Structured")
     imports = ["Mathlib.Tactic.Linarith", "Mathlib.Data.Real.Basic", "Mathlib.Algebra.NeZero"]
     rewrites = []
-    for name in ("st_pair", "st_inst", "st_cases"):
+    for name in ("st_pair", "st_inst", "st_cases", "st_more"):
         r = restructure(idx[name], idx)
         # the source is not a module Lean can import: state the theorem from Mathlib alone
         script = r.script.replace("imports=['Structured']", f"imports={imports!r}")
@@ -118,7 +132,11 @@ def test_restructured_proofs_verify(lean_project):
     assert "pl.obtain('h0 _', pl.lean_term('h'))" in rewrites[0].script
     assert "pl.constructor()" in rewrites[0].script
     assert "pl.cases_with(pl.lean_term('n')," in rewrites[2].script    # a pattern match
+    for construct in ("pl.note('h1'", "pl.local_def('c'", "pl.refine(", "pl.funext('x')",
+                      "pl.change(", "pl.simpa(using=", "pl.by_cases('hab'", "pl.subst('hab')",
+                      "pl.by_contra('hc')"):
+        assert construct in rewrites[3].script
     assert "pl.rw(pl.rev(pl.lean_term('sub_nonneg')))" in rewrites[0].script
     assert all(a == b for a, b in (r.coverage() for r in rewrites))   # no raw Lean text
     results = verify_rewrites(rewrites, lean_project, timeout=1800)
-    assert [r.verified for r in results] == [True, True], [r.diagnostics for r in results]
+    assert [r.verified for r in results] == [True] * 4, [r.diagnostics for r in results]

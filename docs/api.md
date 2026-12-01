@@ -331,6 +331,11 @@ definition that fails to elaborate rejects every theorem in the file.
 | `pl.obtain("x hx", h)`, `pl.cases(h, "h1", "h2")` | `obtain ⟨x, hx⟩ := h`, `rcases h with h1 \| h2` |
 | `pl.induction("n", zero=…, succ=…)` | `induction n with \| zero => … \| succ k ih => …` |
 | `pl.cases_with(x, ("zero", p0), ("succ n", p1))`, `tactic="induction"` | `cases x with \| zero => … \| succ n => …`: a proof per constructor, each naming what it carries |
+| `pl.note("h", term)` | `have h := term`: name what a lemma or term gives |
+| `pl.local_def("x", value, type="ℝ")` | `let x : ℝ := value` |
+| `pl.refine(term)`, `pl.change(prop, at="h")` | `refine ⟨?_, h⟩`, `change P at h` |
+| `pl.simpa(*lemmas, using=term, only=True)`, `pl.dsimp(…)`, `pl.simp_rw(…, at="h")` | `simpa only [a] using t`, `dsimp [a]`, `simp_rw [a] at h` |
+| `pl.by_cases("h", prop)`, `pl.by_contra("h")`, `pl.subst("h")`, `pl.funext("x")`, `pl.congr(1)`, `pl.push_cast()`, `pl.fun_prop()` | the Lean tactic of the same name |
 | `pl.auto(*hints, aesop=True, library_search=False)` | `first` over rfl, ring1, norm_num, simp, linarith, positivity, nlinarith, field_simp, aesop (each must close the goal) |
 
 Missing step proofs default to `pl.auto()`. `thm.auto_prove(*hints)` tries the strategies as

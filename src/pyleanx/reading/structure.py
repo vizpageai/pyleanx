@@ -402,6 +402,8 @@ class _Writer:
             code = f"pl.{s.tactic}({self.term(rest)})"
             return done(code)
         same = self.transparent(s.tactic, " ".join(lean.split()))
+        if same is None and no_by:
+            same = self.written(s.tactic, " ".join(lean.split()))
         if same is not None:
             return done(same)
         raw = f"pl.raw_tactic({lean!r})"
@@ -447,6 +449,117 @@ class _Writer:
             return f"pl.lean_term({text!r})"
 
         return self.round_trip(f"pl.{t}({args(self.term)})", f"pl.{t}({args(plain)})", lean)
+
+    def written(self, tactic: str, lean: str) -> str | None:
+        """More steps PyLeanX writes itself, again only when the PyLeanX step renders back
+        to ``lean``: ``have h := term`` (:func:`pyleanx.note`), ``let x : T := v``,
+        ``refine``, ``change P at h``, ``simpa [..] using term``, ``dsimp``, ``simp_rw``,
+        ``by_cases h : P``, and the keyword tactics (``funext x``, ``ext i``, ``subst h``,
+        ``by_contra h``, ``push_cast``, ``fun_prop``, ``congr 1``)."""
+        name = r"[^\W\d][\w'₀-₉]*"
+        rest = lean[len(tactic):].strip() if lean.startswith(tactic) else ""
+
+        def plain(text: str) -> str:
+            return f"pl.lean_term({text!r})"
+
+        def both(make: Any) -> str | None:
+            try:
+                return self.round_trip(make(self.term), make(plain), lean)
+            except ValueError:          # a list PyLeanX cannot split: kept as Lean text
+                return None
+
+        def listed(items: str | None, term: Any) -> list[str] | None:
+            if items is None:
+                return []
+            rules = _split_commas(items)
+            if not rules:
+                return None
+            out = []
+            for r in rules:
+                back = re.match(r"(←|<-)\s*", r)
+                src = term(r[back.end():] if back else r)
+                out.append(f"pl.rev({src})" if back else src)
+            return out
+
+        if tactic == "have":
+            m = re.fullmatch(rf"have (?:({name}) )?:= (.+)", lean)
+            if m and (m.group(1) is None or _ok_name(m.group(1))):
+                label, value = m.group(1) or "", m.group(2)
+                return both(lambda t: f"pl.note({label!r}, {t(value)})")
+            return None
+        if tactic == "let":
+            m = re.fullmatch(rf"let ({name})(?: : (.+?))? := (.+)", lean)
+            if m and _ok_name(m.group(1)):
+                typ = f", type={m.group(2)!r}" if m.group(2) else ""
+                return self.round_trip(
+                    f"pl.local_def({m.group(1)!r}, pl.lean_term({m.group(3)!r}){typ})", None,
+                    lean)
+            return None
+        if tactic == "refine" and rest:
+            return both(lambda t: f"pl.refine({t(rest)})")
+        if tactic == "change" and rest:
+            m = re.fullmatch(rf"(.+?)(?: at((?: {name})+))?", rest)
+            if m is None:
+                return None
+            at = f", at={m.group(2).split()!r}" if m.group(2) else ""
+            for prop in (self.prop(m.group(1)), f"pl.lean_prop({m.group(1)!r})"):
+                code = self.round_trip(f"pl.change({prop}{at})", None, lean)
+                if code is not None:
+                    return code
+            return None
+        if tactic == "by_cases":
+            m = re.fullmatch(rf"by_cases ({name}) : (.+)", lean)
+            if m is None or not _ok_name(m.group(1)):
+                return None
+            for prop in (self.prop(m.group(2)), f"pl.lean_prop({m.group(2)!r})"):
+                code = self.round_trip(f"pl.by_cases({m.group(1)!r}, {prop})", None, lean)
+                if code is not None:
+                    return code
+            return None
+        if tactic == "simpa":
+            m = re.fullmatch(r"simpa( only)?(?: \[(.*?)\])?(?: using (.+))?", lean)
+            if m is None:
+                return None
+            only, items, using = m.groups()
+
+            def simpa(t: Any) -> str:
+                args = listed(items, t)
+                if args is None:
+                    raise ValueError("items")
+                if using:
+                    args.append(f"using={t(using)}")
+                if only:
+                    args.append("only=True")
+                return f"pl.simpa({', '.join(args)})"
+
+            return both(simpa)
+        if tactic in ("dsimp", "simp_rw"):
+            m = re.fullmatch(rf"{tactic}( only)?(?: \[(.*)\])?(?: at((?: {name})+))?", lean)
+            if m is None or (tactic == "simp_rw" and (m.group(1) or m.group(2) is None)):
+                return None
+            only, items, at_ = m.groups()
+
+            def simp(t: Any) -> str:
+                args = listed(items, t)
+                if args is None:
+                    raise ValueError("items")
+                if only:
+                    args.append("only=True")
+                if at_:
+                    args.append(f"at={at_.split()!r}")
+                return f"pl.{tactic}({', '.join(args)})"
+
+            return both(simp)
+        if tactic in ("funext", "ext", "subst", "by_contra"):
+            names = rest.split()
+            if all(_ok_name(n) for n in names) and (names or tactic == "by_contra"):
+                return self.round_trip(f"pl.{tactic}({', '.join(map(repr, names))})", None, lean)
+            return None
+        if tactic in ("push_cast", "fun_prop") and not rest:
+            return self.round_trip(f"pl.{tactic}()", None, lean)
+        if tactic == "congr" and re.fullmatch(r"\d*", rest):
+            return self.round_trip(f"pl.congr({rest})", None, lean)
+        return None
 
     def round_trip(self, code: str, plain: str | None, lean: str) -> str | None:
         """``code`` if its Lean-text-only form ``plain`` renders as ``lean``."""
