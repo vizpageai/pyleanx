@@ -493,19 +493,23 @@ class _Writer:
     def with_proof(self, s: SketchStep, head: str, proof: str, done: Any) -> StructuredStep:
         """The claim ``head`` + its proof + ``)``: the proof's own steps rewritten in turn
         (a block of PyLeanX steps), or kept as Lean text when that does not build."""
+        from .source import top_level
+
+        # `have h : P := term` in the source: the term is the proof, read with `P`
+        masked, _ = mask(strip_comments(s.source))
+        at = top_level(masked, re.compile(r":="))
+        given_as_term = at >= 0 and not masked[at + 2:].lstrip().startswith("by")
+        # a term holding a tactic block over several lines (`f (by ⏎ rw … ⏎ simp)`) is one
+        # step: its lines are not steps of the claim's proof
+        whole = given_as_term and "\n" in masked[at + 2:].strip() and re.search(
+            r"(?<![\w.])by(?![\w'])", masked[at + 2:]) is not None
         try:
-            kids = s.children or self.inner(proof, s)
+            kids = [] if whole else (s.children or self.inner(proof, s))
             branch = self.steps(kids) if kids else []
         except Exception:  # noqa: BLE001 - kept as Lean text
             branch = []
         if branch and any(t.structured for b in branch for t in b.walk()):
             code = head + _block_code(branch, "                 ") + ")"
-            # `have h : P := term` in the source: the term is the proof, read with `P`
-            masked, _ = mask(strip_comments(s.source))
-            from .source import top_level
-
-            at = top_level(masked, re.compile(r":="))
-            given_as_term = at >= 0 and not masked[at + 2:].lstrip().startswith("by")
             if given_as_term and len(branch) == 1 and branch[0].code.startswith("pl.exact("):
                 code = code[:-1] + ", term=True)"
             if self.builds(code):
