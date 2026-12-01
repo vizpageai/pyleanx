@@ -111,6 +111,11 @@ Explaining whole Lean developments, and connecting them to their paper and to Py
 
 ### Fixed
 
+- `build-lib`: a failed build no longer drops the up-to-date record of the modules after
+  the failing one (they were all compiled again on the next run).
+- Import widening: for `fun_prop`'s "No theorems found for `Real.exp` in order to prove
+  `ContDiff …`", the module of the lemma named for that function and property
+  (`Real.contDiff_exp`) is added.
 - Import widening: for Lean's "Invalid field" on a term that is not a hypothesis
   (`(ContDiff.contDiffAt hF).isSymmSndFDerivAt`), the Mathlib names ending in that field
   are tried.

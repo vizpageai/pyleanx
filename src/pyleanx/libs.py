@@ -529,13 +529,15 @@ def build_library(name: str, project: object = None, *, timeout: float | None = 
             stamp = _stamp(lib, mod, deps, proj)
             stamps[mod] = stamp
         if out.returncode != 0:
-            stamps_file.write_text(json.dumps({k: v for k, v in stamps.items() if k != mod}),
-                                   encoding="utf-8")
+            # keep the record of the modules after this one: they are still built
+            kept = {**old, **stamps}
+            kept.pop(mod, None)
+            stamps_file.write_text(json.dumps(kept), encoding="utf-8")
             olean.unlink(missing_ok=True)
             msg = (out.stdout + out.stderr).strip()
             raise LibraryError(f"building {mod} failed:\n{msg[-4000:]}")
         built += 1
-        stamps_file.write_text(json.dumps(stamps), encoding="utf-8")
+        stamps_file.write_text(json.dumps({**old, **stamps}), encoding="utf-8")
         progress(f"      done in {time.monotonic() - t0:.0f}s")
     stamps_file.write_text(json.dumps(stamps), encoding="utf-8")
     progress(f"library {name}: {built} module(s) built, {skipped} up to date")
@@ -551,6 +553,7 @@ def _widen(lib: Library, rel: str, srcdir: Path, output: str, proj: object) -> l
     from .mathlib_index import load_index
     from .reading.imports import (
         field_modules,
+        fun_prop_modules,
         instance_modules,
         modules_by_suffix,
         modules_for,
@@ -564,6 +567,8 @@ def _widen(lib: Library, rel: str, srcdir: Path, output: str, proj: object) -> l
     text = path.read_text(encoding="utf-8")
     if "Invalid field" in output:
         found |= field_modules(output, text, load_index(proj))
+    if "No theorems found for" in output:
+        found |= fun_prop_modules(output, load_index(proj))
     if not names and not found:
         return []
     if names:

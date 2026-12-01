@@ -269,6 +269,14 @@ explained; to investigate on an idle machine before claiming batch speedups).
   memory). The case study reads the 16 definitions of the model in a table and in words;
   that reading is not checked by Lean. Limits: only a conclusion of the form
   `D a₁ … aₙ` is written out, one level, and not when an argument would be captured.
+- **A second declared theorem (2026-12-01)**: `OAI.BoxTransport.Routing.balanced_box_routing`
+  (7 more modules, added with the committed `pyleanx add … --narrow-imports --extend`;
+  library `oai` now 58 modules). Lean **verified** its rewrite (2 of 2 steps PyLeanX
+  constructs) and its restatement, 26 s each, axioms `propext`, `Classical.choice`,
+  `Quot.sound`. Found and fixed on the way: a failed `build-lib` dropped the up-to-date
+  record of later modules (no unit test: it needs a compiler), and `fun_prop` lemmas
+  were not imported. Not built: `sheet_theorem` (26 modules),
+  `balanced_three_stack_realization` (60), `VelocityDetection.main_result` (152).
   This needed `--extend` and fixes to import narrowing (modules without their own
   `import Mathlib`; fields of terms that are not hypotheses) and to recorded hashes.
 - Known limits: `cover` chooses by size, not importance; `have h := term`, `refine`,

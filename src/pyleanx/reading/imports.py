@@ -198,6 +198,26 @@ def field_modules(output: str, text: str, index: dict[str, Any]) -> set[str]:
     return out
 
 
+_NO_THEOREMS = re.compile(
+    r"No theorems found for [`'‘]([^`'’]+)[`'’] in order to prove [`'‘]([^\W\d]\w*)")
+
+
+def fun_prop_modules(output: str, index: dict[str, Any], limit: int = 3) -> set[str]:
+    """For ``fun_prop``'s "No theorems found for `Real.exp` in order to prove `ContDiff …`":
+    the modules of the Mathlib lemmas named for that function and that property
+    (``Real.contDiff_exp``), whose ``@[fun_prop]`` attribute the module did not import."""
+    table = index.get("names", {})
+    out: set[str] = set()
+    for func, prop in set(_NO_THEOREMS.findall(output)):
+        space, _, short = func.rpartition(".")
+        want = prop[:1].lower() + prop[1:]
+        hits = sorted((v[0] for k, v in table.items()
+                       if k.startswith(space + ".") and want in k.rsplit(".", 1)[-1]
+                       and short in k.rsplit(".", 1)[-1].split("_")), key=len)
+        out.update(hits[:limit])
+    return out
+
+
 def minimal_imports(text: str, project: Any = None) -> list[str]:
     """``import`` lines for ``text`` without ``import Mathlib`` (see the module docstring)."""
     from ..mathlib_index import load_index
@@ -269,6 +289,7 @@ def modules_by_suffix(names: set[str], index: dict[str, Any], limit: int = 4) ->
 
 
 __all__ = ["BASE", "INSTANCE_MODULES", "TACTIC_MODULES", "dot_candidates", "field_modules",
+           "fun_prop_modules",
            "instance_modules", "minimal_imports",
            "modules_by_suffix", "modules_for", "register_instance_modules", "unknown_names",
            "with_imports"]

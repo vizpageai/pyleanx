@@ -197,6 +197,27 @@ def test_minimal_imports_from_the_index(monkeypatch):
         == {"foo_bar"}
 
 
+def test_imports_for_errors_that_name_no_unknown_identifier():
+    from pyleanx.reading import imports as I
+
+    index = {"names": {
+        "Real.contDiff_exp": ["Mathlib.Analysis.SpecialFunctions.ExpDeriv", "theorem"],
+        "Real.continuous_exp": ["Mathlib.Analysis.SpecialFunctions.Exp", "theorem"],
+        "Real.contDiff_sin": ["Mathlib.Analysis.SpecialFunctions.Trigonometric.Deriv", "theorem"],
+        "ContDiffAt.isSymmSndFDerivAt": ["Mathlib.Analysis.Calculus.FDeriv.Symmetric", "theorem"],
+    }}
+    # fun_prop: the lemma named for the function and the property carries the attribute
+    out = ("error: `fun_prop` was unable to prove `ContDiff ℝ ∞ fun θ => Real.exp θ`\n"
+           "  No theorems found for `Real.exp` in order to prove `ContDiff ℝ ∞ fun θ0 => "
+           "Real.exp θ0`")
+    assert I.fun_prop_modules(out, index) == {"Mathlib.Analysis.SpecialFunctions.ExpDeriv"}
+    # a field of a term that is not a hypothesis: found by the field's name
+    out = ("error: Invalid field `isSymmSndFDerivAt`: The environment does not contain "
+           "`Function.isSymmSndFDerivAt`")
+    assert I.field_modules(out, "theorem t : True := trivial", index) == {
+        "Mathlib.Analysis.Calculus.FDeriv.Symmetric"}
+
+
 def test_cli_read_is_registered():
     from pyleanx.cli import build_parser
 

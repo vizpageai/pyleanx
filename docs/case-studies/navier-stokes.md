@@ -13,9 +13,10 @@ It differs from the [Vlasov–Maxwell case study](vlasov-maxwell.md) in two ways
 needed new core features: it is three times larger, and it has **no single main theorem**.
 
 Everything on this page except the section [Checked by Lean](#checked-by-lean) is read
-from the source text. Lean checked **one** rewritten proof here, that of the main theorem
-`OAI.AlternatingNS.alternating`, and that theorem's statement written out in full, after
-building the 40 modules it needs; the other 9,727 rewrites are not checked by Lean.
+from the source text. Lean checked **two** rewritten proofs here, those of the declared theorems
+`OAI.AlternatingNS.alternating` (with its statement written out in full) and
+`OAI.BoxTransport.Routing.balanced_box_routing`, after building the 47 modules they
+need; the other 9,726 rewrites are not checked by Lean.
 
 ```console
 $ git clone --filter=blob:none --sparse https://github.com/openai/math
@@ -220,7 +221,14 @@ What this establishes, and what it does not:
   `Construction.alternating_analytic`, …). Their proofs are the authors' Lean, compiled
   above; they are not rewritten proofs.
 * Neither check is a comparison with the challenge statement by the `comparator` tool.
-* The other four declared theorems and the eight from the cover are not built or checked.
+* A second declared theorem, `OAI.BoxTransport.Routing.balanced_box_routing` (7 more
+  modules), is checked the same way: its rewrite, both steps PyLeanX constructs, and its
+  restatement are verified with the same three axioms. Its statement names no single
+  conclusion to write out; it reads `∃ U Φ, AdmissibleField U ∧ IsGlobalFlow U Φ ∧
+  Delivers a b h k Φ` as written.
+* The other three declared theorems (`sheet_theorem`, 26 modules to build;
+  `balanced_three_stack_realization`, 60; `VelocityDetection.main_result`, 152) and the
+  eight from the cover are not built or checked.
 
 ## The explorer page
 
