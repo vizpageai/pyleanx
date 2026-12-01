@@ -77,7 +77,8 @@ def test_restructure_top_level_steps(idx: SourceIndex) -> None:
     assert "-- the witness" not in r.script            # comments removed
     assert r.theorem.name == "main_rewritten"
     lean = render_module([r.theorem], audit=False).source
-    assert "open Demo Set in\nopen scoped Topology in\ntheorem main_rewritten" in lean
+    assert ("namespace Demo\nopen Set in\nopen scoped Topology in\n"
+            "theorem _root_.main_rewritten") in lean
     assert "  obtain ⟨c, hc, hq⟩ := Demo.two_parts a b h" in lean
     assert "  · exact ⟨c, hc, hq'⟩" in lean
     assert "1. [pl.obtain]" in r.outline()

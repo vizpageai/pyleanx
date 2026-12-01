@@ -102,6 +102,9 @@ class Theorem:
         opens: Iterable[str] = (),
         instances: Iterable[str] = (),
         implicit: Iterable[Any] = (),
+        namespace: str = "",
+        local_instances: Iterable[str] = (),
+        type_params: Iterable[Any] = (),
     ) -> None:
         self.name = validate_identifier(name, "theorem name")
         #: namespaces opened for this theorem alone (``open A B in``), so that a statement
@@ -112,6 +115,23 @@ class Theorem:
         #: ``instances=["NeZero d", "Fact (0 < n)"]`` renders ``[NeZero d] [Fact (0 < n)]``
         #: after the variables (a type parameter's own classes go on ``pl.type_param``)
         self.instances: tuple[str, ...] = tuple(validate_type_text(i) for i in instances)
+        #: the namespace the statement and proof are read in (``namespace A.B … end A.B``
+        #: around the theorem, which itself keeps its name: ``theorem _root_.name``). A
+        #: name of ``A.B`` then wins over one at the root (``Field``), as in a file of A.B;
+        #: with ``opens`` the two would be ambiguous.
+        self.namespace: str = validate_qualified_name(namespace, "namespace") if namespace \
+            else ""
+        #: instances a library's file makes available only locally
+        #: (``attribute [local instance] name``); needed again wherever its statements are read
+        self.local_instances: tuple[str, ...] = tuple(
+            validate_qualified_name(i, "local instance") for i in local_instances)
+        #: type parameters (``pl.type_param``) that no variable has as its type but the
+        #: statement's Lean text mentions (``Computable fun l : List α => …``); those of
+        #: the variables are found by themselves
+        self.type_params: tuple[Any, ...] = tuple(type_params)
+        for t in self.type_params:
+            if getattr(t, "kind", "") != "param":
+                raise SortError(f"type_params: {t!r} is not a pl.type_param")
         self.variables: tuple[Var, ...] = tuple(variables)
         #: variables Lean is to infer (``{i j : Fin n}`` instead of ``(i j : Fin n)``): the
         #: statement is the same, but a lemma applied later, or what ``wlog … generalizing``
@@ -204,6 +224,12 @@ class Theorem:
             data["instances"] = list(self.instances)
         if self.implicit:
             data["implicit"] = list(self.implicit)
+        if self.type_params:
+            data["type_params"] = [t.canonical() for t in self.type_params]
+        if self.namespace:
+            data["namespace"] = self.namespace
+        if self.local_instances:
+            data["local_instances"] = list(self.local_instances)
         from .defs import theorem_definitions
 
         defs = theorem_definitions(self)

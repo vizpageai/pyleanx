@@ -157,6 +157,7 @@ class Declaration:
     body_line: int = 0        # the line the body starts on
     variables: str = ""       # the section `variable` binders in scope
     scoped: tuple[str, ...] = ()   # namespaces opened with `open scoped` (notation only)
+    local_instances: tuple[str, ...] = ()   # `attribute [local instance] name` in scope
 
     @property
     def short(self) -> str:
@@ -251,6 +252,7 @@ def parse_source(text: str, module: str = "", path: str = "") -> SourceFile:
     stack: list[tuple[str, str]] = []           # ("ns"|"sec", name)
     opens: list[list[str]] = [[]]               # per scope
     variables: list[list[str]] = [[]]           # `variable` binders, per scope
+    local_inst: list[list[str]] = [[]]          # `attribute [local instance] x`, per scope
     pending: list[str] = []                     # `open … in`
     for idx, k in enumerate(merged):
         end = (merged[idx + 1] if idx + 1 < len(merged) else len(lines)) - 1
@@ -263,11 +265,16 @@ def parse_source(text: str, module: str = "", path: str = "") -> SourceFile:
                 stack.append(("ns", part))
                 opens.append([])
                 variables.append([])
+                local_inst.append([])
             continue
         if m := re.match(r"(?:noncomputable\s+)?section(?:\s+(\S+))?\s*$", head):
             stack.append(("sec", m.group(1) or ""))
             opens.append([])
             variables.append([])
+            local_inst.append([])
+            continue
+        if m := re.match(r"attribute\s*\[local instance\]\s+([^\n]+?)\s*$", head):
+            local_inst[-1].extend(m.group(1).split())
             continue
         if m := re.match(r"end(?:\s+(\S+))?\s*$", head):
             count = len(m.group(1).split(".")) if m.group(1) and stack and \
@@ -277,6 +284,7 @@ def parse_source(text: str, module: str = "", path: str = "") -> SourceFile:
                     stack.pop()
                     opens.pop()
                     variables.pop()
+                    local_inst.pop()
             continue
         if m := re.match(r"open\s+(scoped\s+)?(.*)", head, re.S):
             # `open scoped X` activates X's notation and instances, not its names
@@ -327,6 +335,9 @@ def parse_source(text: str, module: str = "", path: str = "") -> SourceFile:
             continue
         if scoped:
             decl = dataclasses.replace(decl, scoped=scoped)
+        if any(local_inst):
+            decl = dataclasses.replace(decl, local_instances=tuple(dict.fromkeys(
+                n for scope in local_inst for n in scope)))
         in_scope = " ".join(v for scope in variables for v in scope)
         if in_scope:
             decl = dataclasses.replace(decl, variables=in_scope)

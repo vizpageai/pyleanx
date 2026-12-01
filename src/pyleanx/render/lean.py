@@ -513,7 +513,7 @@ def theorem_type_params(thm: Theorem) -> list:
     from ..expr import iter_subexprs
     from ..types import type_params
 
-    sorts: list = [v.sort for v in thm.variables]
+    sorts: list = [*getattr(thm, "type_params", ()), *(v.sort for v in thm.variables)]
     exprs = [thm.conclusion, *(h.prop for h in thm.assumptions)]
     if thm.proof is not None:
         exprs.extend(proof_exprs(thm.proof))
@@ -552,13 +552,26 @@ def _statement_parts(thm: Theorem, r: _ExprRenderer) -> tuple[str, str]:
     binders.extend(f"[{i}]" for i in getattr(thm, "instances", ()))
     for h in thm.assumptions:
         binders.append(f"({h.name} : {r.render(h.prop)[0]})")
-    head = f"theorem {thm.name}" + ((" " + " ".join(binders)) if binders else "") + " :"
+    namespace = getattr(thm, "namespace", "")
+    # inside `namespace A.B` the theorem keeps its own name
+    head = f"theorem {'_root_.' if namespace else ''}{thm.name}" + (
+        (" " + " ".join(binders)) if binders else "") + " :"
     if getattr(thm, "opens", ()):
         # `open … in` scopes the namespaces to this one theorem
         from ..theorem import open_lines
 
         head = "\n".join([*open_lines(thm.opens), head])
+    if getattr(thm, "local_instances", ()):
+        head = f"attribute [local instance] {' '.join(thm.local_instances)} in\n" + head
+    if namespace:
+        head = f"namespace {namespace}\n" + head
     return head, r.render(thm.conclusion)[0]
+
+
+def _closing_lines(thm: Theorem) -> list[str]:
+    """What closes the theorem's surroundings (its ``namespace``), after its proof."""
+    namespace = getattr(thm, "namespace", "")
+    return [f"end {namespace}"] if namespace else []
 
 
 def render_statement(thm: Theorem, unicode_types: bool = False) -> str:
@@ -574,7 +587,8 @@ def render_open_statement(thm: Theorem, unicode_types: bool = False) -> str:
 
     head, concl = _statement_parts(thm, _ExprRenderer(unicode_types))
     defs = [ln for d in theorem_definitions(thm) for ln in (*d.render(unicode_types), "")]
-    return "\n".join(defs) + f"{head}\n    {concl} := by\n  sorry"
+    return "\n".join(defs) + f"{head}\n    {concl} := by\n  sorry" + "".join(
+        "\n" + ln for ln in _closing_lines(thm))
 
 
 @dataclass(frozen=True)
@@ -776,6 +790,8 @@ def render_module(
                 s, e = b.add(*("  " + ln for ln in lines))
                 label = f"step {idx}: {lines[0].strip()}"
                 b.spans.append(SourceSpan(s, e, "tactic", thm.name, label, step.origin))
+        if _closing_lines(thm):
+            b.add(*_closing_lines(thm))
         thm_end = b.next_line - 1
         b.spans.append(SourceSpan(thm_start, thm_end, "theorem", thm.name, thm.name, thm.origin))
         if getattr(thm, "avoid", ()) and thm.proof is not None:

@@ -15,6 +15,12 @@ Explaining whole Lean developments, and connecting them to their paper and to Py
   restatements keep the braces of the source (what `wlog … generalizing i j`, or a lemma
   applied later, gives depends on them). `pl.claim(…, proof=pl.exact(t), term=True)`:
   `have h : P := t`, the term read together with `P` (needed when `P` has a `_`).
+- `pl.Theorem(…, namespace="A.B")` states and proves the theorem inside `namespace A.B`
+  (it keeps its own name), so a name of `A.B` wins over one at the root, as in the
+  library's own file; `local_instances=[…]` (`attribute [local instance] … in`);
+  `type_params=[α]` for a type parameter only the statement's Lean text mentions.
+  Rewrites and restatements use all three, read from the source. Theorems containing
+  Lean text (`pl.lean_term`, `pl.lean_prop`) can be read back from their canonical form.
 - `pyleanx blueprint … --restate NAME` (the statement written out, with the definitions
   it is written in) and `--verify` (Lean checks `--restructure` / `--restate`; exit 1 if
   rejected).

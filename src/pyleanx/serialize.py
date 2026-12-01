@@ -264,6 +264,11 @@ class _Decoder:
             return T.Ascribe(self.expr(d[1]), self.sort(d[2]))
         if tag == "norm":
             return T.Norm(self.expr(d[1]))
+        if tag == "leanterm":
+            from .terms import LeanTerm
+
+            # Lean text is validated again as it is read back
+            return LeanTerm(str(d[1]), self.sort(d[2]), tuple(d[3]) if len(d) > 3 else ())
         if tag == "structlit":
             return T.StructLit(tuple((n, self.expr(v)) for n, v in d[2]), self.sort(d[1]))
         raise SerializationError(f"unknown expression tag {tag!r}")
@@ -476,7 +481,10 @@ def theorem_from_canonical(data: Mapping[str, Any], *, imports: Iterable[str] = 
         thm_imports = list(dict.fromkeys([*data.get("imports", []), *imports]))
         thm = Theorem(data["name"], variables, hyps, concl, imports=thm_imports, proof=proof,
                       avoid=data.get("avoid", ()), opens=data.get("opens", ()),
-                      instances=data.get("instances", ()), implicit=data.get("implicit", ()))
+                      instances=data.get("instances", ()), implicit=data.get("implicit", ()),
+                      namespace=data.get("namespace", ""),
+                      type_params=[dec.sort(t) for t in data.get("type_params", [])],
+                      local_instances=data.get("local_instances", ()))
     except SerializationError:
         raise
     except (KeyError, TypeError, ValueError, IndexError) as exc:

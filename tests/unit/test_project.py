@@ -462,7 +462,7 @@ end R
     assert "{p : α → Prop} {f g : α → β}" in lean
     # `open A (x)` opens x only (opening all of A made `none` ambiguous)
     assert "'Nat.Partrec (Code)'" in r.script and "open Nat.Partrec (Code) in" in lean
-    assert "open R in\n" in lean
+    assert "namespace R\n" in lean and "\nend R\n" in lean
     # the combinator is not part of the term
     assert "  apply And.left <;> exact hf\n" in lean
     # what a lemma gives, projected and applied, is not the lemma applied
@@ -629,3 +629,40 @@ theorem sep {n : ℕ} (a : Fin n → ℝ) {i j : Fin n} (hij : i ≠ j) (he : a 
         pl.Theorem("t", [x], conclusion=pl.Le(x, x), implicit=["z"])
     with pytest.raises(TacticError, match="needs proof=pl.exact"):
         pl.claim(pl.Le(x, y), name="k", proof=pl.linarith(), term=True)
+
+
+def test_statements_are_read_where_the_source_reads_them() -> None:
+    """In the declaration's namespace, with the file's local instances and the type
+    parameters its text mentions (found by Lean-checking whole modules)."""
+    from pyleanx.serialize import theorem_from_canonical
+
+    src = """
+namespace N
+def Field (E : Type) : Type := ℝ → E
+def coding : Primcodable ℚ := sorry
+attribute [local instance] coding
+theorem smooth {E : Type} (f : Field E) : f = f := rfl
+theorem member {α : Type*} [Primcodable α] : PrimrecRel (fun l : List α => fun a => a ∈ l) :=
+  sorry
+end N
+theorem outside (x : ℝ) : x = x := rfl
+"""
+    idx = SourceIndex.from_text(src, "N")
+    r = restructure(idx["N.smooth"], idx)
+    lean = render_module([r.theorem]).source
+    # `Field` is N.Field inside the namespace; `open N` would leave it ambiguous with the
+    # root's `Field`
+    assert "namespace='N'" in r.script and "opens=[]" in r.script
+    assert "namespace N\nattribute [local instance] coding in\ntheorem _root_.smooth_rewritten" \
+        in lean
+    assert "\nend N\n\n#print axioms smooth_rewritten" in lean
+    assert "local_instances=['coding']" in r.script
+    # a type parameter that only the statement's text mentions is still declared
+    m = restructure(idx["N.member"], idx)
+    assert "type_params=[α]" in m.script
+    assert "theorem _root_.member_rewritten {α : Type*} [Primcodable α] :" in \
+        render_module([m.theorem]).source
+    assert theorem_from_canonical(m.theorem.canonical()).to_lean() == m.theorem.to_lean()
+    # a theorem at the root is rendered as before
+    out = render_module([restructure(idx["outside"], idx).theorem]).source
+    assert "namespace" not in out and "theorem outside_rewritten (x : Real)" in out

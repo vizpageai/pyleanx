@@ -125,7 +125,7 @@ def section_variables(decl: Declaration) -> list[tuple[str, str, str]]:
     """The section ``variable`` binders that are part of ``decl``'s statement, as Lean 4
     includes them: those its arguments or type mention (and those their types mention),
     and the instance arguments on them."""
-    groups = binder_groups(decl.variables) if decl.variables else []
+    groups = binder_groups(decl.variables, untyped=True) if decl.variables else []
     if not groups:
         return []
 
@@ -153,11 +153,12 @@ def section_variables(decl: Declaration) -> list[tuple[str, str, str]]:
     return [g for k, g in enumerate(groups) if keep[k]]
 
 
-def namespaces(decl: Declaration) -> list[str]:
+def namespaces(decl: Declaration, enclosing: bool = True) -> list[str]:
     """The namespaces a declaration's statement is written in: the enclosing namespaces
-    (outermost first) and the ones its file opens."""
+    (outermost first; left out with ``enclosing=False``, for a theorem that is itself
+    stated in ``decl.namespace``) and the ones its file opens."""
     parts = decl.namespace.split(".") if decl.namespace else []
-    out = [".".join(parts[:k]) for k in range(1, len(parts) + 1)]
+    out = [".".join(parts[:k]) for k in range(1, len(parts) + 1)] if enclosing else []
     own = decl.name.rsplit(".", 1)[0] if "." in decl.name else ""
     if own and own not in out and own != decl.namespace:
         out.append(own)
@@ -289,6 +290,9 @@ class StatementParts:
     bound: dict[str, Any]          # Lean name -> variable
     instances: list[str] = field(default_factory=list)   # ``[NeZero d]`` arguments, as text
     implicit: list[str] = field(default_factory=list)    # variables written ``{x : T}``
+    namespace: str = ""                                  # the namespace it is stated in
+    type_params: list[str] = field(default_factory=list)  # ones no variable's type names
+    local_instances: list[str] = field(default_factory=list)
 
     def script(self, label: str, comment: str, proof: str) -> str:
         """The whole script: ``theorem = pl.Theorem(label, …, proof=<proof>)``."""
@@ -301,6 +305,11 @@ class StatementParts:
             f"    imports={self.imports!r},", f"    opens={self.opens!r},",
             *([f"    instances={self.instances!r},"] if self.instances else []),
             *([f"    implicit={self.implicit!r},"] if self.implicit else []),
+            *([f"    type_params=[{', '.join(self.type_params)}],"] if self.type_params
+              else []),
+            *([f"    namespace={self.namespace!r},"] if self.namespace else []),
+            *([f"    local_instances={self.local_instances!r},"] if self.local_instances
+              else []),
             f"    proof={proof})", ""])
 
 
@@ -347,8 +356,13 @@ def statement_parts(decl: Declaration, imports: tuple[str, ...] | list[str] = ()
     hidden = [n for names_, _, bracket in [*section_variables(decl),
                                            *binder_groups(decl.binders, untyped=True)]
               if bracket in "{⦃" for n in names_.split() if n in bound]
+    declared = [m.group(1) for ln in lines
+                if (m := re.match(r"(\w+) = pl\.type_param\(", ln))]
+    used = " ".join(ln for ln in lines if " = pl.var(" in ln)
+    loose = [t for t in declared if not re.search(rf"(?<![\w.]){re.escape(t)}(?![\w])", used)]
     return StatementParts(lines, variables, hyp_src, _py(conclusion, names), args, mods,
-                          namespaces(decl), names, bound, instances, hidden)
+                          namespaces(decl, enclosing=False), names, bound, instances, hidden,
+                          decl.namespace, loose, list(decl.local_instances))
 
 
 def _as_written(e: Any, text: str, lean_prop: Any) -> Any:
