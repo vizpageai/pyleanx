@@ -69,6 +69,11 @@ See [Writing proofs like a mathematician](tutorials/written-proofs.md).
   batch checking of thousands of candidates and a benchmark, all with sound verdicts.
   [Proof agents →](tutorials/ai.md)
 
+- **Readers of formalized mathematics**: turn a Lean proof into numbered steps in words,
+  and a development of thousands of theorems into an outline, a proof graph and proofs
+  rewritten in PyLeanX that Lean re-checks.
+  [Reading a Lean proof →](tutorials/reading.md)
+
 </div>
 
 ## Why PyLeanX

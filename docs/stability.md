@@ -49,6 +49,13 @@ Public features carry one of two labels:
   certificates it finds may improve; a certificate is never trusted, Lean checks it).
   `pyleanx.ops` and the rest of `pyleanx.derivation` are stable.
 
+- **beta** in 0.3, reading Lean: `pl.read_lean` and `LeanProof`, and `pyleanx.reading`
+  (`SourceIndex`, `Blueprint`, `restructure`, `restate`, the explorer page, comparator
+  challenges). The wording of the steps in words, which steps of a rewritten proof become
+  PyLeanX constructs (more in each release so far), the layout of the explorer page and
+  the JSON of a blueprint may change. What does not change: a rewrite is reported verified
+  only when Lean accepted it with the usual axiom audit.
+
 Which alternatives the gap filler tries, and in which order, and which certificates the
 certifiers propose, is not part of the API: a later release may close more steps (never
 fewer is the aim, and the benchmarks measure it), and Lean checks whatever it produces.

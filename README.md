@@ -297,6 +297,38 @@ Python statement *is* a library theorem's statement (`thm.same_statement_as(...)
 [docs/tutorials/general.md](docs/tutorials/general.md) and
 [docs/tutorials/libraries.md](docs/tutorials/libraries.md).
 
+## Reading Lean: one proof, or a whole development
+
+PyLeanX also goes the other way: from Lean to something a person can read.
+
+```py
+import pyleanx as pl
+from pyleanx.reading import SourceIndex, Blueprint, restructure, restate
+
+p = pl.read_lean("MyProof.lean", "my_theorem")      # Lean elaborates it; PyLeanX reads it
+print(p.prose())                                    # the proof's steps, in words
+
+idx = SourceIndex.load("math/lean/OAI", root="math/lean")   # a development, from its text
+bp = Blueprint(idx, "OAI.AlternatingNS.alternating")       # what the theorem rests on
+bp.to_html("explorer.html")                         # outline, proof graph, every theorem
+r = restructure(idx["OAI.AlternatingNS.alternating"], idx) # its proof rewritten in PyLeanX
+print(r.script)                                     # pl.obtain(…), pl.cases_with(…), …
+r.verify()                                          # Lean checks the rewrite (library built)
+restate("OAI.AlternatingNS.alternating", idx, unfold=True) # its statement, written out
+```
+
+* **A proof in words**: each tactic step with what it introduced, what it cited and, for
+  `linarith`/`nlinarith` steps, a certificate found by PyLeanX and replayed by Lean.
+* **A development as a whole**, read from the source text in seconds: what its main
+  theorems rest on, the parts each one carries alone, an explorer page of the proof graph.
+* **Proofs rewritten in PyLeanX**, at every depth: on OpenAI's formalization of universal
+  computation in forced Navier–Stokes flows (9,728 theorems), 92% of the proof steps
+  become PyLeanX constructs, and Lean has verified the rewrites of four of its five
+  declared main theorems ([case study](docs/case-studies/navier-stokes.md)).
+
+See [Reading a Lean proof](docs/tutorials/reading.md) and
+[Explaining a Lean development](docs/tutorials/blueprint.md).
+
 ## Theorem bank
 
 `pl.TheoremBank` indexes declarations with the statements Lean reports, searches them

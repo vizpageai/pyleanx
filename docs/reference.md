@@ -118,6 +118,32 @@ See [The core](core.md) for how these fit together.
       members: [TheoremBank, BankEntry, Formalization, BankError, VersionMismatchError,
                 CrossSystemError]
 
+## Reading Lean
+
+::: pyleanx.reading.session
+    options:
+      members: [read_lean]
+
+::: pyleanx.reading.source
+    options:
+      members: [SourceIndex, Declaration]
+
+::: pyleanx.reading.blueprint
+    options:
+      members: [Blueprint]
+
+::: pyleanx.reading.structure
+    options:
+      members: [restructure, Restructured, verify_rewrites]
+
+::: pyleanx.reading.restate
+    options:
+      members: [restate, Restatement]
+
+::: pyleanx.reading.comparator
+    options:
+      members: [read_challenges, compare_statements]
+
 ## Agents
 
 ::: pyleanx.agent
