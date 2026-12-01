@@ -166,7 +166,8 @@ def test_restate_cites_the_declaration(idx: SourceIndex) -> None:
     lean = r.theorem.to_lean() if hasattr(r.theorem, "to_lean") else r.theorem.lean()
     # stated in the declaration's namespace, where it keeps its own name
     assert ("namespace Demo\nopen Demo.Good Set in\n"
-            "theorem _root_.demo_bound {d : Datum} (v : Real)") in lean
+            "theorem _root_.demo_bound {d : Datum} (hd : (Good d)) (v : Real) :") in lean
+    assert "order=['d', 'hd', 'v']" in r.script      # the arguments in the source's order
     assert "  exact Demo.Good.bound hd v\nend Demo\n\n#print axioms demo_bound" in lean
     assert "exact Demo.Good.bound hd v" in lean
     with pytest.raises(ValueError, match="not a theorem"):

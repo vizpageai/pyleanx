@@ -10,7 +10,7 @@ from __future__ import annotations
 from collections.abc import Sequence
 from dataclasses import dataclass
 from fractions import Fraction
-from typing import TYPE_CHECKING
+from typing import TYPE_CHECKING, Any
 
 from ..errors import UnsupportedConstructError
 from ..expr import (
@@ -543,15 +543,62 @@ def type_param_binders(thm: Theorem) -> str:
     return " ".join(out)
 
 
+def theorem_binders(thm: Theorem, r: _ExprRenderer) -> list[str]:
+    """The theorem's arguments as Lean binders: type parameters, variables, instances,
+    hypotheses, or in ``thm.order`` where it says otherwise."""
+    implicit = getattr(thm, "implicit", ())
+    tparams = theorem_type_params(thm)
+    order = getattr(thm, "order", ())
+    if not order:
+        out = [type_param_binders(thm)] if tparams else []
+        if thm.variables:
+            out.append(binder_groups(thm.variables, r.unicode_types, implicit))
+        out.extend(f"[{i}]" for i in getattr(thm, "instances", ()))
+        out.extend(f"({h.name} : {r.render(h.prop)[0]})" for h in thm.assumptions)
+        return out
+    variables = {v.name: v for v in thm.variables}
+    hyps = {h.name: h for h in thm.assumptions}
+    params = {t.lean: t for t in tparams}
+
+    def param(t: Any) -> str:
+        return " ".join([f"{{{t.lean} : Type*}}", *(f"[{c} {t.lean}]" for c in t.classes)])
+
+    out = [param(t) for t in tparams if t.lean not in order]
+    run: list[Var] = []           # consecutive variables share binders
+
+    def flush() -> None:
+        if run:
+            out.append(binder_groups(run, r.unicode_types, implicit))
+            run.clear()
+
+    done: set[str] = set()
+    for item in order:
+        if item in done:
+            continue
+        done.add(item)
+        if item in variables:
+            run.append(variables[item])
+            continue
+        flush()
+        if item in params:
+            out.append(param(params[item]))
+        elif item in hyps:
+            out.append(f"({item} : {r.render(hyps[item].prop)[0]})")
+        elif item.startswith("["):
+            out.append(item)
+    flush()
+    rest = [v for v in thm.variables if v.name not in done]
+    if rest:
+        out.append(binder_groups(rest, r.unicode_types, implicit))
+    out.extend(f"[{i}]" for i in getattr(thm, "instances", ()) if f"[{i}]" not in done)
+    out.extend(f"({h.name} : {r.render(h.prop)[0]})" for h in thm.assumptions
+               if h.name not in done)
+    return out
+
+
 def _statement_parts(thm: Theorem, r: _ExprRenderer) -> tuple[str, str]:
     """(``theorem name binders :``, rendered conclusion)."""
-    binders = [type_param_binders(thm)] if theorem_type_params(thm) else []
-    if thm.variables:
-        binders.append(binder_groups(thm.variables, r.unicode_types,
-                                     getattr(thm, "implicit", ())))
-    binders.extend(f"[{i}]" for i in getattr(thm, "instances", ()))
-    for h in thm.assumptions:
-        binders.append(f"({h.name} : {r.render(h.prop)[0]})")
+    binders = theorem_binders(thm, r)
     namespace = getattr(thm, "namespace", "")
     # inside `namespace A.B` the theorem keeps its own name
     head = f"theorem {'_root_.' if namespace else ''}{thm.name}" + (

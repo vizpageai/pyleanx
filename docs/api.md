@@ -440,6 +440,7 @@ See [The core](core.md) for the design. The objects users meet:
 | `pl.Theorem(…, instances=["NeZero d"])` | instance arguments that are not a structure on a type parameter, as Lean text: rendered `[NeZero d]` after the variables |
 | `pyleanx.reading.audit.verify_modules(idx, log="rows.jsonl")`, `summary(rows)` | Lean checks the rewritten proof of every theorem of the built modules, module by module (resumable) |
 | `pl.Theorem(…, implicit=[i, j])` | variables Lean is to infer: `{i j : T}` |
+| `pl.Theorem(…, order=["x", "h", "[NeZero b]", "y"])` | the order of the arguments, when it is not variables, instances, hypotheses |
 | `pl.Theorem(…, namespace="A.B")` | the theorem is stated and proved inside `namespace A.B` (it keeps its own name): names of `A.B` win over names at the root |
 | `pl.Theorem(…, local_instances=["A.coding"])` | `attribute [local instance] A.coding in` |
 | `pl.Theorem(…, type_params=[α])` | a type parameter that only the statement's Lean text mentions |

@@ -18,6 +18,10 @@ Explaining whole Lean developments, and connecting them to their paper and to Py
 - `pyleanx.reading.audit.verify_modules(index, log=…)` and `pyleanx blueprint …
   --verify-all --log rows.jsonl`: Lean checks the rewritten proof of every theorem of the
   built modules, one module per process, resumable; `summary(rows)` counts them.
+- `pl.Theorem(…, order=["b", "[NeZero b]", "hb", "c"])`: the order of the arguments when it
+  is not variables, instances, hypotheses. Rewrites and restatements keep the source's
+  order: a variable's type may mention a hypothesis, an instance may be needed by a later
+  variable, and `induction` generalizes what depends on its target in that order.
 - `pl.Theorem(…, namespace="A.B")` states and proves the theorem inside `namespace A.B`
   (it keeps its own name), so a name of `A.B` wins over one at the root, as in the
   library's own file; `local_instances=[…]` (`attribute [local instance] … in`);

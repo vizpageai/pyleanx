@@ -482,7 +482,7 @@ def theorem_from_canonical(data: Mapping[str, Any], *, imports: Iterable[str] = 
         thm = Theorem(data["name"], variables, hyps, concl, imports=thm_imports, proof=proof,
                       avoid=data.get("avoid", ()), opens=data.get("opens", ()),
                       instances=data.get("instances", ()), implicit=data.get("implicit", ()),
-                      namespace=data.get("namespace", ""),
+                      namespace=data.get("namespace", ""), order=data.get("order", ()),
                       type_params=[dec.sort(t) for t in data.get("type_params", [])],
                       local_instances=data.get("local_instances", ()))
     except SerializationError:

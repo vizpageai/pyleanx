@@ -804,3 +804,37 @@ theorem t (a b : ℝ) (h : a ≤ b) : a - b ≤ 0 := by
     assert any("kept as one Lean block" in n for n in r.notes)
     assert "pl.conclude(proof=pl.raw_tactic('have h1 : a ≤ b := h\\nlinarith'))" in r.script
     assert "  have h1 : a ≤ b := h\n  linarith\n" in real(r.theorem)
+
+
+def test_arguments_keep_the_order_of_the_source() -> None:
+    """A variable whose type mentions a hypothesis, an instance a later variable needs, and
+    `induction` generalizing in context order: all need the source's order of arguments."""
+    from pyleanx.errors import SortError
+    from pyleanx.serialize import theorem_from_canonical
+
+    src = """
+namespace O
+section
+variable {b : ℕ} [NeZero b] (hb : 0 < b)
+theorem dep (c : Fin b) (k : ℕ) (hk : k ≤ b) (w : Fin k → Fin b) : hb = hb := rfl
+end
+theorem usual (x y : ℝ) (h : x ≤ y) : x ≤ y := h
+end O
+"""
+    idx = SourceIndex.from_text(src, "O")
+    r = restructure(idx["O.dep"], idx)
+    assert "order=['b', '[NeZero b]', 'hb', 'c', 'k', 'hk', 'w']" in r.script
+    head = next(ln for ln in r.theorem.to_lean().splitlines() if ln.startswith("theorem"))
+    # the instance before the variable that needs it; `hk` between `k` and `w`
+    assert ("{b : Nat} [NeZero b] (hb : 0 < b) (c : Fin b) (k : Nat) (hk : k ≤ b) "
+            "(w : Fin k → Fin b) :") in head
+    assert theorem_from_canonical(r.theorem.canonical()).to_lean() == r.theorem.to_lean()
+    # the usual order is not written out
+    assert "order=" not in restructure(idx["O.usual"], idx).script
+
+    x, y = pl.var("x", pl.Real), pl.var("y", pl.Real)
+    thm = pl.Theorem("t", [x, y], assumptions={"h": pl.Le(0, x)}, conclusion=pl.Le(0, x),
+                     order=["x", "h", "y"], proof=pl.exact("h"))
+    assert "theorem t (x : Real) (h : 0 ≤ x) (y : Real) :" in thm.to_lean()
+    with pytest.raises(SortError, match="not arguments"):
+        pl.Theorem("t", [x], conclusion=pl.Le(0, x), order=["z"])

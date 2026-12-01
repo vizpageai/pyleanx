@@ -105,6 +105,7 @@ class Theorem:
         namespace: str = "",
         local_instances: Iterable[str] = (),
         type_params: Iterable[Any] = (),
+        order: Iterable[str] = (),
     ) -> None:
         self.name = validate_identifier(name, "theorem name")
         #: namespaces opened for this theorem alone (``open A B in``), so that a statement
@@ -151,6 +152,19 @@ class Theorem:
         self.imports: tuple[str, ...] = tuple(
             validate_qualified_name(i, "import module") for i in imports
         )
+        #: the order of the arguments, when it is not "variables, instances, hypotheses":
+        #: names of variables, hypotheses and type parameters, and instances as
+        #: ``"[NeZero b]"``. A variable's type may mention a hypothesis (``c : Active hb t``),
+        #: an instance may be needed by a later variable's type, and tactics such as
+        #: ``induction`` generalize what depends on their target in this order. Arguments
+        #: not listed follow, in the usual order.
+        self.order: tuple[str, ...] = tuple(order)
+        known = {v.name for v in self.variables} | {h.name for h in self.assumptions} | {
+            f"[{i}]" for i in self.instances} | {
+            getattr(t, "lean", "") for t in self.type_params}
+        stray = [o for o in self.order if o not in known and not _is_type_param_name(o, self)]
+        if stray:
+            raise SortError(f"order: {stray} are not arguments of {name}")
         self.origin = caller_origin()
         self.proof: Tactic | None = None
         self.validate_statement()
@@ -226,6 +240,8 @@ class Theorem:
             data["implicit"] = list(self.implicit)
         if self.type_params:
             data["type_params"] = [t.canonical() for t in self.type_params]
+        if self.order:
+            data["order"] = list(self.order)
         if self.namespace:
             data["namespace"] = self.namespace
         if self.local_instances:
@@ -388,6 +404,13 @@ def theorem(
         return thm
 
     return build(fn) if fn is not None else build
+
+
+def _is_type_param_name(name: str, thm: Any) -> bool:
+    """Is ``name`` a type parameter that a variable's sort of ``thm`` mentions?"""
+    from .types import type_params
+
+    return any(t.lean == name for t in type_params([v.sort for v in thm.variables]))
 
 
 def _validate_open(o: str) -> str:

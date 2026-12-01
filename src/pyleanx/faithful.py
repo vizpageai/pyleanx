@@ -47,16 +47,12 @@ class SameStatement:
 
 def statement_term(thm: Any, unicode_types: bool = False) -> str:
     """The theorem's statement as one Lean proposition: ``∀ (x : T) (h : P), C``."""
-    from .render.lean import _ExprRenderer, binder_groups
+    from .render.lean import _ExprRenderer, theorem_binders, theorem_type_params
 
     r = _ExprRenderer(unicode_types)
-    binders = []
-    if thm.variables:
-        binders.append(binder_groups(thm.variables, unicode_types,
-                                     getattr(thm, "implicit", ())))
-    binders.extend(f"[{i}]" for i in getattr(thm, "instances", ()))
-    for h in thm.assumptions:
-        binders.append(f"({h.name} : {r.render(h.prop)[0]})")
+    binders = theorem_binders(thm, r)
+    if theorem_type_params(thm) and not getattr(thm, "order", ()):
+        binders = binders[1:]        # type parameters are bound outside this proposition
     concl = r.render(thm.conclusion)[0]
     return f"∀ {' '.join(binders)}, {concl}" if binders else concl
 

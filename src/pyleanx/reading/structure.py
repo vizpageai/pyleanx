@@ -428,8 +428,8 @@ class _Writer:
                 r"(?<![\w.])by(?![\w'])", mask(rest)[0])):
             code = f"pl.{s.tactic}({self.term(rest)})"
             return done(code)
-        same = self.one_line(s.tactic, " ".join(lean.split())) if no_by else \
-            self.transparent(s.tactic, " ".join(lean.split()))
+        # a step over several lines that holds a tactic block keeps its lines
+        same = self.one_line(s.tactic, " ".join(lean.split())) if no_by else None
         if same is not None:
             return done(same)
         raw = f"pl.raw_tactic({lean!r})"

@@ -304,6 +304,7 @@ class StatementParts:
     implicit: list[str] = field(default_factory=list)    # variables written ``{x : T}``
     namespace: str = ""                                  # the namespace it is stated in
     type_params: list[str] = field(default_factory=list)  # ones no variable's type names
+    order: list[str] = field(default_factory=list)       # the arguments in source order
     local_instances: list[str] = field(default_factory=list)
 
     def script(self, label: str, comment: str, proof: str) -> str:
@@ -319,6 +320,7 @@ class StatementParts:
             *([f"    implicit={self.implicit!r},"] if self.implicit else []),
             *([f"    type_params=[{', '.join(self.type_params)}],"] if self.type_params
               else []),
+            *([f"    order={self.order!r},"] if self.order else []),
             *([f"    namespace={self.namespace!r},"] if self.namespace else []),
             *([f"    local_instances={self.local_instances!r},"] if self.local_instances
               else []),
@@ -372,9 +374,22 @@ def statement_parts(decl: Declaration, imports: tuple[str, ...] | list[str] = ()
                 if (m := re.match(r"(\w+) = pl\.type_param\(", ln))]
     used = " ".join(ln for ln in lines if " = pl.var(" in ln)
     loose = [t for t in declared if not re.search(rf"(?<![\w.]){re.escape(t)}(?![\w])", used)]
+    # the arguments in the order of the source, when it is not the order PyLeanX writes
+    # (variables, instances, hypotheses): Lean reads each argument after the ones before it
+    hyp_names = [n for n, _ in assumptions]
+    source: list[str] = []
+    for h in g.hyps:
+        if any("✝" in n for n in h.names):
+            if h.type.strip() in instances:
+                source.append(f"[{h.type.strip()}]")
+            continue
+        source.extend(n for n in h.names if n in bound or n in hyp_names)
+    usual = [*[n for n in bound if n in source], *[f"[{i}]" for i in instances],
+             *hyp_names]
+    order = source if source != [x for x in usual if x in source] else []
     return StatementParts(lines, variables, hyp_src, _py(conclusion, names), args, mods,
                           namespaces(decl, enclosing=False), names, bound, instances, hidden,
-                          decl.namespace, loose, list(decl.local_instances))
+                          decl.namespace, loose, order, list(decl.local_instances))
 
 
 def _as_written(e: Any, text: str, lean_prop: Any) -> Any:
