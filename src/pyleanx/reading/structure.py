@@ -695,8 +695,12 @@ def restructure(decl: Declaration | str, index: SourceIndex, *, name: str = "",
         else:
             body = " ".join(strip_comments(decl.body).split())
             parts = _split_args(body)
-            code = (f"pl.exact({w.term(body)})" if parts and w.project_theorem(parts[0])
-                    else f"pl.conclude(proof=pl.raw_tactic({('exact ' + body)!r}))")
+            code = f"pl.conclude(proof=pl.raw_tactic({('exact ' + body)!r}))"
+            if parts and w.project_theorem(parts[0]):
+                code = f"pl.exact({w.term(body)})"
+            elif not re.search(r"(?<![\w.])by(?![\w'])", masked_body) and w.builds(
+                    f"pl.exact(pl.lean_term({body!r}))"):
+                code = f"pl.exact(pl.lean_term({body!r}))"     # a term with no tactic block
             steps_ = [StructuredStep("1", "conclude", code, body, sk[0].words if sk else "",
                                      decl.body_line, sk[0].cites if sk else (),
                                      code.startswith("pl.exact"))]

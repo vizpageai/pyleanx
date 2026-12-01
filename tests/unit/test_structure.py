@@ -90,7 +90,7 @@ def test_restructure_term_proof_and_section_variables(idx: SourceIndex) -> None:
     assert "E = pl.type_param('E', 'NormedAddCommGroup', 'NormedSpace ℝ')" in r.script
     assert "pl.Type('E →L[ℝ] E'" in r.script           # a bundled map, not a function
     assert [h.names for h in goal_of(idx["uses_section"]).hyps][-2:] == [("L",), ("x",)]
-    assert "pl.conclude(proof=pl.raw_tactic('exact L.le_opNorm x'))" in r.script
+    assert "proof=pl.exact(pl.lean_term('L.le_opNorm x'))" in r.script    # a term proof
 
 
 def test_statement_parsing_fixes() -> None:
