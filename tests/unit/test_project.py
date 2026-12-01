@@ -838,3 +838,37 @@ end O
     assert "theorem t (x : Real) (h : 0 ≤ x) (y : Real) :" in thm.to_lean()
     with pytest.raises(SortError, match="not arguments"):
         pl.Theorem("t", [x], conclusion=pl.Le(0, x), order=["z"])
+
+
+def test_statements_and_lists_read_whole() -> None:
+    src = """
+theorem matched (o : Option ℕ) (h : o = none) :
+    match o with
+    | none => True
+    | some n => n = n := by
+  subst h
+  trivial
+theorem let_value (g : ℕ → ℝ → ℝ) (v : ℝ) :
+    let U : ℕ → ℝ := fun n =>
+      g n v
+    U 0 = g 0 v ∧ True := by
+  intro U
+  exact ⟨rfl, trivial⟩
+theorem listed (p : ℝ) (f : ℝ → ℝ) (h : ∀ x, f (x - p) = f x) : f (0 - p) = f 0 := by
+  simp_rw [show ∀ x : ℝ, f (x - p) = f x by intro x; exact h x]
+"""
+    idx = SourceIndex.from_text(src, "W")
+    # the alternatives of a `match` in the statement are the statement, not the proof
+    m = idx["matched"]
+    assert m.statement.split()[:3] == ["match", "o", "with"] and "| some n => n = n" in m.statement
+    assert m.body.strip().startswith("by") and "subst h" in m.body
+    assert "pl.subst('h')" in restructure(m, idx).script
+    # a `let` whose value goes on over the next line ends after that line
+    lv = idx["let_value"]
+    assert "fun n =>\n      g n v;" in lv.statement
+    lean = restructure(lv, idx).theorem.to_lean()
+    assert "let U : ℕ → ℝ := fun n => g n v; U 0 = g 0 v ∧ True" in lean
+    # an item with a comma of its own is not cut in two
+    r = restructure(idx["listed"], idx)
+    want = "simp_rw [show ∀ x : ℝ, f (x - p) = f x by intro x; exact h x]"
+    assert want in r.theorem.to_lean()

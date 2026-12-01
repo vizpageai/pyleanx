@@ -393,6 +393,11 @@ def _declaration(dm: re.Match[str], ns: str, module: str, path: str, line: int, 
     while k >= 0 and rest.startswith(":=", k) and _LET_BEFORE.search(rest[:k]):
         nxt = top_level(rest[k + 2:], stop)
         k = -1 if nxt < 0 else k + 2 + nxt
+    if k >= 0 and not rest.startswith((":=", "where"), k) and re.search(
+            r"(?<![\w.])with\s*$", rest[:k]):
+        # the alternatives of a `match … with` written in the statement are part of it
+        nxt = top_level(rest[k:], re.compile(r":="))
+        k = -1 if nxt < 0 else k + nxt
     header, body = (rest, "") if k < 0 else (rest[:k], rest[k:])
     if body.startswith(":="):
         body = body[2:]
@@ -404,8 +409,7 @@ def _declaration(dm: re.Match[str], ns: str, module: str, path: str, line: int, 
     statement = re.sub(r"([^,{\s(])[ \t]*\n(?=[ \t]*[^\W\d][\w.']*[ \t]*:=)", r"\1,\n",
                        statement)
     # a `let` in the statement ends at its line; written on one line it needs the `;`
-    statement = re.sub(r"^((?:[^\n]*[\s(,→])?let\s[^\n;]*:=[^\n]*[^;\s])[ \t]*$", r"\1;",
-                       statement, flags=re.M)
+    statement = _close_lets(statement)
     if kind == "structure":
         # `structure S (params) extends T where` : no type after the binders
         binders = re.split(r"\bextends\b", binders)[0]
@@ -420,6 +424,28 @@ def _declaration(dm: re.Match[str], ns: str, module: str, path: str, line: int, 
     return Declaration(full, kind, ns, module, path, line, end, binders.strip(),
                        statement.strip(), body.strip("\n"), doc, attributes, private, opens,
                        body_line)
+
+
+def _close_lets(text: str) -> str:
+    """``let x := value`` ends where its lines end: the lines after it that are indented
+    deeper than the ``let`` itself belong to the value. A ``;`` is put there, so the text
+    still reads the same once on one line."""
+    lines = text.split("\n")
+    k = 0
+    while k < len(lines):
+        m = re.match(r"^((?:[^\n]*[\s(,→])?)let\s[^;]*:=", lines[k])
+        if m is None or lines[k].rstrip().endswith(";"):
+            k += 1
+            continue
+        column = len(m.group(1))
+        last = k
+        while last + 1 < len(lines) and lines[last + 1].strip() and \
+                len(lines[last + 1]) - len(lines[last + 1].lstrip()) > column:
+            last += 1
+        if last + 1 < len(lines) and any(ln.strip() for ln in lines[last + 1:]):
+            lines[last] = lines[last].rstrip() + ";"
+        k = last + 1
+    return "\n".join(lines)
 
 
 _LET_BEFORE = re.compile(r"(?:^|[\s(→,])let\s+[^\n:=]*(?::(?!=)[^\n=]*)?$")

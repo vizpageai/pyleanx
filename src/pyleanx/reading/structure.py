@@ -822,7 +822,17 @@ def _split_top(text: str, sep: str) -> list[str]:
 
 
 def _split_commas(text: str) -> list[str]:
-    """The items of a comma-separated list, split outside brackets ([] if unbalanced)."""
+    """The items of a comma-separated list, split outside brackets ([] if unbalanced, or
+    if an item may hold a comma of its own: ``show ∀ x : ℝ, P x``, ``fun x => (a, b)``)."""
+    depth = 0
+    for m in re.finditer(r"[(\[{⟨]|[)\]}⟩]|(?<![\w.'])(?:show|fun|by)(?![\w'])|[∀∃λ]", text):
+        tok = m.group(0)
+        if tok in "([{⟨":
+            depth += 1
+        elif tok in ")]}⟩":
+            depth -= 1
+        elif depth == 0:
+            return []
     out, depth, start = [], 0, 0
     for k, ch in enumerate(text):
         if ch in "([{⟨":
