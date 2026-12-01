@@ -566,3 +566,25 @@ def test_names_generated_by_to_additive() -> None:
     want = {"inv_mul_cancel", "inv_add_cancel", "neg_mul_cancel"}
     assert multiplicative_names("neg_add_cancel") == want
     assert multiplicative_names("foo_bar") == set()
+
+
+def test_cli_prints_a_rewrite_and_a_statement_written_out(tmp_path, capsys) -> None:
+    from pyleanx.cli import main
+
+    (tmp_path / "W.lean").write_text(
+        "namespace W\n"
+        "def Small (x : ℝ) : Prop := |x| ≤ 1\n"
+        "def Conclusion (a : ℝ) : Prop := ∃ c : ℝ, Small c ∧ a ≤ c\n"
+        "theorem aux (a : ℝ) : Conclusion a := sorry\n"
+        "theorem main (a : ℝ) : Conclusion a := by\n"
+        "  have h := aux a\n"
+        "  exact h\n"
+        "end W\n", encoding="utf-8")
+    code = main(["blueprint", str(tmp_path), "--root", str(tmp_path), "--target", "W.main",
+                 "--restructure", "W.main", "--restate", "W.main"])
+    out = capsys.readouterr().out
+    assert code == 0
+    assert "pl.note('h', pl.ref('W.aux', imports=['W'])(pl.hyp('a')))" in out
+    assert "# 2 of 2 steps as PyLeanX constructs" in out
+    assert "conclusion=pl.lean_prop('∃ c : ℝ, Small c ∧ a ≤ c')" in out      # written out
+    assert "# def Small (x : ℝ) := |x| ≤ 1" in out                           # and what it uses

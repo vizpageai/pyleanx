@@ -11,6 +11,9 @@ Explaining whole Lean developments, and connecting them to their paper and to Py
 
 ### Added
 
+- `pyleanx blueprint … --restate NAME` (the statement written out, with the definitions
+  it is written in) and `--verify` (Lean checks `--restructure` / `--restate`; exit 1 if
+  rejected).
 - `pl.then_all(t, s)` (`t <;> s`), `pl.fin_cases`, `pl.split_ifs`, `pl.classical`;
   `pl.cases_with(…, using="Finset.induction_on", generalizing="m")`; `rcases h with ⟨a, b⟩`
   and `a | b` are `pl.cases`; `a; b` on one line is `pl.steps`. Navier–Stokes: 41,889 of

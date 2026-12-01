@@ -16,6 +16,7 @@ import shutil
 import subprocess
 import sys
 from pathlib import Path
+from typing import Any
 
 from . import __version__
 from .backend.cache import ResultCache
@@ -665,11 +666,37 @@ def cmd_blueprint(args: argparse.Namespace) -> int:
         st = bp.stats()
         print(f"wrote {args.html}: {st['theorems']} theorems of {st['files']} files; open it "
               "in a browser")
-    elif args.restructure:
-        r = bp.restructure(args.restructure)
-        print(r.script)
-        for note in r.notes:
-            print(f"# note: {note}")
+    elif args.restructure or args.restate:
+        from .reading.restate import restate
+
+        def lean_says(what: str, v: Any) -> bool:
+            axioms = ", ".join(v.axioms) if v.axioms is not None else "not audited"
+            print(f"Lean: {what}: verified={v.verified} ({v.status.value}); axioms: {axioms}")
+            for d in v.diagnostics[:10]:
+                print(f"  {d}")
+            return bool(v.verified)
+
+        ok = True
+        if args.restructure:
+            r = bp.restructure(args.restructure)
+            print(r.script)
+            done, total = r.coverage()
+            print(f"# {done} of {total} steps as PyLeanX constructs")
+            for note in r.notes:
+                print(f"# note: {note}")
+            if args.verify:
+                ok = lean_says("rewritten proof", r.verify(args.project)) and ok
+        if args.restate:
+            decl = bp.index[bp.index.find(args.restate)]
+            restated = restate(decl, bp.index, unfold=True)
+            print(restated.script)
+            for d in restated.definitions(bp.index):
+                body = " ".join(d.body.split())
+                print(f"# {d.kind} {d.short} {' '.join(d.binders.split())}".rstrip()
+                      + (f" := {body[:140]}{'…' if len(body) > 140 else ''}" if body else ""))
+            if args.verify:
+                ok = lean_says("restatement", restated.verify(args.project)) and ok
+        return 0 if ok else 1
     elif args.explain:
         print(bp.explain(args.explain))
     elif args.json:
@@ -918,6 +945,13 @@ def build_parser() -> argparse.ArgumentParser:
                                   "dependencies, each theorem explained and rewritten)")
     s.add_argument("--detail", type=int, help="--html: full details for the N largest parts")
     s.add_argument("--restructure", help="print one theorem's proof rewritten in PyLeanX")
+    s.add_argument("--restate", help="print one theorem's statement in PyLeanX, the "
+                                     "definition in its conclusion written out, and the "
+                                     "definitions it is written in")
+    s.add_argument("--verify", action="store_true",
+                   help="--restructure/--restate: have Lean check it (the theorem's "
+                        "modules must be built: pyleanx add … --narrow-imports); exit 1 "
+                        "if Lean rejects it")
     s.add_argument("--around", help="--mermaid: the neighbourhood of this theorem")
     s.add_argument("--mathlib", action="store_true",
                    help="resolve citations of Mathlib names (uses the Mathlib index)")
