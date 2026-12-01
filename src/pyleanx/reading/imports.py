@@ -138,6 +138,23 @@ def _opens(text: str) -> list[str]:
 _TYPE_WORDS = {"ℤ": "Int", "ℕ": "Nat", "ℚ": "Rat", "ℝ": "Real", "ℂ": "Complex", "→": "Pi",
                "×": "Prod", "⊕": "Sum"}
 _INSTANCE_FILES: dict[tuple[str, str], list[tuple[str, str]]] = {}
+#: path parts that say nothing about the type a file is about
+_GENERIC = {"Mathlib", "Data", "Algebra", "Analysis", "Order", "Topology", "Basic", "Defs",
+            "Logic", "Tactic", "Init", "Group", "Instances", "Lemmas"}
+#: an operation's class -> the structures whose instances provide it (tried in order when
+#: no instance of the class itself is found for the type: `-x` in a submodule comes from
+#: its `AddCommGroup`)
+STRONGER_CLASSES: dict[str, tuple[str, ...]] = {
+    "Neg": ("AddCommGroup", "AddGroup", "AddSubgroupClass", "Ring"),
+    "Sub": ("AddCommGroup", "AddGroup", "AddSubgroupClass", "Ring"),
+    "Add": ("AddCommMonoid", "AddCommGroup", "AddSubmonoidClass", "Semiring"),
+    "Zero": ("AddCommMonoid", "AddCommGroup", "AddSubmonoidClass", "Semiring"),
+    "Mul": ("CommMonoid", "Monoid", "Semiring", "Ring"),
+    "One": ("CommMonoid", "Monoid", "Semiring", "Ring"),
+    "Inv": ("CommGroup", "Group", "Field", "DivisionRing"),
+    "Div": ("CommGroup", "Group", "Field", "DivisionRing"),
+    "SMul": ("Module", "MulAction", "DistribMulAction"),
+}
 
 
 def missing_instances(output: str) -> list[tuple[str, str]]:
@@ -181,7 +198,7 @@ def search_instances(cls: str, type_text: str, mathlib: Any, limit: int = 3) -> 
                               " ".join(hits)))
         _INSTANCE_FILES[key] = found
     words = {_TYPE_WORDS.get(w, w) for w in re.findall(r"[^\W\d]\w*|[ℤℕℚℝℂ→×⊕]", type_text)}
-    words = {w for w in words if w[:1].isupper()}
+    words = {w for w in words if w[:1].isupper()} - _GENERIC
     scored = []
     for module, _ in _INSTANCE_FILES[key]:
         parts = set(module.split("."))
@@ -420,6 +437,7 @@ def modules_by_suffix(names: set[str], index: dict[str, Any], limit: int = 4) ->
 __all__ = ["BASE", "INSTANCE_MODULES", "TACTIC_MODULES", "dot_candidates", "field_modules",
            "fun_prop_modules", "notation_modules", "NOTATION_MODULES", "nested_opens",
            "multiplicative_names", "missing_instances", "search_instances",
+           "STRONGER_CLASSES",
            "instance_modules", "minimal_imports",
            "modules_by_suffix", "modules_for", "register_instance_modules", "unknown_names",
            "with_imports"]

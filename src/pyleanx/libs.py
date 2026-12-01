@@ -528,6 +528,32 @@ def build_library(name: str, project: object = None, *, timeout: float | None = 
             _save(proj.path, [x if x.name != lib.name else lib for x in _load(proj.path)])
             stamp = _stamp(lib, mod, deps, proj)
             stamps[mod] = stamp
+        if out.returncode != 0 and lib.narrowed and "Mathlib" not in module_imports(
+                contents[mod]):
+            # narrowing did not find what this module needs (an instance reached another
+            # way, a default the whole library sets up): compile it as its authors did,
+            # with all of Mathlib. Recorded like every other choice of imports.
+            from .reading.imports import with_imports
+
+            path = srcdir / (rel + ".lean")
+            text = path.read_text(encoding="utf-8")
+            keep = [m for m in module_imports(text) if not m.startswith("Mathlib")]
+            text = with_imports(text, [*keep, "Mathlib"])
+            path.write_bytes(text.encode("utf-8"))
+            lib.files[rel + ".lean"] = hashlib.sha256(text.encode("utf-8")).hexdigest()
+            lib.narrowed[rel + ".lean"] = ["Mathlib"]
+            contents[mod] = text
+            _save(proj.path, [x if x.name != lib.name else lib for x in _load(proj.path)])
+            stamp = _stamp(lib, mod, deps, proj)
+            stamps[mod] = stamp
+            progress("      still failing with narrowed imports; compiling it with all of "
+                     "Mathlib")
+            try:
+                out = subprocess.run(cmd, cwd=srcdir, env=run_env, capture_output=True,
+                                     text=True, encoding="utf-8", errors="replace",
+                                     timeout=timeout or max(proj.timeout, 1800), check=False)
+            except subprocess.TimeoutExpired as exc:
+                raise LibraryError(f"building {mod} timed out") from exc
         if out.returncode != 0:
             # keep the record of the modules after this one: they are still built
             kept = {**old, **stamps}
@@ -552,6 +578,7 @@ def _widen(lib: Library, rel: str, srcdir: Path, output: str, proj: object) -> l
     module; rewrite its import lines. Returns the modules added ([] if none found)."""
     from .mathlib_index import load_index
     from .reading.imports import (
+        STRONGER_CLASSES,
         field_modules,
         fun_prop_modules,
         instance_modules,
@@ -579,7 +606,19 @@ def _widen(lib: Library, rel: str, srcdir: Path, output: str, proj: object) -> l
         # an instance the table does not list: Mathlib's own source says where it is
         tree = Path(getattr(proj, "path", ".")) / ".lake" / "packages" / "mathlib"
         for cls, type_text in missing_instances(output):
-            found.update(search_instances(cls, type_text, tree))
+            # `↥(compatibleJets n a)`: what the library says `compatibleJets` is; the head
+            # of that type (`Submodule`) says more than the scalars it mentions
+            declared = [t for t in (_declared_type(w, srcdir) for w in dict.fromkeys(
+                re.findall(r"[^\W\d][\w']*", type_text))) if t]
+            heads = " ".join(t.split()[0] for t in declared)
+            for about in ([heads] if heads else []) + [" ".join([type_text, *declared])]:
+                for c in (cls, *STRONGER_CLASSES.get(cls, ())):
+                    hits = search_instances(c, about, tree)
+                    if hits:
+                        found.update(hits)
+                        break
+                if found:
+                    break
     if not names and not found:
         return []
     if names:
@@ -618,6 +657,23 @@ def _widen(lib: Library, rel: str, srcdir: Path, output: str, proj: object) -> l
     path.write_bytes(text.encode("utf-8"))    # the bytes hashed (no newline translation)
     lib.files[rel] = hashlib.sha256(text.encode("utf-8")).hexdigest()
     return added
+
+
+def _declared_type(name: str, srcdir: Path) -> str:
+    """The type a vendored library declares ``name`` with (``def name … : TYPE``), or ``""``;
+    the first declaration found."""
+    if len(name) < 4:
+        return ""
+    want = re.compile(rf"^(?:noncomputable\s+)?(?:def|abbrev)\s+{re.escape(name)}\b"
+                      r"[^\n]*?:\s*([^\n:=]+?)\s*(?::=|where|$)", re.M)
+    for f in sorted(srcdir.rglob("*.lean")):
+        try:
+            text = f.read_text(encoding="utf-8")
+        except OSError:
+            continue
+        if name in text and (m := want.search(text)):
+            return m.group(1)
+    return ""
 
 
 def remove_library(name: str, project: object = None) -> None:
