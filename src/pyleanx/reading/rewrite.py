@@ -86,6 +86,20 @@ class _Bound(_Converter):
         return LeanTerm(f"(↑{name} : {_LEAN[sort]})", getattr(types, sort))
 
 
+class _Local(_Bound):
+    """Statements inside a proof: a name that is not a variable of the theorem (one a
+    step obtained or a pattern bound) has a type the statement does not give, so it is
+    Lean text of unknown sort, not a real number."""
+
+    def var(self, name: str, sort: str) -> Any:
+        from ..terms import LeanTerm
+        from ..types import UNKNOWN
+
+        if name in self.bound:
+            return super().var(name, sort)
+        return LeanTerm(f"({name})" if _needs_parens(name) else name, UNKNOWN)
+
+
 def _ident(name: str, taken: set[str]) -> str:
     """A Python identifier for a Lean name (θ stays θ; h₁ becomes h_1)."""
     sub = str.maketrans("₀₁₂₃₄₅₆₇₈₉'", "0123456789_")
@@ -116,6 +130,8 @@ def _py(e: Any, names: dict[int, str]) -> str:
     if isinstance(e, LeanTerm):
         if e.sort.name == "Prop":
             return f"pl.lean_prop({e.text!r})"
+        if e.sort.name == "_":         # a name whose type the source does not state here
+            return f"pl.lean_term({e.text!r})"
         return f"pl.lean_term({e.text!r}, pl.{e.sort.name})"
     if isinstance(e, PropConst):
         return "pl.TRUE" if e.value else "pl.FALSE"

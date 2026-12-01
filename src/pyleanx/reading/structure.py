@@ -38,13 +38,14 @@ the library's. A proof that uses what only its file provides (``private`` lemmas
 
 from __future__ import annotations
 
+import dataclasses
 import re
 import textwrap
 from dataclasses import dataclass, field
 from typing import Any
 
 from .restate import StatementParts, statement_parts
-from .rewrite import _Bound, _py, _statement
+from .rewrite import _Local, _py, _statement
 from .sketch import SketchStep, sketch
 from .source import Declaration, SourceIndex, body_local_types, local_types, mask
 
@@ -269,7 +270,7 @@ class _Writer:
         from .restate import _as_written
 
         try:
-            e = _as_written(_statement(text, _Bound(None, self.st.bound)), text, lean_prop)
+            e = _as_written(_statement(text, _Local(None, self.st.bound)), text, lean_prop)
             return _py(e, self.st.names)
         except Exception:  # noqa: BLE001 - kept as Lean text
             return f"pl.lean_prop({' '.join(text.split())!r})"
@@ -295,9 +296,69 @@ class _Writer:
                 out.append(StructuredStep(group[0].number, "cases", code, "", "One proof per "
                                           "remaining goal.", group[0].line, (), True, kids))
                 continue
+            arms = self.arms(steps, k)
+            if arms is not None:
+                out.append(arms)
+                k += 1 + len(arms.children)
+                continue
             out.append(self.step(s, last=last_concludes and k == len(steps) - 1))
             k += 1
         return out
+
+    def arms(self, steps: list[SketchStep], k: int) -> StructuredStep | None:
+        """``cases x with`` (or ``induction``) and the ``| ctor names => proof`` steps after
+        it, as one ``pl.cases_with``: each arm's proof is structured in turn. ``None`` when
+        the steps at ``k`` are not of that form (the caller keeps them as they are)."""
+        s = steps[k]
+        head = " ".join(strip_comments(s.source).split())
+        m = re.fullmatch(r"(cases|induction) (.+) with", head)
+        if m is None or s.tactic not in ("cases", "induction"):
+            return None
+        target = m.group(2)
+        if re.search(r"(?<![\w.])(using|generalizing)(?![\w'])|:", target):
+            return None
+        group: list[SketchStep] = []
+        j = k + 1
+        while j < len(steps) and steps[j].tactic == "|":
+            group.append(steps[j])
+            j += 1
+        if not group:
+            return None
+        kids: list[StructuredStep] = []
+        codes: list[str] = []
+        for g in group:
+            src = strip_comments(g.source)
+            am = re.match(r"\|\s*(@?[^\W\d][\w'.]*|_)((?:[ \t]+(?:[^\W\d][\w']*|_))*)[ \t]*=>",
+                          src)
+            if am is None:
+                return None
+            names = am.group(2).split()
+            if not all(_ok_name(n) for n in names):
+                return None
+            first, _, more = src[am.end():].partition("\n")
+            body = textwrap.dedent(more)
+            if first.strip():
+                body = (first.strip() + "\n" + body).strip()
+            if not body.strip():
+                return None
+            inner = dataclasses.replace(
+                self.decl, body="by\n" + textwrap.indent(body, "  "),
+                body_line=max(g.line - 1, 0))
+            branch = self.steps(sketch(inner, self.index))
+            if not branch:
+                return None
+            code = _block_code(branch, "            ")
+            pattern = " ".join([am.group(1), *names])
+            codes.append(f"({pattern!r}, {code})")
+            kids.append(StructuredStep(g.number, "cases", code, src, f"Case {pattern}.",
+                                       g.line, (), True, branch))
+        extra = "" if m.group(1) == "cases" else f",\n            tactic={m.group(1)!r}"
+        code = (f"pl.cases_with({self.term(target)},\n            "
+                + ",\n            ".join(codes) + extra + ")")
+        if not self.builds(code):
+            return None
+        return StructuredStep(s.number, "cases", code, head, s.words, s.line, s.cites, True,
+                              kids)
 
     def step(self, s: SketchStep, last: bool) -> StructuredStep:
         lean = strip_comments(s.source)

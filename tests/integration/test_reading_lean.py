@@ -85,20 +85,28 @@ theorem st_inst (d : ℕ) [NeZero d] (f : Fin d → ℝ) (h : ∀ i, 0 ≤ f i) 
   constructor
   · exact h i
   · exact NeZero.ne d
+
+theorem st_cases (n : ℕ) : n = 0 ∨ 0 < n := by
+  cases n with
+  | zero => exact Or.inl rfl
+  | succ k =>
+    have hk : 0 < k + 1 := Nat.succ_pos k
+    exact Or.inr hk
 """
 
 
 def test_restructured_proofs_verify(lean_project):
     """Rewrites from the source text (pyleanx.reading.structure): an instance argument
     (``[NeZero d]``), a ``_`` in a pattern, and tactics rewritten as PyLeanX's own
-    (``constructor``, ``linarith […]``, ``rw […]``) are accepted by Lean."""
+    (``constructor``, ``linarith […]``, ``rw […]``) and a pattern match
+    (``cases n with | zero => … | succ k => …``) are accepted by Lean."""
     from pyleanx.reading import SourceIndex, restructure
     from pyleanx.reading.structure import verify_rewrites
 
     idx = SourceIndex.from_text(STRUCTURED, "Structured")
     imports = ["Mathlib.Tactic.Linarith", "Mathlib.Data.Real.Basic", "Mathlib.Algebra.NeZero"]
     rewrites = []
-    for name in ("st_pair", "st_inst"):
+    for name in ("st_pair", "st_inst", "st_cases"):
         r = restructure(idx[name], idx)
         # the source is not a module Lean can import: state the theorem from Mathlib alone
         script = r.script.replace("imports=['Structured']", f"imports={imports!r}")
@@ -109,6 +117,7 @@ def test_restructured_proofs_verify(lean_project):
     assert "instances=['NeZero d']" in rewrites[1].script
     assert "pl.obtain('h0 _', pl.lean_term('h'))" in rewrites[0].script
     assert "pl.constructor()" in rewrites[0].script
+    assert "pl.cases_with(pl.lean_term('n')," in rewrites[2].script    # a pattern match
     assert "pl.rw(pl.rev(pl.lean_term('sub_nonneg')))" in rewrites[0].script
     assert all(a == b for a, b in (r.coverage() for r in rewrites))   # no raw Lean text
     results = verify_rewrites(rewrites, lean_project, timeout=1800)

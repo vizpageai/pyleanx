@@ -330,6 +330,7 @@ definition that fails to elaborate rejects every theorem in the file.
 | `pl.show(P)`, `pl.unfold(f)`, `pl.ext("i")` | `show P`, `unfold f`, `ext i` |
 | `pl.obtain("x hx", h)`, `pl.cases(h, "h1", "h2")` | `obtain ⟨x, hx⟩ := h`, `rcases h with h1 \| h2` |
 | `pl.induction("n", zero=…, succ=…)` | `induction n with \| zero => … \| succ k ih => …` |
+| `pl.cases_with(x, ("zero", p0), ("succ n", p1))`, `tactic="induction"` | `cases x with \| zero => … \| succ n => …`: a proof per constructor, each naming what it carries |
 | `pl.auto(*hints, aesop=True, library_search=False)` | `first` over rfl, ring1, norm_num, simp, linarith, positivity, nlinarith, field_simp, aesop (each must close the goal) |
 
 Missing step proofs default to `pl.auto()`. `thm.auto_prove(*hints)` tries the strategies as

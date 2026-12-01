@@ -744,6 +744,27 @@ class Cases(Tactic):
 
 
 @dataclass(frozen=True)
+class CasesWith(Tactic):
+    """``cases x with | a … => … | b … => …`` (or ``induction``): one proof per
+    constructor, each naming what the constructor carries."""
+
+    tactic: str = "cases"
+    target: Term = None  # type: ignore[assignment]
+    arms: tuple[tuple[str, tuple[str, ...], Tactic], ...] = ()   # (constructor, names, proof)
+
+    def imports(self) -> tuple[str, ...]:
+        return (*term_imports(self.target),
+                *(i for _, _, t in self.arms for i in t.imports()))
+
+    def sub_tactics(self) -> tuple[Tactic, ...]:
+        return tuple(t for _, _, t in self.arms)
+
+    def canonical(self) -> Any:
+        return ["cases_with", self.tactic, _canon_term(self.target),
+                [[c, list(ns), t.canonical()] for c, ns, t in self.arms]]
+
+
+@dataclass(frozen=True)
 class Induction(Tactic):
     """``induction n with | zero => … | succ k ih => …`` on a natural number."""
 
@@ -1018,6 +1039,36 @@ def cases(source: TermLike, *alternatives: str | Iterable[str]) -> Cases:
     if len(alts) < 1:
         raise TacticError("cases needs at least one alternative")
     return Cases(source=_term(source), alternatives=alts, origin=caller_origin())
+
+
+def cases_with(target: TermLike, *arms: tuple[str, Tactic], tactic: str = "cases"
+               ) -> CasesWith:
+    """``cases target with | zero => p₀ | succ n => p₁``: a proof for each constructor.
+
+    Each arm is ``("succ n", proof)``: the constructor, then the names for what it
+    carries (``_`` for one that needs no name). ``tactic="induction"`` gives
+    ``induction target with …``, where an arm also names its induction hypotheses."""
+    if tactic not in ("cases", "induction"):
+        raise TacticError(f"cases_with: tactic must be 'cases' or 'induction', got {tactic!r}")
+    if not arms:
+        raise TacticError("cases_with needs at least one arm")
+    out = []
+    for arm in arms:
+        if not (isinstance(arm, tuple) and len(arm) == 2 and isinstance(arm[0], str)):
+            raise TacticError(f"cases_with: an arm is (pattern, proof), got {arm!r}")
+        words = arm[0].split()
+        if not words:
+            raise TacticError("cases_with: an arm needs a constructor name")
+        ctor = "_" if words[0] == "_" else validate_qualified_name(
+            words[0].removeprefix("@"), "constructor name")
+        if words[0].startswith("@"):
+            ctor = "@" + ctor
+        proof = _proof_arg(arm[1], f"cases_with arm {ctor}")
+        if proof is None:
+            raise TacticError(f"cases_with arm {ctor}: give its proof")
+        out.append((ctor, _names(words[1:], placeholder=True), proof))
+    return CasesWith(tactic=tactic, target=_term(target), arms=tuple(out),
+                     origin=caller_origin())
 
 
 def induction(var: str, zero: Tactic | None = None, succ: Tactic | None = None, *,

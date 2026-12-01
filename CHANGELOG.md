@@ -11,6 +11,10 @@ Explaining whole Lean developments, and connecting them to their paper and to Py
 
 ### Added
 
+- `pl.cases_with(target, ("zero", proof), ("succ n", proof), tactic="cases" | "induction")`:
+  a proof per constructor (`cases n with | zero => … | succ n => …`). The rewriter
+  (`restructure`) writes pattern-match proofs with it, each arm structured in turn
+  (498 in the Navier–Stokes development; 60.5% of its steps are now PyLeanX constructs).
 - `restate(decl, index, unfold=True)`: a conclusion that is a definition of the
   development applied to arguments (`AlternatingConclusion ν`) is replaced by the
   definition's body, so the PyLeanX theorem states what is proved; the proof is the same
@@ -113,6 +117,8 @@ Explaining whole Lean developments, and connecting them to their paper and to Py
 
 - `build-lib`: a failed build no longer drops the up-to-date record of the modules after
   the failing one (they were all compiled again on the next run).
+- Rewritten claims: a name a proof step obtained or a pattern bound is Lean text of
+  unknown sort (`pl.lean_term('k')`), no longer marked as a real number.
 - Import widening: a missing instance whose class is printed with dot notation on its
   argument (`volume.IsNegInvariant`) is recognized; `IsNegInvariant`, `IsInvInvariant`,
   `IsOrderedAddMonoid`, `IsOrderedMonoid` are in the instance table.

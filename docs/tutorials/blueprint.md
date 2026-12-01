@@ -214,6 +214,7 @@ manifest and content hash.
 | `exact lemma a` / `apply lemma a` | `pl.exact(pl.ref("NS.lemma")(a))` / `pl.apply(…)` |
 | `·` bullets | `pl.branches(<each bullet, rewritten>)` |
 | `constructor`, `rfl`, `ring`, `linarith [h, lemma x]`, `nlinarith […]`, `norm_num […]`, `simp only [a, b] at h`, `rw [lemma x, ← h] at h'`, `unfold f` | `pl.constructor()`, …, `pl.rw(pl.ref("NS.lemma")(x), pl.rev(h), at=["h'"])`: PyLeanX's own tactic, when it renders back to the same Lean text |
+| `cases x with \| zero => … \| succ n => …` (or `induction`) | `pl.cases_with(x, ("zero", …), ("succ n", …))`, each arm's proof rewritten in turn |
 | anything else | `pl.raw_tactic(<Lean>)` (the last step: `pl.conclude(proof=…)`) |
 
 ```python

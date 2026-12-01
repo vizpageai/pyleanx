@@ -29,6 +29,7 @@ from .proofs import (
     Branches,
     Cases,
     CaseSplit,
+    CasesWith,
     Chain,
     Choose,
     Claim,
@@ -296,6 +297,12 @@ def _node(t: Tactic | None, scope: tuple[str, ...], every: set[str],
         return add(type(t).__name__.lower(), "", None, (), names)
     if isinstance(t, Induction):
         return add("induction", "", None, (), (t.var, *t.succ_names))
+    if isinstance(t, CasesWith):
+        new = add(t.tactic, "", None)
+        for ctor, bound, proof in t.arms:
+            out.append(Node(ctor, "case", None, (), (), new, bound, None))
+            _walk(proof, (*new, *bound), every, out)
+        return new
     return add(type(t).__name__.lower())
 
 

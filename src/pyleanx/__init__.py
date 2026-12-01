@@ -99,6 +99,7 @@ from .proofs import (  # noqa: E402
     case,
     cases,
     cases_on,
+    cases_with,
     chain,
     choose,
     cite,
@@ -222,7 +223,8 @@ __all__ = [
     "smul", "norm", "lean_term", "lean_prop",
     "define", "define_type", "structure", "mk",
     # structured proofs
-    "auto", "have", "calc", "show", "obtain", "cases", "induction", "unfold", "ext", "proof",
+    "auto", "have", "calc", "show", "obtain", "cases", "cases_with", "induction", "unfold",
+    "ext", "proof",
     "claim", "conclude", "let", "prose", "Prose", "fix", "assume", "take", "choose",
     "suppose_not", "similarly", "case", "cases_on", "induction_on", "chain", "suffices",
     "type_param", "cite",

@@ -329,6 +329,7 @@ def _structured_lines(t: Tactic) -> list[str]:
         Auto,
         Calc,
         Cases,
+        CasesWith,
         Claim,
         Conclude,
         Ext,
@@ -370,6 +371,10 @@ def _structured_lines(t: Tactic) -> list[str]:
         alts = " | ".join(
             (f"⟨{', '.join(a)}⟩" if len(a) > 1 else a[0]) for a in t.alternatives)
         return [f"rcases {render_term(t.source)} with {alts}"]
+    if isinstance(t, CasesWith):
+        return [f"{t.tactic} {render_term(t.target)} with",
+                *(ln for c, ns, p in t.arms
+                  for ln in _alternative("| " + " ".join([c, *ns]) + " =>", p))]
     if isinstance(t, Induction):
         k, ih = t.succ_names
         return [f"induction {t.var} with",

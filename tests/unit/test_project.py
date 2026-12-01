@@ -213,3 +213,62 @@ end W
     assert plain.unfolded == () and "Conclusion 0 (ν + 1)" in plain.script
     with pytest.raises(ValueError, match="needs the SourceIndex"):
         restate(idx["W.main"], unfold=True)
+
+
+def test_cases_with_renders_one_proof_per_constructor() -> None:
+    from pyleanx.errors import TacticError
+    from pyleanx.serialize import theorem_from_canonical
+
+    n = pl.var("n", pl.Nat)
+    proof = pl.cases_with(
+        pl.hyp("n"),
+        ("zero", pl.rfl()),
+        ("succ k", pl.proof(pl.raw_tactic("show k + 1 = k + 1"), pl.rfl())))
+    thm = pl.Theorem("t", [n], conclusion=pl.Eq(n, n), proof=proof)
+    lean = thm.to_lean()
+    assert "  cases n with\n  | zero => rfl\n  | succ k =>\n      show k + 1 = k + 1\n" in lean
+    again = theorem_from_canonical(thm.canonical())
+    assert again.to_lean() == lean                       # stored and read back unchanged
+    ind = pl.cases_with(pl.hyp("n"), ("zero", pl.rfl()), ("succ k ih", pl.rfl()),
+                        tactic="induction")
+    assert "induction n with" in pl.Theorem("u", [n], conclusion=pl.Eq(n, n),
+                                            proof=ind).to_lean()
+    with pytest.raises(TacticError, match="at least one arm"):
+        pl.cases_with(pl.hyp("n"))
+    with pytest.raises(TacticError, match="'cases' or 'induction'"):
+        pl.cases_with(pl.hyp("n"), ("zero", pl.rfl()), tactic="match")
+    with pytest.raises(IdentifierError):
+        pl.cases_with(pl.hyp("n"), ("succ k;", pl.rfl()))
+
+
+def test_a_pattern_match_is_rewritten_arm_by_arm() -> None:
+    src = """
+namespace P
+theorem base (n : ℕ) : n = n := rfl
+theorem main (N : ℕ) (h : 0 < N) : N = N := by
+  cases N with
+  | zero => exact rfl
+  | succ n =>
+    have h2 : n = n := base n
+    induction n with
+    | zero => rfl
+    | succ k ih => exact base (k + 1 + 1)
+theorem general (n m : ℕ) : n = n := by
+  induction n generalizing m with
+  | zero => rfl
+  | succ k ih => rfl
+end P
+"""
+    idx = SourceIndex.from_text(src, "P")
+    r = restructure(idx["P.main"], idx)
+    assert r.coverage() == (4, 4)                       # every arm's steps are constructs
+    assert "pl.cases_with(pl.lean_term('N')," in r.script
+    assert "('zero', pl.exact(pl.lean_term('rfl')))" in r.script
+    assert "tactic='induction')" in r.script            # the nested induction, in its arm
+    assert "pl.ref('P.base', imports=['P'])" in r.script and "P.base" in r.citations
+    lean = render_module([r.theorem]).source
+    assert "  cases N with\n  | zero => exact rfl\n  | succ n =>\n" in lean
+    assert "      induction n with\n      | zero => rfl\n" in lean
+    # a form PyLeanX does not write (`generalizing`) stays Lean text, still a valid proof
+    g = restructure(idx["P.general"], idx)
+    assert "pl.cases_with" not in g.script and "generalizing m with" in g.script
