@@ -341,10 +341,7 @@ class _Writer:
                 body = (first.strip() + "\n" + body).strip()
             if not body.strip():
                 return None
-            inner = dataclasses.replace(
-                self.decl, body="by\n" + textwrap.indent(body, "  "),
-                body_line=max(g.line - 1, 0))
-            branch = self.steps(sketch(inner, self.index))
+            branch = self.steps(self.inner(body, g))
             if not branch:
                 return None
             code = _block_code(branch, "            ")
@@ -395,8 +392,12 @@ class _Writer:
                 because = ", ".join(self.term(c) for c in s.cites)
                 extra = (f", because=[{because}]" if because else "") + (
                     "" if s.label == "this" else f", name={s.label!r}")
-                return done(f"pl.claim({self.prop(s.claim)}{extra},\n"
-                            f"                 proof=pl.raw_tactic({proof!r}))")
+                head_code = f"pl.claim({self.prop(s.claim)}{extra},\n                 proof="
+                return self.with_proof(s, head_code, proof, done)
+        if s.tactic == "have":
+            lemma = self.local_lemma(lean)
+            if lemma is not None:
+                return self.with_proof(s, lemma[0], lemma[1], done)
         if s.tactic in ("exact", "apply") and rest and (one_line or not re.search(
                 r"(?<![\w.])by(?![\w'])", mask(rest)[0])):
             code = f"pl.{s.tactic}({self.term(rest)})"
@@ -449,6 +450,71 @@ class _Writer:
             return f"pl.lean_term({text!r})"
 
         return self.round_trip(f"pl.{t}({args(self.term)})", f"pl.{t}({args(plain)})", lean)
+
+    def inner(self, block: str, parent: SketchStep) -> list[SketchStep]:
+        """The steps of a tactic block nested in ``parent`` (an arm's proof, a claim's
+        proof), numbered under it; lines are counted from the block's place in the
+        parent's text."""
+        src = strip_comments(parent.source)
+        first = block.strip().split("\n", 1)[0].strip()
+        at = src.find(first) if first else -1
+        line = parent.line + (src[:at].count("\n") if at >= 0 else 0)
+        kids = sketch(dataclasses.replace(
+            self.decl, body="by\n" + textwrap.indent(block, "  "),
+            body_line=max(line - 1, 0)), self.index)
+
+        def number(steps: list[SketchStep], prefix: str) -> None:
+            for i, k in enumerate(steps, 1):
+                k.number = f"{prefix}.{i}"
+                number(k.children, k.number)
+
+        number(kids, parent.number)
+        return kids
+
+    def with_proof(self, s: SketchStep, head: str, proof: str, done: Any) -> StructuredStep:
+        """The claim ``head`` + its proof + ``)``: the proof's own steps rewritten in turn
+        (a block of PyLeanX steps), or kept as Lean text when that does not build."""
+        try:
+            kids = s.children or self.inner(proof, s)
+            branch = self.steps(kids) if kids else []
+        except Exception:  # noqa: BLE001 - kept as Lean text
+            branch = []
+        if branch and any(t.structured for b in branch for t in b.walk()):
+            code = head + _block_code(branch, "                 ") + ")"
+            if self.builds(code):
+                step: StructuredStep = done(code)
+                step.children = branch
+                return step
+        return done(f"{head}pl.raw_tactic({proof!r}))")
+
+    def local_lemma(self, lean: str) -> tuple[str, str] | None:
+        """``have h (x : T) (hx : P x) : Q x := proof``, a claim with its own arguments:
+        ``pl.claim(Q x, name="h", given="(x : T) (hx : P x)", proof=…)``; returned as the
+        code up to ``proof=`` and the proof's Lean text."""
+        masked, _ = mask(lean)
+        head, proof = _split_assign(lean, masked)
+        m = re.match(r"have\s+([^\W\d][\w'₀-₉]*)\s*(?=[({\[⦃])", head)
+        if proof is None or m is None or not _ok_name(m.group(1)):
+            return None
+        text, hm = head[m.end():], masked[m.end():len(head)]
+        depth, colon = 0, -1
+        for k, ch in enumerate(hm):
+            if ch in "([{⦃⟨":
+                depth += 1
+            elif ch in ")]}⦄⟩":
+                depth -= 1
+            elif ch == ":" and depth == 0 and hm[k + 1:k + 2] != "=":
+                colon = k
+                break
+        if colon < 0:
+            return None
+        binders = " ".join(text[:colon].split())
+        prop = " ".join(text[colon + 1:].split())
+        if not binders or not prop:
+            return None
+        code = (f"pl.claim({self.prop(prop)}, name={m.group(1)!r}, given={binders!r},\n"
+                f"                 proof=")
+        return (code, proof) if self.builds(f"{code}pl.raw_tactic({proof!r}))") else None
 
     def written(self, tactic: str, lean: str) -> str | None:
         """More steps PyLeanX writes itself, again only when the PyLeanX step renders back

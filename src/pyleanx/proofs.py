@@ -1009,6 +1009,8 @@ class Claim(Tactic):
     proof: Tactic | None = None
     unfold: tuple[str, ...] = ()
     avoid: tuple[str, ...] = field(default=(), compare=False)
+    #: the claim's own arguments, as Lean binders: ``(x : ℝ) (hx : 0 < x)``
+    binders: str = ""
 
     def justification(self) -> Tactic:
         if self.proof is not None:
@@ -1026,7 +1028,7 @@ class Claim(Tactic):
     def canonical(self) -> Any:
         return ["claim", self.name, self.prop.canonical(), [_canon_term(t) for t in self.facts],
                 self.note, self.proof.canonical() if self.proof is not None else None,
-                list(self.unfold)]
+                list(self.unfold), *([self.binders] if self.binders else [])]
 
 
 @dataclass(frozen=True)
@@ -1365,7 +1367,7 @@ def _facts(because: object) -> tuple[Term, ...]:
 
 
 def claim(prop: object, because: object = None, *, name: str = "", note: str = "",
-          proof: Tactic | None = None) -> Claim:
+          proof: Tactic | None = None, given: str = "") -> Claim:
     """One step of a written proof: ``prop`` holds ``because`` of the cited facts.
 
     ``because`` is a fact or a list of facts: library lemmas (``an.chain_rule``,
@@ -1374,15 +1376,27 @@ def claim(prop: object, because: object = None, *, name: str = "", note: str = "
     ``note`` is the human reason shown when the proof is printed (``"by AA"``).
     Lean fills the routine gap between the cited facts and ``prop`` with standard
     automation; give ``proof=`` to close the step with an explicit tactic instead.
+
+    ``given="(x : ℝ) (hx : 0 < x)"`` makes the claim a small lemma with its own
+    arguments (``have name (x : ℝ) (hx : 0 < x) : prop := …``); it then needs ``proof=``.
     """
     from .expr import _as_prop
+    from .types import validate_type_text
 
     if name:
         validate_identifier(name, "claim name")
     if not isinstance(note, str):
         raise TacticError("claim note must be a string")
+    given = " ".join(str(given).split())
+    if given:
+        if proof is None:
+            raise TacticError("a claim with its own arguments (given=…) needs proof=…")
+        if given[0] not in "({[⦃" or given[-1] not in ")}]⦄":
+            raise TacticError(f"given must be Lean binders like '(x : ℝ) (hx : 0 < x)', "
+                              f"got {given!r}")
+        validate_type_text(given)
     return Claim(prop=_as_prop(prop, "claim"), facts=_facts(because), name=name, note=note,
-                 proof=_proof_arg(proof, "claim"), origin=caller_origin())
+                 proof=_proof_arg(proof, "claim"), binders=given, origin=caller_origin())
 
 
 def conclude(because: object = None, *, note: str = "",

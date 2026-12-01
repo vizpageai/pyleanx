@@ -106,6 +106,19 @@ theorem st_more (a b : ℝ) (f g : ℝ → ℝ) (h : a ≤ b) (hfg : ∀ x, f x 
       simpa only [sub_self] using le_refl (0 : ℝ)
     · by_contra hc
       exact hc h1
+
+theorem st_deep (a b : ℝ) (h : a ≤ b) : a - b ≤ 0 := by
+  have hc (x : ℝ) (hx : 0 ≤ x) :
+      0 ≤ x + x := by
+    have h2 := hx
+    linarith
+  have hd : 0 ≤ b - a := by
+    have h3 : a ≤ b := by
+      have h4 := h
+      exact h4
+    linarith
+  have he := hc (b - a) hd
+  linarith
 """
 
 
@@ -120,7 +133,7 @@ def test_restructured_proofs_verify(lean_project):
     idx = SourceIndex.from_text(STRUCTURED, "Structured")
     imports = ["Mathlib.Tactic.Linarith", "Mathlib.Data.Real.Basic", "Mathlib.Algebra.NeZero"]
     rewrites = []
-    for name in ("st_pair", "st_inst", "st_cases", "st_more"):
+    for name in ("st_pair", "st_inst", "st_cases", "st_more", "st_deep"):
         r = restructure(idx[name], idx)
         # the source is not a module Lean can import: state the theorem from Mathlib alone
         script = r.script.replace("imports=['Structured']", f"imports={imports!r}")
@@ -136,7 +149,9 @@ def test_restructured_proofs_verify(lean_project):
                       "pl.change(", "pl.simpa(using=", "pl.by_cases('hab'", "pl.subst('hab')",
                       "pl.by_contra('hc')"):
         assert construct in rewrites[3].script
+    assert "given='(x : ℝ) (hx : 0 ≤ x)'" in rewrites[4].script     # a claim with arguments
+    assert "pl.note('h4', pl.lean_term('h'))" in rewrites[4].script  # a proof two levels down
     assert "pl.rw(pl.rev(pl.lean_term('sub_nonneg')))" in rewrites[0].script
     assert all(a == b for a, b in (r.coverage() for r in rewrites))   # no raw Lean text
     results = verify_rewrites(rewrites, lean_project, timeout=1800)
-    assert [r.verified for r in results] == [True] * 4, [r.diagnostics for r in results]
+    assert [r.verified for r in results] == [True] * 5, [r.diagnostics for r in results]

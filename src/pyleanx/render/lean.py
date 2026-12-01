@@ -361,8 +361,8 @@ def _structured_lines(t: Tactic) -> list[str]:
     if isinstance(t, (Auto, Justify)):
         return ["first", *("  | " + alt for alt in t.alternatives())]
     if isinstance(t, Claim):
-        return _attach(f"have {t.name or 'this'} : {render_expr(t.prop)} :=",
-                       _by(t.justification()))
+        head = (t.name or "this") + (f" {t.binders}" if t.binders else "")
+        return _attach(f"have {head} : {render_expr(t.prop)} :=", _by(t.justification()))
     if isinstance(t, Conclude):
         return render_tactic_lines(t.justification())
     if isinstance(t, Let):

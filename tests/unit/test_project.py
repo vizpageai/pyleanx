@@ -355,3 +355,48 @@ end Q
     lean = render_module([r.theorem]).source
     assert "  have h1 := Q.lem a b h\n  let c : ℝ := (a + b)\n  refine ⟨?_, ?_⟩\n" in lean
     assert "    · subst hab\n      simp_rw [sub_self]\n" in lean
+
+
+def test_claims_with_arguments_and_proofs_rewritten_at_every_depth() -> None:
+    from pyleanx.errors import TacticError
+    from pyleanx.serialize import theorem_from_canonical
+
+    c = pl.claim(pl.lean_prop("0 ≤ x + x"), name="hc", given="(x : ℝ)  (hx : 0 ≤ x)",
+                 proof=pl.linarith())
+    assert str(c) == "have hc (x : ℝ) (hx : 0 ≤ x) : (0 ≤ x + x) := by linarith"
+    with pytest.raises(TacticError, match="needs proof"):
+        pl.claim(pl.lean_prop("0 ≤ x"), name="h", given="(x : ℝ)")
+    with pytest.raises(TacticError, match="Lean binders"):
+        pl.claim(pl.lean_prop("0 ≤ x"), name="h", given="x : ℝ", proof=pl.linarith())
+    a = pl.var("a", pl.Real)
+    plain = pl.claim(pl.Le(a, a), name="h", proof=pl.rfl())
+    given = pl.claim(pl.Le(a, a), name="h", given="(n : ℕ)", proof=pl.rfl())
+    assert len(plain.canonical()) == 7 and given.canonical()[7] == "(n : ℕ)"   # old hashes kept
+    thm = pl.Theorem("t", [a], conclusion=pl.Le(a, a), proof=pl.proof(given, pl.exact("h")))
+    assert theorem_from_canonical(thm.canonical()).to_lean() == thm.to_lean()
+
+    src = """
+theorem main (a b : ℝ) (h : a ≤ b) : a - b ≤ 0 := by
+  have hc (x : ℝ) (hx : 0 ≤ x) :
+      0 ≤ x + x := by
+    have h2 := hx
+    linarith
+  have hd : 0 ≤ b - a := by
+    have h3 : a ≤ b := by
+      have h4 := h
+      exact h4
+    linarith
+  have he : 0 ≤ b - a := sub_nonneg.mpr h
+  linarith
+"""
+    idx = SourceIndex.from_text(src, "D")
+    r = restructure(idx["main"], idx)
+    assert "name='hc', given='(x : ℝ) (hx : 0 ≤ x)'," in r.script
+    assert "pl.note('h4', pl.lean_term('h'))" in r.script           # two levels down
+    assert "pl.raw_tactic" not in r.script and r.coverage() == (7, 7)
+    assert [ln.split(" [")[0].strip() for ln in r.outline().splitlines()] == [
+        "1.", "1.1.", "1.2.", "2.", "2.1.", "2.1.1.", "2.1.2.", "2.2.", "3.", "3.1.", "4."]
+    assert "(line 9)" in r.outline().splitlines()[5]               # where the step is written
+    lean = render_module([r.theorem]).source
+    assert "  have hc (x : ℝ) (hx : 0 ≤ x) : 0 ≤ x + x := by\n      have h2 := hx\n" in lean
+    assert "      have h3 : a ≤ b := by\n          have h4 := h\n          exact h4\n" in lean

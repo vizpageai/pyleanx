@@ -11,6 +11,11 @@ Explaining whole Lean developments, and connecting them to their paper and to Py
 
 ### Added
 
+- Rewritten proofs are PyLeanX at every depth: the proof of a claim (`have h : P := by …`)
+  and of each arm of a pattern match is rewritten in turn, numbered under its step
+  (`2.1.1`). `pl.claim(prop, name=…, given="(x : ℝ) (hx : 0 < x)", proof=…)` is a claim
+  with its own arguments (`have h (x : ℝ) (hx : 0 < x) : P := …`); a term proof with no
+  tactic block is `pl.exact`. Navier–Stokes: 40,019 of 45,801 steps (87.4%).
 - More proof steps as PyLeanX constructs, each rendering the Lean it names: `pl.note(name,
   term)` (`have h := term`), `pl.local_def(name, value, type=…)` (`let`), `pl.refine`,
   `pl.change(prop, at=…)`, `pl.simpa(*lemmas, using=…, only=…)`, `pl.dsimp`, `pl.simp_rw`,
