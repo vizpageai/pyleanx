@@ -144,6 +144,13 @@ Explaining whole Lean developments, and connecting them to their paper and to Py
   when plainly one, else a hole `(i : _)`); `open A (x)` was rendered as `open A`;
   `lemma.to_comp.comp a b` was cited as `lemma a b`; `apply t <;> s` was written
   `apply (t <;> s)`.
+- `read_lean(…, automation=True)`: a file that does not import the tactics the
+  certificates use (`linear_combination`) had no automation step explained; their modules
+  are now added on its last import line (recorded as `evidence["certificate_imports"]`).
+  This was a failing CI test, as was the blueprint tutorial, whose examples read a
+  checkout of a Lean repository and are now shown without being run.
+- Narrowed imports: a namespace that only holds notation (`open scoped ZeroAtInfty`) is
+  found by the Mathlib file of that name.
 - A `let` inside a statement (`∀ ν, 0 < ν → let f := g ν ⏎ P f`): its `:=` was taken for
   the start of the proof. The statement is now read whole and written `let f := g ν; P f`
   (Lean text accepts a `let … := …;`, still no `:=` that would end its binder).

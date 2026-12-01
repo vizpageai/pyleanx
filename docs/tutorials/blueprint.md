@@ -5,7 +5,7 @@ formalization of a research paper has thousands: OpenAI's Vlasov–Maxwell devel
 3,436 theorems in 207 files. This tutorial explains such a development as a whole, from its
 source text (no Lean run), and connects it to the paper and to PyLeanX.
 
-```python
+```py
 from pyleanx.reading import Blueprint, SourceIndex, restate
 from pyleanx.reading.paper import Paper
 
@@ -49,7 +49,7 @@ need. `--html` writes the explorer page described [below](#the-explorer-page).
 
 A large repository often proves many results. Three things find them:
 
-```python
+```py
 from pyleanx.reading.comparator import compare_statements, read_challenges
 
 challenges = read_challenges("lean/ComparatorChallenges")   # the authors' own list
@@ -94,7 +94,7 @@ lemma's result. It separates what the **statement** uses (definitions) from what
 **proof** cites (lemmas). A name it cannot resolve is listed as unresolved, never guessed;
 pass `library=load_index()["names"]` to resolve Mathlib names as well.
 
-```python
+```py
 idx.uses("global_classical_solution").proof
 # ('OAI.RVM.global_classical_of_uniform_physical_increment',
 #  'OAI.RVM.Admissible.uniform_physical_population_increment')
@@ -169,7 +169,7 @@ Two kinds of correspondence, never mixed:
 
 `restate(decl)` writes a library theorem as a PyLeanX theorem whose proof cites it:
 
-```python
+```py
 r = restate(idx["no_bounded_doubling_times"], name="paper_no_blowup")
 print(r.script)
 ```
@@ -218,7 +218,7 @@ manifest and content hash.
 | `have h := lemma x y`, `let x : T := v`, `refine ⟨?_, h⟩`, `change P at h`, `simpa [a] using t`, `dsimp`, `simp_rw`, `by_cases h : P`, `funext x`, `ext i`, `subst h`, `by_contra h`, `push_cast`, `fun_prop`, `congr 1` | `pl.note("h", pl.ref("NS.lemma")(x, y))`, `pl.local_def`, `pl.refine`, `pl.change`, `pl.simpa`, …: again only when the PyLeanX step renders back to the same Lean text |
 | anything else | `pl.raw_tactic(<Lean>)` (the last step: `pl.conclude(proof=…)`) |
 
-```python
+```py
 from pyleanx.reading import restructure
 
 r = restructure(idx["no_bounded_doubling_times"], idx)

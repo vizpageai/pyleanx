@@ -15,7 +15,7 @@ sys.path.insert(0, str(Path(__file__).resolve().parent.parent))
 from docs_blocks import ROOT, TUTORIALS, python_blocks  # noqa: E402
 
 # Pages whose examples need resources CI does not have (shown as ```py, compiled only).
-ILLUSTRATIVE = {"libraries.md"}
+ILLUSTRATIVE = {"libraries.md", "blueprint.md"}     # the second reads a checkout of a Lean repo
 
 
 @pytest.mark.parametrize("page", TUTORIALS, ids=lambda p: p.name)

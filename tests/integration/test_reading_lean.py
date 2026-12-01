@@ -57,7 +57,14 @@ def test_automation_is_explained_by_a_replayed_certificate(proofs):
     pytest.importorskip("scipy")
     p = proofs["read_square_bound"]
     texts = list(p.explanations.values())
-    assert texts, "no automation step was explained"
+    if not texts:           # say why: which steps could have been certified, and by what
+        from pyleanx.reading.automation import CERTIFIED, certify_goal
+
+        why = [(s.tactic, s.closes, s.proof_state is not None,
+                certify_goal(s.before, s.cites) if s.before is not None else None)
+               for s in p.steps if s.tactic in CERTIFIED or s.tactic.startswith("simp")]
+        pytest.fail(f"no automation step was explained; (tactic, closes, has state, "
+                    f"certificates) per step: {why}")
     assert all("replayed by Lean on this step" in t or "simp?" in t for t in texts)
 
 

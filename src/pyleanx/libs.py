@@ -586,6 +586,13 @@ def _widen(lib: Library, rel: str, srcdir: Path, output: str, proj: object) -> l
             sources = {m for n in names for m in multiplicative_names(n)}
             by_name = modules_for(sources, index, open_ns) if sources else set()
         found |= by_name or modules_by_suffix(names, index)
+    # a namespace that only holds notation (`open scoped ZeroAtInfty`) names no declaration
+    # the index could list: the Mathlib file of that name declares it
+    for ns in re.findall(r"[Uu]nknown namespace [`'‘]([^`'’]+)[`'’]", output):
+        root = Path(getattr(proj, "path", ".")) / ".lake" / "packages" / "mathlib"
+        if (root / "Mathlib").is_dir():
+            for f in sorted((root / "Mathlib").rglob(ns.split(".")[-1] + ".lean"))[:3]:
+                found.add(".".join(f.relative_to(root).with_suffix("").parts))
     had = lib.narrowed.get(rel, [])     # a module without imports of Mathlib of its own
     # a module the table names but this Mathlib does not have would break the import
     mathlib = Path(getattr(proj, "path", ".")) / ".lake" / "packages" / "mathlib"

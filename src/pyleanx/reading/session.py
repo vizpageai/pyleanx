@@ -92,6 +92,19 @@ def _source_path(source: str | Path, work: Path) -> tuple[Path, str, bool]:
     return p, text, True
 
 
+def _certificate_imports(text: str) -> list[str]:
+    """Modules the certificates need that ``text`` does not import (none if it imports all
+    of Mathlib, has no imports to extend, or the certifiers are not installed)."""
+    try:
+        from ..certifiers import IMPORTS
+    except ImportError:
+        return []
+    have = {w for ln in text.splitlines() if ln.startswith("import ") for w in ln.split()[1:]}
+    if not have or "Mathlib" in have:
+        return []
+    return [m for m in IMPORTS if m not in have]
+
+
 def read_lean(source: str | Path, theorem: str | None = None, *, project: object = None,
               timeout: float | None = None, automation: bool = True,
               refresh: bool = False, imports: str | list[str] | None = None) -> Any:
@@ -120,6 +133,18 @@ def read_lean(source: str | Path, theorem: str | None = None, *, project: object
     proj.validate()
     work = Path(proj.path) / ".pyleanx" / "build" / uuid.uuid4().hex
     path, text, temporary = _source_path(source, work)
+    added = _certificate_imports(text) if automation else []
+    if added:
+        # the certificates are tactics (`linear_combination …`) that Lean can replay only
+        # if their modules are imported: added on the last import line, so every line of
+        # the file keeps its number. The proofs are not changed; recorded in the evidence.
+        lines_ = text.split("\n")
+        last = max(i for i, ln in enumerate(lines_) if ln.startswith("import "))
+        lines_[last] += "".join(f" import {m}" for m in added)
+        text = "\n".join(lines_)
+        work.mkdir(parents=True, exist_ok=True)
+        path = work / (path.name if not temporary else "PyLeanXRead.lean")
+        path.write_text(text, encoding="utf-8", newline="\n")
     decls = [d for d in declarations(text) if d.kind in ("theorem", "lemma")]
     if theorem is not None:
         decls = [d for d in decls if theorem in (d.name, d.short) or
@@ -200,7 +225,9 @@ def read_lean(source: str | Path, theorem: str | None = None, *, project: object
                     if ln.startswith("import ") and len(ln.split()) > 1]
     proofs = {t["name"]: from_record(t, raw.get("file", ""), proj) for t in raw["theorems"]}
     for p in proofs.values():
-        p.evidence["file_imports"] = file_imports
+        p.evidence["file_imports"] = [m for m in file_imports if m not in added]
+        if added:
+            p.evidence["certificate_imports"] = added
     if theorem is not None:
         return next(iter(proofs.values()))
     return proofs
