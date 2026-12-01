@@ -14,8 +14,8 @@ needed new core features: it is three times larger, and it has **no single main 
 
 Everything on this page except the section [Checked by Lean](#checked-by-lean) is read
 from the source text. Lean checked **one** rewritten proof here, that of the main theorem
-`OAI.AlternatingNS.alternating`, after building the 40 modules it needs; the other 9,727
-rewrites are not checked by Lean.
+`OAI.AlternatingNS.alternating`, and that theorem's statement written out in full, after
+building the 40 modules it needs; the other 9,727 rewrites are not checked by Lean.
 
 ```console
 $ git clone --filter=blob:none --sparse https://github.com/openai/math
@@ -125,6 +125,66 @@ theorem = pl.Theorem(
         pl.exact(pl.lean_term('⟨Construction.force ν M w, Construction.velocity M w, X, …⟩'))))
 ```
 
+## What the main theorem states
+
+The theorem's conclusion is one name, `AlternatingConclusion ν`. `restate(decl, idx,
+unfold=True)` writes the definition's body in its place, so the PyLeanX theorem says
+what is proved; its proof is still the citation of the development's theorem, which Lean
+accepts by unfolding the definition.
+
+```python
+r = restate("OAI.AlternatingNS.alternating", idx, unfold=True, name="alternating_stated")
+r.unfolded            # ('OAI.AlternatingNS.AlternatingConclusion',)
+r.definitions(idx)    # the 16 definitions the statement is written in
+r.verify()            # Lean checks it (the modules must be built)
+```
+
+```lean
+theorem alternating_stated (ν : Real) (hν : 0 < ν) (hc : ComputableReal ν) :
+    ∃ (compileForce compileVelocity : Machine × List ℕ → FieldProgram),
+      Computable compileForce ∧ Computable compileVelocity ∧
+      ∃ K : Set Space, IsCompact K ∧
+        ∀ (M : Machine) (w : List ℕ), M.WellFormed → M.ValidInput w →
+          ∃ (f U : Velocity) (X : Space → ℝ → Space),
+            ProgramFor (compileForce (M, w)) f ∧ ProgramFor (compileVelocity (M, w)) U ∧
+            Smooth f ∧ Smooth U ∧ SupportedIn f K ∧ SupportedIn U K ∧ Rapid f ∧ Rapid U ∧
+            f = residual ν U ∧
+            NavierStokes ν f U (fun _ _ => 0) ∧ EnergyClass U (fun _ _ => 0) ∧
+            (∀ (v : Velocity) (p : Pressure), NavierStokes ν f v p →
+              CompetitorEnergyClass v p → ∀ t, 0 ≤ t → ∀ x, v t x = U t x ∧ p t x = 0) ∧
+            (∀ a, IsTrajectory U a (X a)) ∧
+            (∀ a γ, IsTrajectory U a γ → ∀ t, 0 ≤ t → γ t = X a t) ∧
+            ((∃ t : ℝ, 0 ≤ t ∧ 0 < X observedParticle t 0) ↔ M.Halts w) := by
+  exact OAI.AlternatingNS.alternating ν hν hc
+```
+
+Read with the definitions it names (all in `AlternatingFlow/Model.lean`, 300 lines that
+import nothing else of the development):
+
+| In the statement | Its definition says |
+|---|---|
+| `ComputableReal ν` | rationals `a n`, computable in `n`, with `|ν - a n| ≤ 2⁻ⁿ` |
+| `Machine`, `WellFormed`, `ValidInput`, `Halts` | a Turing machine given as numbers (states, alphabet, initial state, halting states, rule table), with a two-way tape; `Halts` is: some step count reaches a halting configuration |
+| `Space`, `Velocity`, `Pressure` | `EuclideanSpace ℝ (Fin 3)`; fields `ℝ → Space → Space` and `ℝ → Space → ℝ` |
+| `ProgramFor c F` | three programs (`Nat.Partrec.Code`): one returns rational approximations, to any dyadic accuracy, of every mixed time–space derivative of `F` at rational points; one a modulus of continuity on each ball; one an integer bound for every weighted derivative |
+| `Smooth F` | `F` is `C^∞` jointly in `t ≥ 0` and `x` |
+| `SupportedIn F K` | for every `t ≥ 0` the support of `F t` lies in `K` |
+| `Rapid F` | every derivative, times any power of `1 + t + ‖x‖`, is bounded |
+| `residual ν U` | `∂ₜU + (U·∇)U − ν ΔU`: the force that makes `U` a solution with zero pressure |
+| `NavierStokes ν f u p` | classical regularity, `u = 0` at `t = 0`, `div u = 0`, and `∂ₜu + (u·∇)u = −∇p + ν Δu + f` for `t ≥ 0` |
+| `EnergyClass`, `CompetitorEnergyClass` | continuity in `H²` (velocity) and `H¹` (pressure) in time, `C¹` in `L²`, bounded on each `[0, T]` (and, for `EnergyClass`, a bounded gradient) |
+| `IsTrajectory U a γ` | `γ 0 = a` and `γ' = U t (γ t)` for `t ≥ 0` |
+| `observedParticle` | the point `(-1, 0, 0)` |
+
+In words: for every computable viscosity `ν > 0` there are two computable maps from
+(machine, input) to programs, and one compact set `K`, such that every well-formed
+machine `M` with valid input `w` gets a force `f` and a velocity `U`, both computed by
+those programs, smooth, supported in `K` and rapidly decaying, where `U` solves the
+Navier–Stokes equations with force `f` and zero pressure from rest, and is the only
+solution in the energy class; and the particle that starts at `(-1, 0, 0)` reaches
+positive first coordinate at some time exactly when `M` halts on `w`. (The table and
+this paragraph are a reading of the Lean definitions, not something Lean checked.)
+
 ## Checked by Lean
 
 The rewrite above, as printed, was checked by the pinned Lean (2026-11-30):
@@ -135,6 +195,8 @@ $ pyleanx add oai https://github.com/openai/math --rev 4eaee87548250b2682affda7d
 $ # (with --extend when the library `oai` already holds other modules of that commit)
 $ python examples/navier_stokes_explorer.py --oai math/lean --verify
    Lean: OAI.AlternatingNS.alternating rewritten: verified=True (verified);
+   axioms: propext, Classical.choice, Quot.sound
+   Lean: OAI.AlternatingNS.alternating written out: verified=True (verified);
    axioms: propext, Classical.choice, Quot.sound
 ```
 
@@ -150,12 +212,14 @@ What this establishes, and what it does not:
   PyLeanX constructs. Lean accepted it, and its axiom audit lists `propext`,
   `Classical.choice` and `Quot.sound`: the three axioms the comparator challenge permits,
   and no `sorryAx` anywhere below it.
+* The written-out statement `alternating_stated` ([above](#what-the-main-theorem-states))
+  is accepted with the citation of `OAI.AlternatingNS.alternating` as its proof, and the
+  same three axioms: Lean confirms that the text written out is what the theorem proves.
+  The table and the paragraph in words there are a reading, not checked.
 * The steps cite the development's own lemmas (`Effective.Certified.programs`,
   `Construction.alternating_analytic`, …). Their proofs are the authors' Lean, compiled
   above; they are not rewritten proofs.
-* The statement is still `AlternatingConclusion ν`, a definition of the development. The
-  check does not make it more readable, and it is not a comparison with the challenge
-  statement by the `comparator` tool.
+* Neither check is a comparison with the challenge statement by the `comparator` tool.
 * The other four declared theorems and the eight from the cover are not built or checked.
 
 ## The explorer page

@@ -16,6 +16,7 @@ from pyleanx.errors import IdentifierError
 from pyleanx.reading.blueprint import Blueprint
 from pyleanx.reading.comparator import compare_statements, read_challenges
 from pyleanx.reading.explorer import explorer_data
+from pyleanx.reading.restate import restate
 from pyleanx.reading.source import SourceIndex, body_local_types
 from pyleanx.reading.structure import restructure
 from pyleanx.render.lean import render_module
@@ -181,3 +182,34 @@ end T
     lean = render_module([r.theorem]).source
     assert "obtain ⟨h0, _⟩ := h" in lean and "rw [← sub_nonneg, T.lem] at hb" in lean
     assert "T.lem" in r.citations
+
+
+def test_restate_writes_out_the_definition_in_the_conclusion() -> None:
+    src = """
+namespace W
+def Small (x : ℝ) : Prop := |x| ≤ 1
+def Conclusion (a : ℝ) (b : ℝ) : Prop :=
+  ∃ c : ℝ, Small c ∧
+    a ≤ c ∧ c ≤ b
+theorem main (ν : ℝ) (hν : 0 ≤ ν) : Conclusion 0 (ν + 1) := sorry
+theorem captured (c : ℝ) : Conclusion c c := sorry
+theorem plain (x : ℝ) : 0 ≤ x ^ 2 := sorry
+end W
+"""
+    idx = SourceIndex.from_text(src, "W")
+    r = restate("W.main", idx, unfold=True, name="main_stated")
+    assert r.unfolded == ("W.Conclusion",)
+    # the body, with the arguments in place of the parameters (a compound one in brackets)
+    assert r.statement == "∃ c : ℝ, Small c ∧ 0 ≤ c ∧ c ≤ (ν + 1)"
+    assert "pl.lean_prop('∃ c : ℝ, Small c ∧ 0 ≤ c ∧ c ≤ (ν + 1)')" in r.script
+    assert "written out: the body of W.Conclusion" in r.script
+    assert "exact W.main ν hν" in r.theorem.to_lean()          # the same citation proves it
+    assert [d.name for d in r.definitions(idx)] == ["W.Small"]    # what to read next
+    # an argument named like a variable the body binds would be captured: left as it is
+    assert restate("W.captured", idx, unfold=True).unfolded == ()
+    # nothing to write out; and without unfold the statement is the declaration's
+    assert restate("W.plain", idx, unfold=True).unfolded == ()
+    plain = restate("W.main", idx)
+    assert plain.unfolded == () and "Conclusion 0 (ν + 1)" in plain.script
+    with pytest.raises(ValueError, match="needs the SourceIndex"):
+        restate(idx["W.main"], unfold=True)

@@ -263,6 +263,12 @@ explained; to investigate on an idle machine before claiming batch speedups).
   `python examples/navier_stokes_explorer.py --oai … --verify`: the PyLeanX rewrite
   `alternating_rewritten` is **verified** (758 s), axioms `propext`, `Classical.choice`,
   `Quot.sound`. Only this rewrite is checked; see the case study for what that covers.
+- **The main theorem's statement written out (2026-12-01)**: `restate(…, unfold=True)`
+  replaces `AlternatingConclusion ν` by the definition's body; Lean **verified**
+  `alternating_stated` (655 s, same three axioms; one earlier run was stopped for lack of
+  memory). The case study reads the 16 definitions of the model in a table and in words;
+  that reading is not checked by Lean. Limits: only a conclusion of the form
+  `D a₁ … aₙ` is written out, one level, and not when an argument would be captured.
   This needed `--extend` and fixes to import narrowing (modules without their own
   `import Mathlib`; fields of terms that are not hypotheses) and to recorded hashes.
 - Known limits: `cover` chooses by size, not importance; `have h := term`, `refine`,

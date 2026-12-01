@@ -15,6 +15,13 @@ written in the library's own terms, so the theorem opens the declaration's names
 library (vendor it with ``pyleanx add``; ``narrow_imports=True`` keeps it loadable without
 all of Mathlib).
 
+``restate(decl, index, unfold=True)`` writes the statement out when its conclusion is a
+definition of the development applied to arguments (``MainConclusion ν``): the
+definition's body takes its place, so the theorem says what is proved, not only what it
+is called. Lean accepts the same citation for it (unfolding a definition), which
+:meth:`Restatement.verify` checks; :meth:`Restatement.definitions` lists the
+definitions the statement is written in, to read next.
+
 Two checks, both by Lean: :meth:`Restatement.verify` (the citation proves the PyLeanX
 statement, axioms audited as always) and :meth:`Restatement.same_statement` (the PyLeanX
 statement *is* the library's statement, by ``rfl``). Without a built library neither can
@@ -47,6 +54,15 @@ class Restatement:
     opens: tuple[str, ...]
     paper: str = ""                  # a paper label, when given
     notes: list[str] = field(default_factory=list)
+    unfolded: tuple[str, ...] = ()   # definitions written out in the statement
+    statement: str = ""              # the conclusion as stated here (Lean text)
+    context: Declaration | None = None   # the definition written out, if any
+
+    def definitions(self, index: SourceIndex) -> list[Declaration]:
+        """The definitions of ``index`` that the statement mentions, in order of first
+        mention: what to read to understand it."""
+        text = " ".join([self.decl.binders, self.statement or self.decl.statement])
+        return mentioned(text, self.context or self.decl, index)
 
     @property
     def words(self) -> str:
@@ -133,23 +149,110 @@ def namespaces(decl: Declaration) -> list[str]:
     return out
 
 
+_WORD = r"[^\W\d][\w'₀-₉]*(?:\.[^\W\d][\w'₀-₉]*)*"
+_KINDS = ("def", "abbrev", "structure", "inductive", "class")
+
+
+def _top_words(text: str) -> list[str]:
+    """``text`` split at spaces outside brackets."""
+    out, depth, cur = [], 0, ""
+    for ch in text.strip():
+        if ch in "([{⟨":
+            depth += 1
+        elif ch in ")]}⟩":
+            depth -= 1
+        if ch.isspace() and depth == 0:
+            if cur:
+                out.append(cur)
+            cur = ""
+        else:
+            cur += ch
+    return [*out, cur] if cur else out
+
+
+def unfold_definition(text: str, decl: Declaration, index: SourceIndex
+                      ) -> tuple[str, Declaration] | None:
+    """``D a₁ … aₙ``, where ``D`` is a definition of ``index`` with ``n`` explicit
+    arguments and a body: the body with the arguments in place of the parameters, and the
+    definition. ``None`` when ``text`` is not of that form (or a substitution could
+    capture a variable the body binds)."""
+    words = _top_words(text)
+    if not words or not re.fullmatch(_WORD, words[0]):
+        return None
+    hit = next((n for n in index.resolve(words[0], decl) if n in index.decls
+                and index.decls[n].kind in ("def", "abbrev")), None)
+    if hit is None:
+        return None
+    d = index.decls[hit]
+    params = [n for names, _, br in binder_groups(d.binders) if br == "("
+              for n in names.split()]
+    body = " ".join(d.body.split())
+    if len(params) != len(words) - 1 or not body or body.startswith(("by ", "match ")):
+        return None
+    pairs = [(q, a) for q, a in zip(params, words[1:], strict=True) if q != a]
+    if pairs:
+        bound = set(re.findall(r"(?:∀|∃|fun|λ)\s*\(?\s*((?:[^\W\d][\w'₀-₉]*\s*)+)", body))
+        binders = {w for group in bound for w in group.split()}
+        free = {w for _, a in pairs for w in re.findall(_WORD, a)}
+        if binders & free or {q for q, _ in pairs} & free:
+            return None
+        for q, a in pairs:
+            atom = re.fullmatch(_WORD, a) or re.fullmatch(r"\d+(?:\.\d+)?", a)
+            arg = a if atom or a[:1] in "(⟨" else f"({a})"
+            body = arg.join(re.split(rf"(?<![\w.'₀-₉]){re.escape(q)}(?![\w'₀-₉])", body))
+    return body, d
+
+
+def mentioned(text: str, decl: Declaration, index: SourceIndex) -> list[Declaration]:
+    """The definitions, structures and inductive types of ``index`` named in ``text`` (as
+    read from ``decl``'s namespaces), in order of first mention."""
+    out: dict[str, Declaration] = {}
+    for tok in re.findall(_WORD, text):
+        for n in index.resolve(tok, decl):
+            d = index.decls.get(n)
+            if d is not None and d.kind in _KINDS and n not in out:
+                out[n] = d
+    return list(out.values())
+
+
 def restate(decl: Declaration | str, index: SourceIndex | None = None, *, name: str = "",
-            paper: str = "", imports: tuple[str, ...] | list[str] = ()) -> Restatement:
-    """``decl`` as a PyLeanX theorem citing it (see the module docstring)."""
+            paper: str = "", imports: tuple[str, ...] | list[str] = (),
+            unfold: bool = False) -> Restatement:
+    """``decl`` as a PyLeanX theorem citing it (see the module docstring).
+
+    ``unfold=True`` (needs ``index``): a conclusion that is a definition of the
+    development applied to arguments is replaced by the definition's body."""
     if isinstance(decl, str):
         if index is None:
             raise ValueError("give the SourceIndex to look the name up in")
         decl = index[decl]
     st = statement_parts(decl, imports)
+    unfolded: tuple[str, ...] = ()
+    stated, context = " ".join(decl.statement.split()), None
+    if unfold:
+        if index is None:
+            raise ValueError("unfold=True needs the SourceIndex the definition is in")
+        hit = unfold_definition(stated, decl, index)
+        if hit is not None:
+            stated, context = hit
+            unfolded = (context.name,)
+            st.conclusion = f"pl.lean_prop({stated!r})"
+            st.imports = list(dict.fromkeys([*st.imports, context.module]))
+            st.opens = list(dict.fromkeys([*st.opens, *namespaces(context)]))
     cite = f"pl.ref({decl.name!r}, imports={[decl.module]!r})"
     proof = f"pl.exact({cite}({', '.join(st.args)}))" if st.args else f"pl.exact({cite})"
     label = name or f"{decl.short}_restated"
-    script = st.script(label, f"{decl.name} ({decl.module}, line {decl.line}), restated by "
-                              f"pyleanx.reading.restate: the proof cites it", proof)
+    comment = (f"{decl.name} ({decl.module}, line {decl.line}), restated by "
+               "pyleanx.reading.restate: the proof cites it")
+    if context is not None:
+        comment += (f"\nits conclusion `{' '.join(decl.statement.split())}` is written out: "
+                    f"the body of {context.name} ({context.module}, line {context.line})")
+    script = st.script(label, comment, proof)
     ns: dict[str, Any] = {}
     exec(compile(script, f"<restatement of {decl.name}>", "exec"), ns)  # noqa: S102
     return Restatement(decl, script, ns["theorem"], decl.name, tuple(st.imports),
-                       tuple(st.opens), paper)
+                       tuple(st.opens), paper, unfolded=unfolded, statement=stated,
+                       context=context)
 
 
 @dataclass

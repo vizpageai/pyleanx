@@ -11,6 +11,12 @@ Explaining whole Lean developments, and connecting them to their paper and to Py
 
 ### Added
 
+- `restate(decl, index, unfold=True)`: a conclusion that is a definition of the
+  development applied to arguments (`AlternatingConclusion ν`) is replaced by the
+  definition's body, so the PyLeanX theorem states what is proved; the proof is the same
+  citation. `Restatement.unfolded`, `.statement`, `.definitions(index)` (the definitions
+  the statement is written in); `unfold_definition`, `mentioned`. Lean verified the
+  written-out Navier–Stokes main theorem.
 - `examples/navier_stokes_explorer.py --verify`: Lean checks the rewrite of the shown
   theorem and prints its axioms. The main theorem `OAI.AlternatingNS.alternating` is
   verified this way (40 modules of the development built with narrowed imports).

@@ -34,8 +34,9 @@ import argparse
 import os
 import time
 from pathlib import Path
+from typing import Any
 
-from pyleanx.reading import Blueprint, SourceIndex, restructure
+from pyleanx.reading import Blueprint, SourceIndex, restate, restructure
 from pyleanx.reading.comparator import compare_statements, read_challenges
 
 #: the folders of the repository this development lives in (and what they import)
@@ -125,16 +126,33 @@ def main() -> None:
     print(f"\n   {args.show}, rewritten:\n")
     shown = bp.restructure(args.show)
     print(shown.script)
+
+    # what it states: the definition in its conclusion written out, and the definitions
+    # that statement is written in (the model: read these to know what is claimed)
+    stated = restate(args.show, idx, unfold=True, name=f"{idx[args.show].short}_stated")
+    if stated.unfolded:
+        print(f"\n   {args.show}, with {stated.unfolded[0]} written out:\n")
+        print(stated.script)
+    print("   The definitions this statement is written in:")
+    for d in stated.definitions(idx):
+        body = " ".join(d.body.split())
+        print(f"     {d.kind} {d.short} {' '.join(d.binders.split())}".rstrip()
+              + (f" := {body[:150]}{'…' if len(body) > 150 else ''}" if body else ""))
+
+    def lean_says(what: str, v: Any) -> None:
+        axioms = ", ".join(v.axioms) if v.axioms is not None else "not audited"
+        print(f"   Lean: {args.show} {what}: verified={v.verified} ({v.status.value}); "
+              f"axioms: {axioms}")
+        for d in v.diagnostics[:10]:
+            print("    ", d)
+
     if args.verify:
         from pyleanx.reading.structure import verify_rewrites
 
-        t0 = time.time()
-        v = verify_rewrites([shown], timeout=args.timeout)[0]
-        print(f"\n   Lean: {args.show} rewritten: verified={v.verified} ({v.status.value}); "
-              f"axioms: {', '.join(v.axioms) if v.axioms is not None else 'not audited'} "
-              f"({time.time() - t0:.0f} s)")
-        for d in v.diagnostics[:10]:
-            print("    ", d)
+        print()
+        lean_says("rewritten", verify_rewrites([shown], timeout=args.timeout)[0])
+        if stated.unfolded:
+            lean_says("written out", stated.verify(timeout=args.timeout))
 
     # ---- 5. the pages
     if args.markdown:
