@@ -667,8 +667,31 @@ class _Writer:
                 return None
             names = (m.group(1) or "").split()
             return self.round_trip(f"pl.split_ifs({', '.join(map(repr, names))})", None, lean)
-        if tactic == "classical" and not rest:
-            return self.round_trip("pl.classical()", None, lean)
+        if tactic in ("classical", "field_simp") and not rest:
+            return self.round_trip(f"pl.{tactic}()", None, lean)
+        if tactic == "exact_mod_cast" and rest:
+            return both(lambda t: f"pl.exact_mod_cast({t(rest)})")
+        if tactic == "filter_upwards":
+            m = re.fullmatch(rf"filter_upwards \[(.*?)\](?: with((?: (?:{name}|_))+))?", lean)
+            if m is None:
+                return None
+            facts, with_ = m.group(1), (m.group(2) or "").split()
+
+            def upwards(t: Any) -> str:
+                args = listed(facts, t) if facts.strip() else []
+                if args is None:
+                    raise ValueError("items")
+                if with_:
+                    args.append(f"names={with_!r}")
+                return f"pl.filter_upwards({', '.join(args)})"
+
+            return both(upwards)
+        if tactic == "rintro" and rest:
+            pats = re.findall(r"⟨[^⟨⟩()]*⟩|\S+", rest)
+            try:
+                return self.round_trip(f"pl.rintro({', '.join(map(repr, pats))})", None, lean)
+            except Exception:  # noqa: BLE001 - a pattern PyLeanX does not write
+                return None
         if tactic == "rcases":
             # `rcases h with ⟨a, b⟩` and `rcases h with a | b`: names only, one level
             m = re.fullmatch(r"rcases (.+) with (.+)", lean)

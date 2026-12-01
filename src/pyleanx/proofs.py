@@ -768,6 +768,41 @@ class CasesWith(Tactic):
 
 
 @dataclass(frozen=True)
+class FilterUpwards(_WithLemmas):
+    """``filter_upwards [h₁, h₂] with x hx``: prove an "eventually" statement from
+    others; ``names`` are the point and what each ``hᵢ`` says there."""
+
+    keyword: str = "filter_upwards"
+    names: tuple[str, ...] = ()
+
+    def canonical(self) -> Any:
+        return ["filter_upwards", [_canon_term(t) for t in self.lemmas], list(self.names)]
+
+
+@dataclass(frozen=True)
+class Rintro(Tactic):
+    """``rintro x ⟨a, b⟩``: introduce, taking apart what is introduced by the patterns."""
+
+    patterns: tuple[str, ...] = ()
+
+    def canonical(self) -> Any:
+        return ["rintro", list(self.patterns)]
+
+
+@dataclass(frozen=True)
+class ExactModCast(Tactic):
+    """``exact_mod_cast term``: ``term`` proves the goal up to moving coercions."""
+
+    term: Term = None  # type: ignore[assignment]
+
+    def imports(self) -> tuple[str, ...]:
+        return term_imports(self.term)
+
+    def canonical(self) -> Any:
+        return ["exact_mod_cast", _canon_term(self.term)]
+
+
+@dataclass(frozen=True)
 class ThenAll(Tactic):
     """``t <;> s``: run ``t``, then ``s`` on every goal it leaves."""
 
@@ -1190,6 +1225,44 @@ def then_all(first: Tactic, *then: Tactic) -> ThenAll:
             raise TacticError("then_all: each tactic must be one line; use pl.branches for "
                               "a block per goal")
     return ThenAll(tactics=tactics, origin=caller_origin())
+
+
+def filter_upwards(*facts: TermLike, names: str | Iterable[str] = ()) -> FilterUpwards:
+    """``filter_upwards [facts] with names``: an "eventually" goal from eventual facts."""
+    ns = _names(names.split() if isinstance(names, str) else names, placeholder=True)
+    return FilterUpwards(lemmas=_terms(facts), names=ns, origin=caller_origin())
+
+
+_RINTRO = re.compile(r"[^\W\d][\w'₀-₉]*|_|-|rfl|⟨[^⟨⟩()]*⟩")
+
+
+def rintro(*patterns: str) -> Rintro:
+    """``rintro x ⟨a, b⟩ rfl``: each pattern is a name, ``_``, ``rfl`` or ``⟨a, b⟩``
+    (names, ``_``, ``rfl``, separated by commas or ``|``)."""
+    if not patterns:
+        raise TacticError("rintro needs at least one pattern")
+    out = []
+    for p in patterns:
+        p = " ".join(str(p).split())
+        if not _RINTRO.fullmatch(p):
+            raise TacticError(f"rintro pattern {p!r}: use a name, _, rfl or ⟨a, b⟩")
+        inner = p[1:-1] if p.startswith("⟨") else p
+        for n in re.split(r"[,|]", inner):
+            n = n.strip()
+            if n not in ("_", "-", "rfl", ""):
+                validate_identifier(n, "rintro name")
+        out.append(p)
+    return Rintro(patterns=tuple(out), origin=caller_origin())
+
+
+def exact_mod_cast(term: TermLike) -> ExactModCast:
+    """``exact_mod_cast term``: close the goal with ``term``, up to coercions."""
+    return ExactModCast(term=_term(term), origin=caller_origin())
+
+
+def field_simp() -> Named:
+    """``field_simp``: clear denominators in an equation or inequality of fractions."""
+    return _named("field_simp", [])
 
 
 def fin_cases(*names: str) -> Named:

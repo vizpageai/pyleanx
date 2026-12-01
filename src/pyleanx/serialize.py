@@ -364,6 +364,12 @@ class _Decoder:
             return P.Named(keyword=str(d[1]), names=tuple(d[2]))
         if kw == "by_cases":
             return P.ByCases(name=str(d[1]), prop=self.expr(d[2]))
+        if kw == "filter_upwards":
+            return P.FilterUpwards(lemmas=tuple(self.term(t) for t in d[1]), names=tuple(d[2]))
+        if kw == "rintro":
+            return P.Rintro(patterns=tuple(d[1]))
+        if kw == "exact_mod_cast":
+            return P.ExactModCast(term=self.term(d[1]))
         if kw == "then_all":
             return P.ThenAll(tactics=tuple(self.tactic(t) for t in d[1]))
         if kw == "cases_with":

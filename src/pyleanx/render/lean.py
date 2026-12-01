@@ -32,10 +32,13 @@ from ..proofs import (
     Apply,
     Branches,
     Exact,
+    ExactModCast,
+    FilterUpwards,
     Intro,
     Name,
     RawTactic,
     Rewrite,
+    Rintro,
     Simp,
     Simpa,
     SimpRw,
@@ -287,6 +290,9 @@ def render_tactic_lines(t: Tactic) -> list[str]:
         head = "simpa only" if t.only else "simpa"
         lem = (" " + _lemma_list(t.lemmas)) if (t.lemmas or t.only) else ""
         return [head + lem + (f" using {render_term(t.using)}" if t.using is not None else "")]
+    if isinstance(t, FilterUpwards):
+        return ["filter_upwards " + _lemma_list(t.lemmas)
+                + ((" with " + " ".join(t.names)) if t.names else "")]
     if isinstance(t, SimpRw):
         return ["simp_rw " + _lemma_list(t.lemmas) + _at(t.at)]
     if isinstance(t, Simp):
@@ -388,6 +394,10 @@ def _structured_lines(t: Tactic) -> list[str]:
         alts = " | ".join(
             (f"⟨{', '.join(a)}⟩" if len(a) > 1 else a[0]) for a in t.alternatives)
         return [f"rcases {render_term(t.source)} with {alts}"]
+    if isinstance(t, Rintro):
+        return ["rintro " + " ".join(t.patterns)]
+    if isinstance(t, ExactModCast):
+        return [f"exact_mod_cast {render_term(t.term)}"]
     if isinstance(t, ThenAll):
         return [" <;> ".join(ln for x in t.tactics for ln in render_tactic_lines(x))]
     if isinstance(t, Note):

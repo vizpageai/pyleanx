@@ -14,7 +14,8 @@ Explaining whole Lean developments, and connecting them to their paper and to Py
 - `pl.then_all(t, s)` (`t <;> s`), `pl.fin_cases`, `pl.split_ifs`, `pl.classical`;
   `pl.cases_with(…, using="Finset.induction_on", generalizing="m")`; `rcases h with ⟨a, b⟩`
   and `a | b` are `pl.cases`; `a; b` on one line is `pl.steps`. Navier–Stokes: 41,889 of
-  46,175 steps (90.7%).
+  46,175 steps (90.7%); with `pl.filter_upwards(…, names=…)`, `pl.rintro("⟨a, b⟩")`,
+  `pl.exact_mod_cast`, `pl.field_simp`: 42,518 of 46,177 (92.1%).
 - `pl.Theorem(opens=["Nat.Partrec (Code)"])`: open only the listed names
   (`open Nat.Partrec (Code) in`).
 - Rewritten proofs are PyLeanX at every depth: the proof of a claim (`have h : P := by …`)

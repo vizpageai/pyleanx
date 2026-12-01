@@ -479,3 +479,43 @@ def test_notation_brings_its_module() -> None:
     assert notation_modules("def v : Fin 2 → ℕ := ![1, 2]") == {"Mathlib.Data.Fin.VecNotation"}
     assert "Mathlib.LinearAlgebra.Matrix.Notation" in notation_modules("!![1, 2; 3, 4]")
     assert notation_modules("-- ![1, 2] in a comment\ndef x := 1") == set()
+
+
+def test_filter_upwards_rintro_and_casts() -> None:
+    from pyleanx.errors import TacticError
+    from pyleanx.serialize import theorem_from_canonical
+
+    steps = [
+        (pl.filter_upwards(pl.hyp("h1"), pl.hyp("h2"), names="x hx _"),
+         "filter_upwards [h1, h2] with x hx _"),
+        (pl.filter_upwards(names="x"), "filter_upwards [] with x"),
+        (pl.rintro("x", "⟨a, b⟩", "rfl"), "rintro x ⟨a, b⟩ rfl"),
+        (pl.rintro("⟨a | b, _⟩"), "rintro ⟨a | b, _⟩"),
+        (pl.exact_mod_cast(pl.hyp("h")), "exact_mod_cast h"),
+        (pl.field_simp(), "field_simp"),
+    ]
+    for tactic, lean in steps:
+        assert str(tactic) == lean
+    a = pl.var("a", pl.Real)
+    thm = pl.Theorem("t", [a], conclusion=pl.Le(a, a),
+                     proof=pl.proof(*(t for t, _ in steps), pl.rfl()))
+    assert theorem_from_canonical(thm.canonical()).to_lean() == thm.to_lean()
+    for bad in ("⟨a, (b : ℕ)⟩", "x y", "h.1"):
+        with pytest.raises(TacticError):
+            pl.rintro(bad)
+
+    src = """
+theorem main (f : ℕ → ℝ) (h : ∀ᶠ n in Filter.atTop, 0 ≤ f n) (k : ℕ) (hk : (k : ℝ) ≤ 2) :
+    (∀ᶠ n in Filter.atTop, 0 ≤ f n + 0) ∧ ∀ p : ℕ × ℕ, p = p := by
+  constructor
+  · filter_upwards [h] with n hn
+    field_simp
+    exact_mod_cast hn
+  · rintro ⟨a, b⟩
+    rfl
+"""
+    idx = SourceIndex.from_text(src, "F")
+    s = restructure(idx["main"], idx).script
+    assert "pl.filter_upwards(pl.lean_term('h'), names=['n', 'hn'])" in s
+    assert "pl.field_simp()" in s and "pl.exact_mod_cast(pl.lean_term('hn'))" in s
+    assert "pl.rintro('⟨a, b⟩')" in s and "raw_tactic" not in s
