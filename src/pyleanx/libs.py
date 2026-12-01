@@ -555,12 +555,14 @@ def _widen(lib: Library, rel: str, srcdir: Path, output: str, proj: object) -> l
         field_modules,
         fun_prop_modules,
         instance_modules,
+        missing_instances,
         modules_by_suffix,
         modules_for,
         multiplicative_names,
         namespace_modules,
         nested_opens,
         notation_modules,
+        search_instances,
         with_imports,
     )
 
@@ -573,6 +575,11 @@ def _widen(lib: Library, rel: str, srcdir: Path, output: str, proj: object) -> l
     if "No theorems found for" in output:
         found |= fun_prop_modules(output, load_index(proj))
     found |= notation_modules(text)       # a notation that parsed as something else
+    if not found:
+        # an instance the table does not list: Mathlib's own source says where it is
+        tree = Path(getattr(proj, "path", ".")) / ".lake" / "packages" / "mathlib"
+        for cls, type_text in missing_instances(output):
+            found.update(search_instances(cls, type_text, tree))
     if not names and not found:
         return []
     if names:

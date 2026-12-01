@@ -134,6 +134,63 @@ def _opens(text: str) -> list[str]:
     return out
 
 
+#: how a type is written -> the word Mathlib's files use for it
+_TYPE_WORDS = {"ℤ": "Int", "ℕ": "Nat", "ℚ": "Rat", "ℝ": "Real", "ℂ": "Complex", "→": "Pi",
+               "×": "Prod", "⊕": "Sum"}
+_INSTANCE_FILES: dict[tuple[str, str], list[tuple[str, str]]] = {}
+
+
+def missing_instances(output: str) -> list[tuple[str, str]]:
+    """``(class, type text)`` for each instance Lean ``failed to synthesize`` in ``output``
+    (``("LocallyFiniteOrder", "(Fin n → ℤ)")``)."""
+    out = []
+    for word, rest in re.findall(r"failed to synthesize(?: instance of type class)?\s+(?:@)?"
+                                 r"([^\W\d][\w.]*)([^\n]*)", output):
+        cls = next((p for p in reversed(word.split(".")) if p[:1].isupper()), "")
+        if cls and (cls, rest.strip()) not in out:
+            out.append((cls, rest.strip()))
+    return out
+
+
+def search_instances(cls: str, type_text: str, mathlib: Any, limit: int = 3) -> list[str]:
+    """Mathlib modules that declare an instance of ``cls`` and are, by their path, about a
+    type in ``type_text`` (``LocallyFiniteOrder (Fin n → ℤ)``: ``Mathlib.Data.Pi.Interval``,
+    ``Mathlib.Data.Int.Interval``). Instances have no name an index of names could list;
+    this reads the source tree ``mathlib`` (slow: used only when nothing else was found)."""
+    from pathlib import Path
+
+    root = Path(mathlib)
+    if not (root / "Mathlib").is_dir() or not cls:
+        return []
+    key = (str(root), cls)
+    if key not in _INSTANCE_FILES:
+        found: list[tuple[str, str]] = []
+        want = re.compile(r"^(?:@\[[^\]]*\]\s*)?(?:(?:noncomputable|scoped|local|protected)"
+                          r"\s+)*instance\b[^\n]*(?:\n[ \t]+[^\n]*)?", re.M)
+        word = re.compile(rf"(?<![\w.]){re.escape(cls)}(?![\w])")
+        for f in sorted((root / "Mathlib").rglob("*.lean")):
+            try:
+                text = f.read_text(encoding="utf-8")
+            except OSError:
+                continue
+            if cls not in text:
+                continue
+            hits = [m.group(0) for m in want.finditer(text) if word.search(m.group(0))]
+            if hits:
+                found.append((".".join(f.relative_to(root).with_suffix("").parts),
+                              " ".join(hits)))
+        _INSTANCE_FILES[key] = found
+    words = {_TYPE_WORDS.get(w, w) for w in re.findall(r"[^\W\d]\w*|[ℤℕℚℝℂ→×⊕]", type_text)}
+    words = {w for w in words if w[:1].isupper()}
+    scored = []
+    for module, _ in _INSTANCE_FILES[key]:
+        parts = set(module.split("."))
+        n = len(words & parts)
+        if n:
+            scored.append((-n, len(module), module))
+    return [m for _, _, m in sorted(scored)[:limit]]
+
+
 #: additive word -> the multiplicative word `@[to_additive]` made it from
 _ADDITIVE = {"add": "mul", "neg": "inv", "sub": "div", "zero": "one", "nsmul": "pow",
              "zsmul": "zpow", "vadd": "smul", "sum": "prod", "smul": "pow"}
@@ -362,7 +419,7 @@ def modules_by_suffix(names: set[str], index: dict[str, Any], limit: int = 4) ->
 
 __all__ = ["BASE", "INSTANCE_MODULES", "TACTIC_MODULES", "dot_candidates", "field_modules",
            "fun_prop_modules", "notation_modules", "NOTATION_MODULES", "nested_opens",
-           "multiplicative_names",
+           "multiplicative_names", "missing_instances", "search_instances",
            "instance_modules", "minimal_imports",
            "modules_by_suffix", "modules_for", "register_instance_modules", "unknown_names",
            "with_imports"]
