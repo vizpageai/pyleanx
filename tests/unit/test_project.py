@@ -666,3 +666,43 @@ theorem outside (x : ℝ) : x = x := rfl
     # a theorem at the root is rendered as before
     out = render_module([restructure(idx["outside"], idx).theorem]).source
     assert "namespace" not in out and "theorem outside_rewritten (x : Real)" in out
+
+
+def test_instances_are_found_in_the_source_tree(tmp_path) -> None:
+    from pyleanx import libs as L
+    from pyleanx.reading import imports as I
+
+    root = tmp_path / "mathlib"
+    files = {
+        "Mathlib/Data/Pi/Interval.lean":
+            "instance Pi.instLocallyFiniteOrder : LocallyFiniteOrder (∀ i, α i) := sorry\n",
+        "Mathlib/Data/Int/Interval.lean": "instance : LocallyFiniteOrder ℤ := sorry\n",
+        "Mathlib/Data/Holor.lean": "instance : Neg (Holor α ds) := sorry\n",
+        "Mathlib/Algebra/Module/Submodule/Defs.lean":
+            "instance addCommGroup : AddCommGroup p := sorry\n",
+        "Mathlib/Order/Unrelated.lean": "theorem LocallyFiniteOrder.foo : True := trivial\n",
+    }
+    for rel, text in files.items():
+        (root / rel).parent.mkdir(parents=True, exist_ok=True)
+        (root / rel).write_text(text, encoding="utf-8")
+    out = ("error: failed to synthesize instance of type class\n"
+           "  LocallyFiniteOrder (Fin n → ℤ)\n\nHint: …")
+    assert I.missing_instances(out) == [("LocallyFiniteOrder", "(Fin n → ℤ)")]
+    # the files that declare an instance of the class and are about a type in the goal
+    assert sorted(I.search_instances("LocallyFiniteOrder", "(Fin n → ℤ)", root)) == [
+        "Mathlib.Data.Int.Interval", "Mathlib.Data.Pi.Interval"]
+    # `Data`, `Algebra`, … say nothing about the type: no match through them
+    assert I.search_instances("Neg", "Submodule ℝ (Data n a)", root) == []
+    # `-x` in a submodule comes from its AddCommGroup
+    assert "AddCommGroup" in I.STRONGER_CLASSES["Neg"]
+    assert I.search_instances("AddCommGroup", "Submodule", root) == [
+        "Mathlib.Algebra.Module.Submodule.Defs"]
+    assert I.search_instances("Neg", "ℤ", tmp_path / "nowhere") == []
+    # what a vendored library declares a name as
+    lib = tmp_path / "lib"
+    lib.mkdir()
+    (lib / "J.lean").write_text(
+        "def compatibleJets (n a : ℕ) : Submodule ℝ (Data n a) where\n  carrier := sorry\n",
+        encoding="utf-8")
+    assert L._declared_type("compatibleJets", lib) == "Submodule ℝ (Data n a)"
+    assert L._declared_type("nothingHere", lib) == ""
