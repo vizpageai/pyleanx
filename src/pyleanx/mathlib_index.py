@@ -18,12 +18,12 @@ from collections.abc import Iterator
 from pathlib import Path
 from typing import Any
 
-INDEX_VERSION = "4"
+INDEX_VERSION = "5"
 #: Module tag for Lean core (`Init`): always available, nothing to import.
 CORE = "Init"
 
 _DECL = re.compile(
-    r"^(?:(?:private|protected|noncomputable|nonrec|partial|unsafe|scoped)\s+)*"
+    r"^(?:(?:private|protected|public|meta|noncomputable|nonrec|partial|unsafe|scoped)\s+)*"
     r"(theorem|lemma|def|abbrev|instance|structure|class|inductive|opaque|axiom|alias|"
     r"irreducible_def)\s+"
     r"(?!⟨)([^\s:(\[{⦃]+)")
@@ -68,6 +68,11 @@ def scan_file(text: str) -> Iterator[tuple[str, str]]:
     for raw in _strip_comments(text).splitlines():
         line = raw.strip()
         if not line:
+            continue
+        if attrs.count("[") > attrs.count("]"):
+            # an attribute still open: `@[to_additive ⏎ /-- doc -/]` leaves its `]` at the
+            # start of a line once the doc comment is removed
+            attrs += " " + line
             continue
         if raw[0] in " \t":  # inside a declaration body / continued attribute
             if attrs and not line.startswith(("theorem", "lemma", "def")):
