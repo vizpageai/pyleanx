@@ -706,3 +706,66 @@ def test_instances_are_found_in_the_source_tree(tmp_path) -> None:
         encoding="utf-8")
     assert L._declared_type("compatibleJets", lib) == "Submodule ℝ (Data n a)"
     assert L._declared_type("nothingHere", lib) == ""
+
+
+def test_rewrites_always_assemble() -> None:
+    """Causes found when every rewrite is built as a theorem, not only written as text."""
+    src = """
+namespace A
+open Real Set
+
+ theorem indented (x : ℝ) : x = x := rfl
+theorem second (x : ℝ) : x = x := indented x
+section
+variable (f : ℕ → ℕ) (n : ℕ)
+theorem shadow (f : ℝ → ℝ) (h : ∀ x, f x = 0) : f 1 = 0 + n - n := by
+  have h2 := h 1
+  simpa using h2
+end
+theorem aux (y : ℝ) (hy : 0 ≤ y) : y = y := rfl
+theorem bracket (x : ℝ) : x ^ 2 = x ^ 2 := by
+  have h := aux (x ^ 2) (by positivity)
+  exact h
+end A
+"""
+    idx = SourceIndex.from_text(src, "A")
+    # a declaration indented after `open` is still a declaration (its words are not opened)
+    assert "A.indented" in idx.decls and idx["A.second"].opens == ("Real", "Set")
+    for name in ("A.indented", "A.second", "A.shadow", "A.bracket"):
+        r = restructure(idx[name], idx)
+        assert not r.notes, (name, r.notes)        # the structured form itself builds
+        assert r.theorem.to_lean()
+    # `open Real` is not the keyword check's business
+    assert "open Real Set in" in restructure(idx["A.second"], idx).theorem.to_lean()
+    # the theorem's own `f` hides the section's
+    lean = restructure(idx["A.shadow"], idx).theorem.to_lean()
+    assert "(n : Nat) (f : Real → Real)" in lean and "ℕ → ℕ" not in lean
+    # `(by positivity)` keeps its brackets as an argument of a cited lemma
+    assert ("pl.note('h', pl.ref('A.aux', imports=['A'])(pl.lean_term('x ^ 2'), "
+            "pl.lean_term('(by positivity)')))") in restructure(idx["A.bracket"], idx).script
+    with pytest.raises(IdentifierError):
+        pl.Theorem("t", [], conclusion=pl.TRUE, opens=["theorem"])
+
+
+def test_a_rewrite_that_cannot_be_structured_is_still_returned(monkeypatch) -> None:
+    src = """
+theorem t (a b : ℝ) (h : a ≤ b) : a - b ≤ 0 := by
+  have h1 : a ≤ b := h
+  linarith
+"""
+    idx = SourceIndex.from_text(src, "T")
+    real = pl.Theorem.to_lean
+    calls = []
+
+    def fails_twice(self, *args, **kw):     # the structured forms do not build
+        calls.append(self.name)
+        if len(calls) <= 2:
+            raise pl.errors.ScopeError("variable 'a' declared twice")
+        return real(self, *args, **kw)
+
+    monkeypatch.setattr(pl.Theorem, "to_lean", fails_twice)
+    r = restructure(idx["t"], idx)
+    # first the statements inside the proof as Lean text, then the proof as one block
+    assert any("kept as one Lean block" in n for n in r.notes)
+    assert "pl.conclude(proof=pl.raw_tactic('have h1 : a ≤ b := h\\nlinarith'))" in r.script
+    assert "  have h1 : a ≤ b := h\n  linarith\n" in real(r.theorem)

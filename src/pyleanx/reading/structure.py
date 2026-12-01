@@ -918,8 +918,15 @@ def restructure(decl: Declaration | str, index: SourceIndex, *, name: str = "",
         steps_ = [StructuredStep("1", "other", "", strip_comments(decl.body.strip()),
                                  "The proof, as written in Lean.", decl.body_line)]
         body = strip_comments(decl.body.strip())
-        tac = body[2:].strip() if body.startswith("by") else "exact " + body
-        steps_[0].code = f"pl.conclude(proof=pl.raw_tactic({textwrap.dedent(tac)!r}))"
+        if body.startswith("by"):
+            # the block's first line may follow `by`; the others share an indentation
+            first, _, more = body[2:].partition("\n")
+            tac = textwrap.dedent(more).strip("\n")
+            if first.strip():
+                tac = (first.strip() + "\n" + tac).strip()
+        else:
+            tac = "exact " + body
+        steps_[0].code = f"pl.conclude(proof=pl.raw_tactic({tac!r}))"
     else:
         sk = sketch(decl, index)
         if masked_body.lstrip().startswith("by"):
