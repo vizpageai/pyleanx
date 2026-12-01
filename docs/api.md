@@ -331,6 +331,14 @@ definition that fails to elaborate rejects every theorem in the file.
 | `pl.obtain("x hx", h)`, `pl.cases(h, "h1", "h2")` | `obtain ⟨x, hx⟩ := h`, `rcases h with h1 \| h2` |
 | `pl.induction("n", zero=…, succ=…)` | `induction n with \| zero => … \| succ k ih => …` |
 | `pl.cases_with(x, ("zero", p0), ("succ n", p1))`, `tactic="induction"` | `cases x with \| zero => … \| succ n => …`: a proof per constructor, each naming what it carries |
+| `pl.cases_with(s, …, tactic="induction", using="Finset.induction_on", generalizing="m")` | `induction s using Finset.induction_on generalizing m with …` |
+| `pl.cases(h, "a b")`, `pl.cases(h, "h1", "h2")` | `rcases h with ⟨a, b⟩`, `rcases h with h1 \| h2` |
+| `pl.then_all(pl.constructor(), pl.linarith())` | `constructor <;> linarith`: the second tactic on every goal the first leaves |
+| `pl.rintro("x", "⟨a, b⟩", "rfl")` | `rintro x ⟨a, b⟩ rfl` |
+| `pl.filter_upwards(h1, h2, names="x hx")` | `filter_upwards [h1, h2] with x hx` |
+| `pl.exact_mod_cast(term)`, `pl.field_simp()`, `pl.fin_cases("i")`, `pl.split_ifs("h")`, `pl.classical()` | the Lean tactic of the same name |
+| `pl.claim(P, name="h", given="(x : ℝ) (hx : 0 < x)", proof=…)` | `have h (x : ℝ) (hx : 0 < x) : P := …`: a claim with its own arguments |
+| `pl.claim(P, name="h", proof=pl.exact(t), term=True)` | `have h : P := t` (the term read together with `P`) |
 | `pl.note("h", term)` | `have h := term`: name what a lemma or term gives |
 | `pl.local_def("x", value, type="ℝ")` | `let x : ℝ := value` |
 | `pl.refine(term)`, `pl.change(prop, at="h")` | `refine ⟨?_, h⟩`, `change P at h` |
@@ -430,6 +438,11 @@ See [The core](core.md) for the design. The objects users meet:
 | `SourceIndex.cover(within="", share=0.95, k=12)` | main theorems that together need most of the development: (theorem, theorems it needs, theorems it adds); CLI `--cover [N] [--within TEXT]` |
 | `read_challenges(dir)`, `compare_statements(challenges, idx)` (`pyleanx.reading.comparator`) | the main theorems a repository declares in its comparator configurations, and whether each is stated with its challenge's text; CLI `--comparator DIR` |
 | `pl.Theorem(…, instances=["NeZero d"])` | instance arguments that are not a structure on a type parameter, as Lean text: rendered `[NeZero d]` after the variables |
+| `pl.Theorem(…, implicit=[i, j])` | variables Lean is to infer: `{i j : T}` |
+| `pl.Theorem(…, namespace="A.B")` | the theorem is stated and proved inside `namespace A.B` (it keeps its own name): names of `A.B` win over names at the root |
+| `pl.Theorem(…, local_instances=["A.coding"])` | `attribute [local instance] A.coding in` |
+| `pl.Theorem(…, type_params=[α])` | a type parameter that only the statement's Lean text mentions |
+| `pl.Theorem(…, opens=["Nat.Partrec (Code)"])` | `open Nat.Partrec (Code) in`: only the listed names |
 | `SourceIndex.roots(k, within="")`, `.overview()` | candidate main theorems; sizes, `sorry`/`admit`, declared axioms; CLI `pyleanx blueprint DIR --roots` |
 | `pl.Theorem(..., opens=["A", "A.B"])` | namespaces opened for this theorem (`open … in`) |
 | `pyleanx add … --narrow-imports` | vendor a library whose files `import Mathlib`, compiling each with only the Mathlib modules it uses |
