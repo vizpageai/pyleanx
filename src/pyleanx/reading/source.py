@@ -400,6 +400,9 @@ def _declaration(dm: re.Match[str], ns: str, module: str, path: str, line: int, 
         body = body[5:]
     colon = top_level(header, re.compile(r":(?!=)"))
     binders, statement = (header, "") if colon < 0 else (header[:colon], header[colon + 1:])
+    # `{ a := x ⏎ b := y }`: fields written one per line need a comma once on one line
+    statement = re.sub(r"([^,{\s(])[ \t]*\n(?=[ \t]*[^\W\d][\w.']*[ \t]*:=)", r"\1,\n",
+                       statement)
     # a `let` in the statement ends at its line; written on one line it needs the `;`
     statement = re.sub(r"^((?:[^\n]*[\s(,→])?let\s[^\n;]*:=[^\n]*[^;\s])[ \t]*$", r"\1;",
                        statement, flags=re.M)

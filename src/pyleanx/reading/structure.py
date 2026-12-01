@@ -325,7 +325,8 @@ class _Writer:
         if m is None or s.tactic not in ("cases", "induction"):
             return None
         target = m.group(2)
-        if re.search(r"(?<![\w.])(using|generalizing)(?![\w'])|:", target):
+        if re.search(r"(?<![\w.])(using|generalizing)(?![\w'])|:", target) or \
+                len(_split_commas(target)) != 1:
             return None
         group: list[SketchStep] = []
         j = k + 1
@@ -934,7 +935,15 @@ def restructure(decl: Declaration | str, index: SourceIndex, *, name: str = "",
         else:
             body = " ".join(strip_comments(decl.body).split())
             parts = _split_args(body)
-            code = f"pl.conclude(proof=pl.raw_tactic({('exact ' + body)!r}))"
+            laid = strip_comments(decl.body).strip("\n")
+            first, _, more = laid.strip().partition("\n")
+            if more.strip() and re.search(r"(?<![\w.])by(?![\w'])", masked_body):
+                # a tactic block inside the term: its lines must stay lines
+                laid = "exact " + first.strip() + "\n" + textwrap.indent(
+                    textwrap.dedent(more), "  ")
+            else:
+                laid = "exact " + body
+            code = f"pl.conclude(proof=pl.raw_tactic({laid!r}))"
             if parts and w.project_theorem(parts[0]):
                 code = f"pl.exact({w.term(body)})"
             elif not re.search(r"(?<![\w.])by(?![\w'])", masked_body) and w.builds(

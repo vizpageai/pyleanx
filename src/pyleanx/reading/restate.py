@@ -85,9 +85,16 @@ def goal_of(decl: Declaration) -> GoalState:
     own = binder_groups(decl.binders, untyped=True)
     # an argument of the theorem hides a section variable of the same name
     hidden = {n for names, _, _ in own for n in names.split()}
+    gone = {n for names, _, _ in section_variables(decl) for n in names.split()
+            if n in hidden}
     section = [(" ".join(n for n in names.split() if n not in hidden), typ, bracket)
                for names, typ, bracket in section_variables(decl)]
-    groups = [*[g for g in section if g[0] or g[2] == "["], *own]
+
+    def about_hidden(typ: str) -> bool:      # `[Group F]` for the section's `F`
+        return any(re.search(rf"(?<![\w.']){re.escape(n)}(?![\w'])", typ) for n in gone)
+
+    groups = [*[g for g in section
+                if (g[0] or g[2] == "[") and not (g[2] == "[" and about_hidden(g[1]))], *own]
     used = {n for names, _, _ in groups for n in names.split()}
     anon = 0
     for names, typ, bracket in groups:
