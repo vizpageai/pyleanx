@@ -708,6 +708,41 @@ def test_instances_are_found_in_the_source_tree(tmp_path) -> None:
     assert L._declared_type("nothingHere", lib) == ""
 
 
+def test_every_rewrite_of_the_built_modules_is_checked(tmp_path, monkeypatch) -> None:
+    from pyleanx.reading import audit
+
+    src = """
+namespace V
+theorem good (x : ℝ) : x = x := rfl
+theorem bad (x : ℝ) : x = x := rfl
+private theorem hidden (x : ℝ) : x = x := rfl
+end V
+"""
+    idx = SourceIndex.from_text(src, "V")
+
+    class Result:
+        def __init__(self, ok: bool) -> None:
+            self.verified, self.axioms, self.diagnostics = ok, ("propext",), []
+            self.status = type("S", (), {"value": "verified" if ok else "rejected"})()
+
+    calls = []
+
+    def fake(rewrites, project=None, **kw):         # stands for Lean
+        calls.append([r.decl.short for r in rewrites])
+        return [Result(r.decl.short != "bad") for r in rewrites]
+
+    monkeypatch.setattr(audit, "verify_rewrites", fake)
+    log = tmp_path / "rows.jsonl"
+    rows = audit.verify_modules(idx, modules=["V"], log=log, progress=None)
+    assert calls == [["good", "bad"]]               # the private theorem is not sent
+    got = audit.summary(rows)
+    assert (got["theorems"], got["verified"], got["skipped_private"]) == (2, 1, 1)
+    assert got["rejected"] == ["V.bad"] and got["axioms"] == ["propext"]
+    # a second run resumes from the log: the module is not checked again
+    again = audit.verify_modules(idx, modules=["V"], log=log, progress=None)
+    assert len(calls) == 1 and audit.summary(again) == got
+
+
 def test_rewrites_always_assemble() -> None:
     """Causes found when every rewrite is built as a theorem, not only written as text."""
     src = """

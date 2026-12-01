@@ -15,6 +15,9 @@ Explaining whole Lean developments, and connecting them to their paper and to Py
   restatements keep the braces of the source (what `wlog … generalizing i j`, or a lemma
   applied later, gives depends on them). `pl.claim(…, proof=pl.exact(t), term=True)`:
   `have h : P := t`, the term read together with `P` (needed when `P` has a `_`).
+- `pyleanx.reading.audit.verify_modules(index, log=…)` and `pyleanx blueprint …
+  --verify-all --log rows.jsonl`: Lean checks the rewritten proof of every theorem of the
+  built modules, one module per process, resumable; `summary(rows)` counts them.
 - `pl.Theorem(…, namespace="A.B")` states and proves the theorem inside `namespace A.B`
   (it keeps its own name), so a name of `A.B` wins over one at the root, as in the
   library's own file; `local_instances=[…]` (`attribute [local instance] … in`);

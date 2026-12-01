@@ -254,6 +254,29 @@ An instance argument that is not a structure on a type parameter (`[NeZero d]`) 
 notation) cannot be checked outside the file; the rewrite's `notes` say so.
 Section `variable`s are handled: a statement includes the ones it mentions, as in Lean 4.
 
+### Checking every rewrite
+
+One verified rewrite says little about the rewriter. With the modules built, Lean can
+check them all:
+
+```console
+$ pyleanx blueprint math/lean/OAI --root math/lean --verify-all --log rewrites.jsonl
+OAI.Analysis.BoxTransport.Computation: 36 of 36 verified (18 s)
+OAI.Analysis.BoxTransport.Expressions: 97 of 97 verified (22 s)
+…
+```
+
+```py
+from pyleanx.reading.audit import verify_modules, summary
+
+rows = verify_modules(idx, log="rewrites.jsonl")   # one row per theorem; resumes from the log
+summary(rows)                                     # theorems, verified, rejected, axioms
+```
+
+Each module's theorems go to one Lean process; a theorem private to its file is skipped
+(it cannot be stated outside it). A rejection is a defect of the rewriting, not of the
+development, whose own proofs Lean accepted when the modules were built.
+
 ## The explorer page
 
 `bp.to_html("page.html")` (CLI `--html`) writes one self-contained page (no network)

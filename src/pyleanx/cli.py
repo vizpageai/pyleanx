@@ -666,6 +666,20 @@ def cmd_blueprint(args: argparse.Namespace) -> int:
         st = bp.stats()
         print(f"wrote {args.html}: {st['theorems']} theorems of {st['files']} files; open it "
               "in a browser")
+    elif args.verify_all:
+        from .reading.audit import summary, verify_modules
+
+        rows = verify_modules(bp.index, args.project, log=args.log)
+        got = summary(rows)
+        if args.json:
+            print(json.dumps(got, ensure_ascii=False, indent=1))
+        else:
+            print(f"{got['verified']} of {got['theorems']} rewritten proofs verified by Lean "
+                  f"in {got['modules']} built modules ({got['skipped_private']} private to "
+                  f"their file, not checked); axioms: {', '.join(got['axioms']) or 'none'}")
+            for name in got["rejected"][:20]:
+                print(f"  rejected: {name}")
+        return 0 if not got["rejected"] else 1
     elif args.restructure or args.restate:
         from .reading.restate import restate
 
@@ -948,6 +962,11 @@ def build_parser() -> argparse.ArgumentParser:
     s.add_argument("--restate", help="print one theorem's statement in PyLeanX, the "
                                      "definition in its conclusion written out, and the "
                                      "definitions it is written in")
+    s.add_argument("--verify-all", action="store_true",
+                   help="have Lean check the rewritten proof of every theorem of the modules "
+                        "that are built, one module at a time; exit 1 if any is rejected")
+    s.add_argument("--log", help="--verify-all: a JSON-lines file to append results to "
+                                 "and to resume from")
     s.add_argument("--verify", action="store_true",
                    help="--restructure/--restate: have Lean check it (the theorem's "
                         "modules must be built: pyleanx add … --narrow-imports); exit 1 "

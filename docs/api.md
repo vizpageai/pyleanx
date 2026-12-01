@@ -438,6 +438,7 @@ See [The core](core.md) for the design. The objects users meet:
 | `SourceIndex.cover(within="", share=0.95, k=12)` | main theorems that together need most of the development: (theorem, theorems it needs, theorems it adds); CLI `--cover [N] [--within TEXT]` |
 | `read_challenges(dir)`, `compare_statements(challenges, idx)` (`pyleanx.reading.comparator`) | the main theorems a repository declares in its comparator configurations, and whether each is stated with its challenge's text; CLI `--comparator DIR` |
 | `pl.Theorem(…, instances=["NeZero d"])` | instance arguments that are not a structure on a type parameter, as Lean text: rendered `[NeZero d]` after the variables |
+| `pyleanx.reading.audit.verify_modules(idx, log="rows.jsonl")`, `summary(rows)` | Lean checks the rewritten proof of every theorem of the built modules, module by module (resumable) |
 | `pl.Theorem(…, implicit=[i, j])` | variables Lean is to infer: `{i j : T}` |
 | `pl.Theorem(…, namespace="A.B")` | the theorem is stated and proved inside `namespace A.B` (it keeps its own name): names of `A.B` win over names at the root |
 | `pl.Theorem(…, local_instances=["A.coding"])` | `attribute [local instance] A.coding in` |
