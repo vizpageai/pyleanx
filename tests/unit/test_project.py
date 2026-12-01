@@ -554,3 +554,15 @@ def test_names_in_a_namespace_opened_inside_another() -> None:
     assert nested_opens(["Turing", "PartrecToTM2"], index) == [
         "Turing", "PartrecToTM2", "Turing.PartrecToTM2"]
     assert nested_opens(["Turing"], index) == ["Turing"]
+
+
+def test_names_generated_by_to_additive() -> None:
+    from pyleanx.reading.imports import multiplicative_names
+
+    # declared nowhere in Mathlib's source: found through the lemma it was generated from
+    got = multiplicative_names("MeasureTheory.integral_add_right_eq_self")
+    assert "MeasureTheory.integral_mul_right_eq_self" in got
+    assert "neg_add_cancel" not in multiplicative_names("neg_add_cancel")
+    want = {"inv_mul_cancel", "inv_add_cancel", "neg_mul_cancel"}
+    assert multiplicative_names("neg_add_cancel") == want
+    assert multiplicative_names("foo_bar") == set()

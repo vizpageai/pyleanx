@@ -557,6 +557,7 @@ def _widen(lib: Library, rel: str, srcdir: Path, output: str, proj: object) -> l
         instance_modules,
         modules_by_suffix,
         modules_for,
+        multiplicative_names,
         namespace_modules,
         nested_opens,
         notation_modules,
@@ -580,6 +581,10 @@ def _widen(lib: Library, rel: str, srcdir: Path, output: str, proj: object) -> l
         open_ns = nested_opens(
             [w for line in opens for w in line.split() if w[:1].isupper()], index)
         by_name = modules_for(names, index, open_ns) | namespace_modules(sorted(names), index)
+        if not by_name:
+            # a name `@[to_additive]` generated: the module of the lemma it came from
+            sources = {m for n in names for m in multiplicative_names(n)}
+            by_name = modules_for(sources, index, open_ns) if sources else set()
         found |= by_name or modules_by_suffix(names, index)
     had = lib.narrowed.get(rel, [])     # a module without imports of Mathlib of its own
     # a module the table names but this Mathlib does not have would break the import

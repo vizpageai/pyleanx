@@ -134,6 +134,28 @@ def _opens(text: str) -> list[str]:
     return out
 
 
+#: additive word -> the multiplicative word `@[to_additive]` made it from
+_ADDITIVE = {"add": "mul", "neg": "inv", "sub": "div", "zero": "one", "nsmul": "pow",
+             "zsmul": "zpow", "vadd": "smul", "sum": "prod", "smul": "pow"}
+
+
+def multiplicative_names(name: str) -> set[str]:
+    """The names ``name`` may have been generated from by ``@[to_additive]``
+    (``integral_add_right_eq_self`` from ``integral_mul_right_eq_self``): such a name is
+    declared nowhere in the source text, so an index of the source does not have it."""
+    space, _, short = name.rpartition(".")
+    words = short.split("_")
+    spots = [i for i, w in enumerate(words) if w in _ADDITIVE]
+    out: set[str] = set()
+    for mask_ in range(1, 2 ** min(len(spots), 6)):
+        new = list(words)
+        for bit, i in enumerate(spots[:6]):
+            if mask_ >> bit & 1:
+                new[i] = _ADDITIVE[words[i]]
+        out.add((space + "." if space else "") + "_".join(new))
+    return out
+
+
 def nested_opens(opens: list[str], index: dict[str, Any]) -> list[str]:
     """``opens`` and, as Lean reads ``open Turing PartrecToTM2``, each namespace found
     inside another opened one (``Turing.PartrecToTM2``), when Mathlib has names there."""
@@ -340,6 +362,7 @@ def modules_by_suffix(names: set[str], index: dict[str, Any], limit: int = 4) ->
 
 __all__ = ["BASE", "INSTANCE_MODULES", "TACTIC_MODULES", "dot_candidates", "field_modules",
            "fun_prop_modules", "notation_modules", "NOTATION_MODULES", "nested_opens",
+           "multiplicative_names",
            "instance_modules", "minimal_imports",
            "modules_by_suffix", "modules_for", "register_instance_modules", "unknown_names",
            "with_imports"]
