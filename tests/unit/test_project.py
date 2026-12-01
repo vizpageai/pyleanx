@@ -438,3 +438,44 @@ theorem main (a b : ℝ) (h : a ≤ b) : a - b ≤ 0 := by
     lean = render_module([r.theorem]).source
     assert "  have hc (x : ℝ) (hx : 0 ≤ x) : 0 ≤ x + x := by\n      have h2 := hx\n" in lean
     assert "      have h3 : a ≤ b := by\n          have h4 := h\n          exact h4\n" in lean
+
+
+def test_what_lean_rejected_in_whole_module_checks() -> None:
+    """Four defects found by having Lean check every rewrite of a built module."""
+    src = """
+namespace R
+open Nat.Partrec (Code)
+theorem base (f : ℕ → ℕ) : Computable f := sorry
+theorem ite {α β} [Primcodable α] [Primcodable β] {p : α → Prop} {f g : α → β} {i}
+    (hf : Computable f) (hi : i < 3) : Computable f := by
+  apply And.left <;> exact hf
+theorem proj : Computable fun n : ℕ => n := (base id).to₂.comp Computable.fst
+theorem direct : Computable fun n : ℕ => n := base id
+end R
+"""
+    idx = SourceIndex.from_text(src, "R")
+    r = restructure(idx["R.ite"], idx)
+    lean = render_module([r.theorem]).source
+    # a binder with no type: a type variable when plainly one, else a hole Lean fills in
+    assert "{α : Type*} [Primcodable α] {β : Type*} [Primcodable β]" in lean
+    assert "(i : _)" in lean
+    # `open A (x)` opens x only (opening all of A made `none` ambiguous)
+    assert "'Nat.Partrec (Code)'" in r.script and "open Nat.Partrec (Code) in" in lean
+    assert "open R in\n" in lean
+    # the combinator is not part of the term
+    assert "  apply And.left <;> exact hf\n" in lean
+    # what a lemma gives, projected and applied, is not the lemma applied
+    proj = restructure(idx["R.proj"], idx).script
+    assert "pl.exact(pl.lean_term('(base id).to₂.comp Computable.fst'))" in proj
+    direct = restructure(idx["R.direct"], idx).script
+    assert "pl.exact(pl.ref('R.base', imports=['R'])(pl.hyp('id')))" in direct
+    with pytest.raises(ValueError, match="list the names"):
+        pl.Theorem("t", [], conclusion=pl.TRUE, opens=["A ()"])
+
+
+def test_notation_brings_its_module() -> None:
+    from pyleanx.reading.imports import notation_modules
+
+    assert notation_modules("def v : Fin 2 → ℕ := ![1, 2]") == {"Mathlib.Data.Fin.VecNotation"}
+    assert "Mathlib.LinearAlgebra.Matrix.Notation" in notation_modules("!![1, 2; 3, 4]")
+    assert notation_modules("-- ![1, 2] in a comment\ndef x := 1") == set()
