@@ -213,7 +213,10 @@ def binder_groups(binders: str, untyped: bool = False) -> list[tuple[str, str, s
             inner = s[i + 1:j - 1]
             k = top_level(inner, re.compile(r":(?!=)"))
             if k >= 0:
-                out.append((inner[:k].strip(), " ".join(inner[k + 1:].split()), c))
+                typ = inner[k + 1:]
+                # `(s : Set E := Set.univ)`: the default value is for callers, not the type
+                d = top_level(typ, re.compile(r":="))
+                out.append((inner[:k].strip(), " ".join((typ if d < 0 else typ[:d]).split()), c))
             elif c == "[":
                 out.append(("", " ".join(inner.split()), c))
             elif untyped and inner.strip():
@@ -253,6 +256,7 @@ def parse_source(text: str, module: str = "", path: str = "") -> SourceFile:
     opens: list[list[str]] = [[]]               # per scope
     variables: list[list[str]] = [[]]           # `variable` binders, per scope
     local_inst: list[list[str]] = [[]]          # `attribute [local instance] x`, per scope
+    next_inst: list[str] = []                   # `attribute [local instance] x in`
     pending: list[str] = []                     # `open … in`
     for idx, k in enumerate(merged):
         end = (merged[idx + 1] if idx + 1 < len(merged) else len(lines)) - 1
@@ -274,7 +278,11 @@ def parse_source(text: str, module: str = "", path: str = "") -> SourceFile:
             local_inst.append([])
             continue
         if m := re.match(r"attribute\s*\[local instance\]\s+([^\n]+?)\s*$", head):
-            local_inst[-1].extend(m.group(1).split())
+            given = m.group(1).split()
+            if given and given[-1] == "in":     # for the next declaration only
+                next_inst = given[:-1]
+            else:
+                local_inst[-1].extend(given)
             continue
         if m := re.match(r"end(?:\s+(\S+))?\s*$", head):
             count = len(m.group(1).split(".")) if m.group(1) and stack and \
@@ -349,9 +357,10 @@ def parse_source(text: str, module: str = "", path: str = "") -> SourceFile:
             continue
         if scoped:
             decl = dataclasses.replace(decl, scoped=scoped)
-        if any(local_inst):
+        if any(local_inst) or next_inst:
             decl = dataclasses.replace(decl, local_instances=tuple(dict.fromkeys(
-                n for scope in local_inst for n in scope)))
+                [*(n for scope in local_inst for n in scope), *next_inst])))
+        next_inst = []
         in_scope = " ".join(v for scope in variables for v in scope)
         if in_scope:
             decl = dataclasses.replace(decl, variables=in_scope)
