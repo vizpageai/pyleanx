@@ -324,10 +324,13 @@ explained; to investigate on an idle machine before claiming batch speedups).
   ten Lean verdicts, the rewritten proof and the PyLeanX statement of each of the five,
   all **verified**, axioms `propext`, `Classical.choice`, `Quot.sound`.
 - **Every rewrite of the built modules (2026-12-01/02)**: `pyleanx.reading.audit`
-  (`verify_modules`, `pyleanx blueprint … --verify-all`). On the 296 modules: **3,083 of
-  3,083** rewritten proofs verified in the 233 modules checked (44 theorems private to
-  their file skipped); 55 modules with about 1,000 theorems not reached (each check loads
-  all of Mathlib, 10 to 30 minutes on the test machine, which also slept during the run).
+  (`verify_modules`, `pyleanx blueprint … --verify-all`). On the 296 modules: **4,070 of
+  4,070** rewritten proofs verified, in all 288 modules that have theorems (51 theorems
+  private to their file skipped); finished 2026-12-02. The last 50 modules load all of
+  Mathlib (1 to 30 minutes each on the test machine, depending on free memory); they
+  showed four more defects of the rewriting, fixed (`where` fields, `→.`, a sign after
+  a sum's comma, names starting with `fun`). Tried and not kept: replacing that file's
+  `import Mathlib` by the 113 modules its proofs' constants come from; it did not compile.
   The first pass verified 105 of 164; every rejection since was a defect of the rewriting
   and is fixed (changelog, *Fixed*): binder kinds and order, namespaces, local instances,
   `include`/`omit`, `open A (x)`, statements holding `let`/`match`, citations of

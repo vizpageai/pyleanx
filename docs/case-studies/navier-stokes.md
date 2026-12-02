@@ -14,9 +14,9 @@ needed new core features: it is three times larger, and it has **no single main 
 
 Everything in the first three sections is read from the source text. The rest was checked
 by Lean on a 16 GB laptop: the rewritten proofs and the PyLeanX statements of **all five
-declared main theorems**, and the rewritten proof of **every theorem in 233 of the 296
-modules they need** (3,083 of 3,083 verified; the other modules were still being checked
-when this was written).
+declared main theorems**, and the rewritten proof of **every theorem of the 296 modules
+they need** (4,070 of 4,070 verified; 51 more are private to their file and cannot be
+checked from outside it).
 
 ```console
 $ git clone --filter=blob:none --sparse https://github.com/openai/math
@@ -217,7 +217,7 @@ $ python examples/navier_stokes_explorer.py --oai math/lean --verify
    Lean: OAI.Solenoidal.sheet_theorem rewritten (19 of 19 steps …): verified=True
    Lean: OAI.Solenoidal.sheet_theorem stated: verified=True
 $ pyleanx blueprint math/lean/OAI --root math/lean --verify-all --log rewrites.jsonl
-3,083 of 3,083 rewritten proofs verified by Lean in 233 built modules (44 private to
+4,070 of 4,070 rewritten proofs verified by Lean in 288 built modules (51 private to
 their file, not checked); axioms: Classical.choice, Quot.sound, propext
 ```
 
@@ -236,10 +236,12 @@ What this establishes, and what it does not:
   statement (for `alternating`, with `AlternatingConclusion` written out, see above) is
   accepted with the citation of the original as its proof: the text PyLeanX shows is
   what the development proves.
-* **Every theorem of 233 of those modules.** `--verify-all` rewrites each theorem and has
-  Lean check it, one module per process: 3,083 of 3,083 verified. The modules not
-  reached are downstream of the file compiled with all of Mathlib; each of their checks
-  takes 10 to 30 minutes on this machine. 44 theorems are
+* **Every theorem of those modules.** `--verify-all` rewrites each theorem and has
+  Lean check it, one module per process: 4,070 of 4,070 verified, in the 288 modules
+  that have theorems. The 50 modules downstream of the file compiled with all of
+  Mathlib take 1 to 30 minutes each on this machine, depending on free memory. Each
+  module was checked with the rewriter as it was then; a module was checked again
+  only when one of its rewrites had been rejected. 51 theorems are
   private to their file (or cite private lemmas) and cannot be stated outside it; they
   are not counted. This run is also how the rewriter was debugged: its first pass
   verified 105 of 164, and every rejection since was a defect of the rewriting (see
@@ -316,9 +318,8 @@ Steps as PyLeanX constructs: 91.5%, from 38% when this case study began.
 
 ## Not done
 
-* 710 of the development's 1,006 files are not built here, and the whole-module check has
-  not reached every built module: about two thirds of the 9,729 rewrites are not checked
-  by Lean.
+* 710 of the development's 1,006 files are not built here: the 5,600 or so rewrites of
+  their theorems (of 9,729 in all) are not checked by Lean.
 * The cover is chosen by size, not by importance: `supported_solutionJetValue_smooth_time`
   is a large lemma nothing in the index uses, not a headline result.
 * 8.5% of the proof steps stay Lean text: `calc` blocks, terms that hold a tactic block,

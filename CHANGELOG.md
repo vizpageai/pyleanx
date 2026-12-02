@@ -10,8 +10,8 @@ see [docs/stability.md](docs/stability.md)).
 Explaining whole Lean developments, and connecting them to their paper and to PyLeanX.
 
 Checked on OpenAI's forced Navier–Stokes development: Lean verified the PyLeanX rewrite and
-the PyLeanX statement of all five of its declared main theorems, and 3,083 of 3,083
-rewritten proofs in the 233 modules checked of the 296 they need
+the PyLeanX statement of all five of its declared main theorems, and the rewritten proof
+of every theorem of the 296 modules they need, 4,070 of 4,070
 (`docs/case-studies/navier-stokes.md`).
 
 ### Added
@@ -163,6 +163,12 @@ rewritten proofs in the 233 modules checked of the 296 they need
 
 ### Fixed
 
+- Rewrites, found by Lean on the last modules checked: a theorem proved by the fields
+  after `where` is one structure block (`exact { field := … }`), no longer `exact
+  field := …`; `α →. β` (a partial function) is one type, not a function arrow; the body
+  of a sum or product may start with a sign (`∑ i, -f i`); a name starting with `fun`
+  (`fundamentalCell`) is no longer parenthesised as a `fun` binder, which made `simp`
+  and `norm_num` reject it as a lemma.
 - `build-lib`: a failed build no longer drops the up-to-date record of the modules after
   the failing one (they were all compiled again on the next run).
 - Rewritten claims: a name a proof step obtained or a pattern bound is Lean text of
