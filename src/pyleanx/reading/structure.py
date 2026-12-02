@@ -922,14 +922,20 @@ def restructure(decl: Declaration | str, index: SourceIndex, *, name: str = "",
     if _plainer == 1:
         notes.append("the statements inside the proof are kept as Lean text (as PyLeanX "
                      "expressions they did not build)")
-    if _UNSUPPORTED.search(masked_body) or _plainer >= 2:
+    if _UNSUPPORTED.search(masked_body) or _plainer >= 2 or decl.fields:
         found = _UNSUPPORTED.search(masked_body)
-        notes.append(f"the proof uses `{found.group(1)}`: kept as one Lean block" if found
+        notes.append("the proof gives the fields after `where`: kept as one Lean block"
+                     if decl.fields and not found
+                     else f"the proof uses `{found.group(1)}`: kept as one Lean block" if found
                      else "the structured proof did not build: kept as one Lean block")
         steps_ = [StructuredStep("1", "other", "", strip_comments(decl.body.strip()),
                                  "The proof, as written in Lean.", decl.body_line)]
         body = strip_comments(decl.body.strip())
-        if body.startswith("by"):
+        if decl.fields:
+            # `where` and its fields are the structure `{ field := value ... }`
+            tac = "exact {\n" + textwrap.indent(textwrap.dedent(
+                strip_comments(decl.body).strip("\n")), "    ").rstrip() + " }"
+        elif body.startswith("by"):
             # the block's first line may follow `by`; the others share an indentation
             first, _, more = body[2:].partition("\n")
             tac = textwrap.dedent(more).strip("\n")

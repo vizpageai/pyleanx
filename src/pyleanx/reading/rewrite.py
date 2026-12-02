@@ -171,7 +171,7 @@ def _statement(text: str, conv: _Bound) -> Any:
 
 #: what follows `→` in Mathlib's bundled-map notations (`E →L[ℝ] F`, `→ₗ[R]`, `→+`, `→*`,
 #: `→ᵇ`, `→₀`, `→ₘ[μ]`, …), which are types of their own, not function arrows
-_NOTATION_ARROW = re.compile(r"[ₗₐₘₛᵤ+*ᵇ₀ᵃᵈ⋆∞]|[Lo]\[|o\s")
+_NOTATION_ARROW = re.compile(r"[.ₗₐₘₛᵤ+*ᵇ₀ᵃᵈ⋆∞]|[Lo]\[|o\s")
 
 
 def _top_arrows(typ: str) -> list[str]:

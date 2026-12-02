@@ -921,3 +921,49 @@ theorem t (n k : ℕ) (h : k ∣ n) (hn : n ∣ 6) : k ∣ 6 := by
     s = restructure(idx["t"], idx).script
     assert "pl.simp_all(pl.lean_term('Nat.dvd_refl'))" in s
     assert "pl.grind(pl.lean_term('Nat.dvd_trans'))" in s and "raw_tactic" not in s
+
+
+def test_theorem_proved_by_fields_after_where() -> None:
+    src = """
+structure P (n : Nat) : Prop where
+  a : 0 ≤ n
+  b : n = n
+
+theorem t (n : Nat) : P n where
+  a := Nat.zero_le n
+  b := by
+    rfl
+"""
+    idx = SourceIndex.from_text(src, "G")
+    assert idx["t"].fields and not idx["P"].is_theorem
+    r = restructure(idx["t"], idx)
+    assert any("where" in n for n in r.notes)
+    lean = r.theorem.to_lean()
+    assert "exact {" in lean and "a := Nat.zero_le n" in lean and "rfl }" in lean
+
+
+def test_partial_function_arrow_is_one_type() -> None:
+    src = """
+theorem t {α β : Type*} {f : α →. β} (h : Partrec f) : Partrec f := by
+  exact h
+"""
+    idx = SourceIndex.from_text(src, "G")
+    lean = restructure(idx["t"], idx).theorem.to_lean()
+    assert "f : α →. β" in lean
+
+
+def test_name_starting_with_fun_and_sign_after_binder() -> None:
+    # a definition whose name starts with "fun" is a name, not a `fun` binder
+    assert str(pl.norm_num(pl.lean_term("fundamentalCell"))) == "norm_num [fundamentalCell]"
+    assert "(fun x => x)" in str(pl.exact(pl.lean_term("fun x => x")))
+    # the body of a sum may start with a sign
+    src = """
+theorem t (w : Fin 3 → ℝ) : (0 : ℝ) = 0 := by
+  have he : -(w 0) = ∑ i : Fin 3, ∑ j : Fin 3, -(w i * w j) := by
+    simp
+  rfl
+"""
+    idx = SourceIndex.from_text(src, "G")
+    lean = restructure(idx["t"], idx).theorem.to_lean()
+    assert "Fin 3,)" not in lean
+    assert "∑ i : Fin 3, ∑ j : Fin 3, -(w i * w j)" in " ".join(lean.split())

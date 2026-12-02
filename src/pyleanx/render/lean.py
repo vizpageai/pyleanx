@@ -177,7 +177,8 @@ class _ExprRenderer:
         if isinstance(e, LeanTerm):
             t = e.text
             bracketed = t[:1] in "(⟨[{" and t[-1:] in ")⟩]}"
-            binder = t.startswith(("∀", "∃", "fun", "∫", "∑"))
+            binder = t.startswith(("∀", "∃", "∫", "∑")) or (
+                t.startswith("fun") and not (t[3:4].isalnum() or t[3:4] in "_.'"))
             simple = (" " not in t or bracketed) and not binder
             return (t if simple else f"({t})"), MAX
         if isinstance(e, TypeTerm):

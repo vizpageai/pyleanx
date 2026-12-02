@@ -160,6 +160,7 @@ class Declaration:
     local_instances: tuple[str, ...] = ()   # `attribute [local instance] name` in scope
     included: tuple[str, ...] = ()   # section variables made arguments by `include`
     omitted: tuple[str, ...] = ()    # section variables / instances left out by `omit`
+    fields: bool = False      # the body is the fields written after `where`
 
     @property
     def short(self) -> str:
@@ -434,9 +435,10 @@ def _declaration(dm: re.Match[str], ns: str, module: str, path: str, line: int, 
         nxt = top_level(rest[k:], re.compile(r":="))
         k = -1 if nxt < 0 else k + nxt
     header, body = (rest, "") if k < 0 else (rest[:k], rest[k:])
+    fields = body.startswith("where")
     if body.startswith(":="):
         body = body[2:]
-    elif body.startswith("where"):
+    elif fields:
         body = body[5:]
     colon = top_level(header, re.compile(r":(?!=)"))
     binders, statement = (header, "") if colon < 0 else (header[:colon], header[colon + 1:])
@@ -458,7 +460,7 @@ def _declaration(dm: re.Match[str], ns: str, module: str, path: str, line: int, 
     body_line = line + header.count("\n") + (0 if k < 0 else 0)
     return Declaration(full, kind, ns, module, path, line, end, binders.strip(),
                        statement.strip(), body.strip("\n"), doc, attributes, private, opens,
-                       body_line)
+                       body_line, fields=fields)
 
 
 def _close_lets(text: str) -> str:

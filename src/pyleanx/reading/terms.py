@@ -174,8 +174,9 @@ class _Parser:
             if depth == 0 and nxt is not None and nxt.text in ("|", "‖") and \
                     getattr(self, "_bars", 0) > 0 and self.i > start:
                 break                           # ... or to the bar that closes |…| / ‖…‖
-            if depth == 0 and seen_comma and nxt is not None and nxt.text in stops:
-                break
+            stop = depth == 0 and seen_comma and nxt is not None and nxt.text in stops
+            if stop and self.toks[self.i - 1].text != ",":
+                break                        # (a sign right after the comma is the body's)
             seen_comma = seen_comma or (depth == 0 and nxt is not None and nxt.text == ",")
             t = self.take()
             depth += t.text in "([{⟨"
