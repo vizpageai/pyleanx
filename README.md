@@ -325,7 +325,7 @@ restate("OAI.AlternatingNS.alternating", idx, unfold=True) # its statement, writ
 * **Proofs rewritten in PyLeanX**, at every depth: on OpenAI's formalization of universal
   computation in forced Navier–Stokes flows (9,728 theorems), 92% of the proof steps
   become PyLeanX constructs, and Lean has verified the rewrites of all five of its
-  declared main theorems and of every theorem in the 296 modules they need
+  declared main theorems and of every theorem in the 233 modules checked so far of the 296 they need
   ([case study](docs/case-studies/navier-stokes.md)).
 
 See [Reading a Lean proof](docs/tutorials/reading.md) and

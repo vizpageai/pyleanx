@@ -318,9 +318,32 @@ explained; to investigate on an idle machine before claiming batch speedups).
   rewrites of the first three modules verified.
   This needed `--extend` and fixes to import narrowing (modules without their own
   `import Mathlib`; fields of terms that are not hypotheses) and to recorded hashes.
-- Known limits: `cover` chooses by size, not importance; `have h := term`, `refine`,
-  `calc`, `change`, pattern matches stay Lean text; one Vlasov–Maxwell statement (a
-  binder with a default value) is not rewritten; no paper links for this development.
+- **All five declared theorems (2026-12-02)**: `OAI.VelocityDetection.main_result` (152
+  more modules; library `oai` 296 modules, one of them compiled with all of Mathlib after
+  narrowing failed for it). `python examples/navier_stokes_explorer.py --oai … --verify`:
+  ten Lean verdicts, the rewritten proof and the PyLeanX statement of each of the five,
+  all **verified**, axioms `propext`, `Classical.choice`, `Quot.sound`.
+- **Every rewrite of the built modules (2026-12-01/02)**: `pyleanx.reading.audit`
+  (`verify_modules`, `pyleanx blueprint … --verify-all`). On the 296 modules: **3,083 of
+  3,083** rewritten proofs verified in the 233 modules checked (44 theorems private to
+  their file skipped); 55 modules with about 1,000 theorems not reached (each check loads
+  all of Mathlib, 10 to 30 minutes on the test machine, which also slept during the run).
+  The first pass verified 105 of 164; every rejection since was a defect of the rewriting
+  and is fixed (changelog, *Fixed*): binder kinds and order, namespaces, local instances,
+  `include`/`omit`, `open A (x)`, statements holding `let`/`match`, citations of
+  `lemma.proj`, combinators, terms with tactic blocks.
+- **Rewriter**: about forty tactics as constructs, pattern matches, claims with arguments,
+  proofs inside proofs to every depth. Navier–Stokes: 42,714 of 46,682 steps (91.5%), all
+  9,729 theorems; Vlasov–Maxwell: 31,715 of 34,610 (91.6%), all 3,436 theorems. Every
+  rewrite builds as a PyLeanX theorem.
+- CI: the two failing integration tests of the last pushed commit are fixed locally
+  (certificate replay needed the certificate tactics' imports; the blueprint tutorial's
+  examples need a checkout). Not yet confirmed by a CI run: nothing was pushed.
+- Known limits: `cover` chooses by size, not importance; `calc`, `convert`, terms that hold
+  a tactic block and some tactics stay Lean text (8.5% of steps); 710 of the 1,006 files
+  are not built; no paper links for this development. Unit tests cover the import
+  finder's parts, but the full-Mathlib fallback of `build-lib` and the stamp fix have no
+  unit test (they need a compiler).
 
 ### Proofs rewritten in PyLeanX; the proof graph explorer (2026-11-21, third part)
 - Core: `reading.structure.restructure` (a proof's top-level steps as PyLeanX constructs

@@ -9,6 +9,11 @@ see [docs/stability.md](docs/stability.md)).
 
 Explaining whole Lean developments, and connecting them to their paper and to PyLeanX.
 
+Checked on OpenAI's forced Navier–Stokes development: Lean verified the PyLeanX rewrite and
+the PyLeanX statement of all five of its declared main theorems, and 3,083 of 3,083
+rewritten proofs in the 233 modules checked of the 296 they need
+(`docs/case-studies/navier-stokes.md`).
+
 ### Added
 
 - `pl.Theorem(…, implicit=[i, j])`: variables written `{i j : T}`; rewrites and
