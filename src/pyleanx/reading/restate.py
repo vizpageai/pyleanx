@@ -144,7 +144,8 @@ def section_variables(decl: Declaration) -> list[tuple[str, str, str]]:
     def mentions(text: str, name: str) -> bool:
         return re.search(rf"(?<![\w.']){re.escape(name)}(?![\w'₀-₉])", text) is not None
 
-    text = f"{decl.binders} {decl.statement}"
+    # `include h`: an argument although the statement does not mention it
+    text = f"{decl.binders} {decl.statement} " + " ".join(decl.included)
     keep = [False] * len(groups)
     changed = True
     while changed:
@@ -161,8 +162,13 @@ def section_variables(decl: Declaration) -> list[tuple[str, str, str]]:
     for k, (_, typ, bracket) in enumerate(groups):
         if bracket == "[":
             used = {n for n in every if mentions(typ, n)}
-            keep[k] = bool(used) and used <= kept
-    return [g for k, g in enumerate(groups) if keep[k]]
+            keep[k] = bool(used) and used <= kept and typ not in decl.omitted
+    out = []
+    for k, (names, typ, bracket) in enumerate(groups):
+        left = " ".join(n for n in names.split() if n not in decl.omitted)
+        if keep[k] and (left or bracket == "["):
+            out.append((left, typ, bracket))
+    return out
 
 
 def namespaces(decl: Declaration, enclosing: bool = True) -> list[str]:

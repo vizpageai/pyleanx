@@ -158,6 +158,8 @@ class Declaration:
     variables: str = ""       # the section `variable` binders in scope
     scoped: tuple[str, ...] = ()   # namespaces opened with `open scoped` (notation only)
     local_instances: tuple[str, ...] = ()   # `attribute [local instance] name` in scope
+    included: tuple[str, ...] = ()   # section variables made arguments by `include`
+    omitted: tuple[str, ...] = ()    # section variables / instances left out by `omit`
 
     @property
     def short(self) -> str:
@@ -257,6 +259,9 @@ def parse_source(text: str, module: str = "", path: str = "") -> SourceFile:
     variables: list[list[str]] = [[]]           # `variable` binders, per scope
     local_inst: list[list[str]] = [[]]          # `attribute [local instance] x`, per scope
     next_inst: list[str] = []                   # `attribute [local instance] x in`
+    included: list[list[str]] = [[]]            # `include h`, per scope
+    next_incl: list[str] = []                   # `include h in`
+    next_omit: list[str] = []                   # `omit [Inst] h in`
     pending: list[str] = []                     # `open … in`
     for idx, k in enumerate(merged):
         end = (merged[idx + 1] if idx + 1 < len(merged) else len(lines)) - 1
@@ -270,12 +275,26 @@ def parse_source(text: str, module: str = "", path: str = "") -> SourceFile:
                 opens.append([])
                 variables.append([])
                 local_inst.append([])
+                included.append([])
             continue
         if m := re.match(r"(?:noncomputable\s+)?section(?:\s+(\S+))?\s*$", head):
             stack.append(("sec", m.group(1) or ""))
             opens.append([])
             variables.append([])
             local_inst.append([])
+            included.append([])
+            continue
+        if m := re.match(r"(include|omit)\s+([^\n]+?)\s*$", head):
+            # `include h` makes a section variable an argument of what follows although
+            # its statement does not mention it; `omit` leaves one out; `… in`: the next
+            # declaration only
+            items = re.findall(r"\[[^\]]*\]|[^\s\[\]]+", m.group(2))
+            scoped_to_next = bool(items) and items[-1] == "in"
+            items = [" ".join(i.strip("[]").split()) for i in items if i != "in"]
+            if m.group(1) == "include":
+                (next_incl if scoped_to_next else included[-1]).extend(items)
+            elif scoped_to_next:
+                next_omit.extend(items)
             continue
         if m := re.match(r"attribute\s*\[local instance\]\s+([^\n]+?)\s*$", head):
             given = m.group(1).split()
@@ -293,6 +312,7 @@ def parse_source(text: str, module: str = "", path: str = "") -> SourceFile:
                     opens.pop()
                     variables.pop()
                     local_inst.pop()
+                    included.pop()
             continue
         if m := re.match(r"open\s+(scoped\s+)?(.*)", head, re.S):
             # `open scoped X` activates X's notation and instances, not its names
@@ -361,6 +381,12 @@ def parse_source(text: str, module: str = "", path: str = "") -> SourceFile:
             decl = dataclasses.replace(decl, local_instances=tuple(dict.fromkeys(
                 [*(n for scope in local_inst for n in scope), *next_inst])))
         next_inst = []
+        if any(included) or next_incl or next_omit:
+            decl = dataclasses.replace(
+                decl, included=tuple(dict.fromkeys(
+                    [*(n for scope in included for n in scope), *next_incl])),
+                omitted=tuple(next_omit))
+        next_incl, next_omit = [], []
         in_scope = " ".join(v for scope in variables for v in scope)
         if in_scope:
             decl = dataclasses.replace(decl, variables=in_scope)

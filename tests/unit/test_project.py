@@ -872,3 +872,31 @@ theorem listed (p : ℝ) (f : ℝ → ℝ) (h : ∀ x, f (x - p) = f x) : f (0 -
     r = restructure(idx["listed"], idx)
     want = "simp_rw [show ∀ x : ℝ, f (x - p) = f x by intro x; exact h x]"
     assert want in r.theorem.to_lean()
+
+
+def test_include_and_omit_decide_the_section_arguments() -> None:
+    src = """
+namespace I
+section
+variable {b : ℕ} [NeZero b] [DecidableEq ℕ] (hb : 0 < b) (hc : 1 < b)
+include hb in
+theorem uses_hb (x : Fin b) : x = x := by
+  have h := hb
+  rfl
+omit [DecidableEq ℕ] in
+theorem plain (x : Fin b) : x = x := rfl
+include hc
+theorem after (x : Fin b) : x = x := rfl
+end
+end I
+"""
+    idx = SourceIndex.from_text(src, "I")
+    assert idx["I.uses_hb"].included == ("hb",) and idx["I.plain"].included == ()
+    # `include hb in`: an argument of the next theorem only, though its statement has no hb
+    lean = restructure(idx["I.uses_hb"], idx).theorem.to_lean()
+    assert "(hb : 0 < b) (x : Fin b) :" in lean and "hc" not in lean
+    assert "hb" not in restructure(idx["I.plain"], idx).theorem.to_lean()
+    # `omit [DecidableEq ℕ] in`: that instance is not an argument
+    assert idx["I.plain"].omitted == ("DecidableEq ℕ",)
+    # `include hc` holds to the end of the section
+    assert "(hc : 1 < b)" in restructure(idx["I.after"], idx).theorem.to_lean()

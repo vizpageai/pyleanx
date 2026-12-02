@@ -314,6 +314,7 @@ bp.to_html("explorer.html")                         # outline, proof graph, ever
 r = restructure(idx["OAI.AlternatingNS.alternating"], idx) # its proof rewritten in PyLeanX
 print(r.script)                                     # pl.obtain(…), pl.cases_with(…), …
 r.verify()                                          # Lean checks the rewrite (library built)
+# pyleanx blueprint … --verify-all                  # … and every rewrite of the built modules
 restate("OAI.AlternatingNS.alternating", idx, unfold=True) # its statement, written out
 ```
 
@@ -323,8 +324,9 @@ restate("OAI.AlternatingNS.alternating", idx, unfold=True) # its statement, writ
   theorems rest on, the parts each one carries alone, an explorer page of the proof graph.
 * **Proofs rewritten in PyLeanX**, at every depth: on OpenAI's formalization of universal
   computation in forced Navier–Stokes flows (9,728 theorems), 92% of the proof steps
-  become PyLeanX constructs, and Lean has verified the rewrites of four of its five
-  declared main theorems ([case study](docs/case-studies/navier-stokes.md)).
+  become PyLeanX constructs, and Lean has verified the rewrites of all five of its
+  declared main theorems and of every theorem in the 296 modules they need
+  ([case study](docs/case-studies/navier-stokes.md)).
 
 See [Reading a Lean proof](docs/tutorials/reading.md) and
 [Explaining a Lean development](docs/tutorials/blueprint.md).
