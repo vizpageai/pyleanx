@@ -305,7 +305,10 @@ class _Decoder:
                   "aesop": Aesop, "exact?": LibrarySearch}
         if kw in simple and len(d) == 1:
             return simple[kw]()
-        with_lemmas = {"linarith": Linarith, "nlinarith": Nlinarith, "norm_num": NormNum}
+        from .proofs import Grind, SimpAll
+
+        with_lemmas = {"linarith": Linarith, "nlinarith": Nlinarith, "norm_num": NormNum,
+                       "grind": Grind, "simp_all": SimpAll}
         if kw in with_lemmas:
             return with_lemmas[kw](lemmas=tuple(self.term(t) for t in d[1]))
         if kw == "simp":

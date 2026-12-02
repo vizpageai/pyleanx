@@ -59,6 +59,7 @@ CASES: dict[str, tuple[list[str], int]] = {
     "cz_intervals": (RUN, 0),  # the intervals of {Mf > α}
     "pythagoras_similar": (RUN, 0),  # Pythagoras from similar triangles
     "euclid_book1": (RUN, 0),  # Euclid I: angles, exterior angle, midsegment
+    "prime_factor": (RUN, 0),  # a home-made IsPrime; every n > 1 has a prime factor
 }
 
 # Examples deliberately not run here, with the reason (each must be run by hand).

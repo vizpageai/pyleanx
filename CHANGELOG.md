@@ -36,6 +36,9 @@ rewritten proofs in the 233 modules checked of the 296 they need
 - `pyleanx blueprint … --restate NAME` (the statement written out, with the definitions
   it is written in) and `--verify` (Lean checks `--restructure` / `--restate`; exit 1 if
   rejected).
+- `pl.grind(*lemmas)` and `pl.simp_all(*lemmas)`; `examples/prime_factor.py` (a home-made
+  `IsPrime`, and every n > 1 has a prime factor, the theorem citing itself for a smaller
+  number; verified by Lean).
 - `pl.then_all(t, s)` (`t <;> s`), `pl.fin_cases`, `pl.split_ifs`, `pl.classical`;
   `pl.cases_with(…, using="Finset.induction_on", generalizing="m")`; `rcases h with ⟨a, b⟩`
   and `a | b` are `pl.cases`; `a; b` on one line is `pl.steps`. Navier–Stokes: 41,889 of

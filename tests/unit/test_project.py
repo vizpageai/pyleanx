@@ -900,3 +900,24 @@ end I
     assert idx["I.plain"].omitted == ("DecidableEq ℕ",)
     # `include hc` holds to the end of the section
     assert "(hc : 1 < b)" in restructure(idx["I.after"], idx).theorem.to_lean()
+
+
+def test_grind_and_simp_all() -> None:
+    from pyleanx.serialize import theorem_from_canonical
+
+    assert str(pl.grind()) == "grind"
+    assert str(pl.grind("Nat.dvd_trans", pl.hyp("h"))) == "grind [Nat.dvd_trans, h]"
+    assert str(pl.simp_all("IsPrime")) == "simp_all [IsPrime]"
+    a = pl.var("a", pl.Real)
+    thm = pl.Theorem("t", [a], conclusion=pl.Le(a, a),
+                     proof=pl.proof(pl.simp_all("h"), pl.grind("le_refl")))
+    assert theorem_from_canonical(thm.canonical()).to_lean() == thm.to_lean()
+    src = """
+theorem t (n k : ℕ) (h : k ∣ n) (hn : n ∣ 6) : k ∣ 6 := by
+  simp_all [Nat.dvd_refl]
+  grind [Nat.dvd_trans]
+"""
+    idx = SourceIndex.from_text(src, "G")
+    s = restructure(idx["t"], idx).script
+    assert "pl.simp_all(pl.lean_term('Nat.dvd_refl'))" in s
+    assert "pl.grind(pl.lean_term('Nat.dvd_trans'))" in s and "raw_tactic" not in s

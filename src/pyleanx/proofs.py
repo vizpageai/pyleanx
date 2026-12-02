@@ -285,6 +285,21 @@ class Nlinarith(_WithLemmas):
 
 
 @dataclass(frozen=True)
+class Grind(_WithLemmas):
+    """``grind [lemmas]``: Lean's general-purpose automation (congruence closure, case
+    splits, linear arithmetic), given extra lemmas to use."""
+
+    keyword: str = "grind"
+
+
+@dataclass(frozen=True)
+class SimpAll(_WithLemmas):
+    """``simp_all [lemmas]``: simplify the goal and every hypothesis with each other."""
+
+    keyword: str = "simp_all"
+
+
+@dataclass(frozen=True)
 class NormNum(_WithLemmas):
     keyword: str = "norm_num"
     IMPORTS = ("Mathlib.Tactic.NormNum",)
@@ -494,6 +509,18 @@ def linarith(*lemmas: TermLike) -> Linarith:
     facts.
     """
     return Linarith(lemmas=_terms(lemmas), origin=caller_origin())
+
+
+def grind(*lemmas: TermLike) -> Grind:
+    """``grind [lemmas]``: close the goal by Lean's ``grind`` automation, with the given
+    lemmas as extra facts (``pl.grind("Nat.dvd_trans")``)."""
+    return Grind(lemmas=_terms(lemmas), origin=caller_origin())
+
+
+def simp_all(*lemmas: TermLike) -> SimpAll:
+    """``simp_all [lemmas]``: simplify the goal and all hypotheses, using each other; a
+    definition among the lemmas is unfolded (``pl.simp_all("IsPrime")``)."""
+    return SimpAll(lemmas=_terms(lemmas), origin=caller_origin())
 
 
 def nlinarith(*lemmas: TermLike) -> Nlinarith:

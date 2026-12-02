@@ -122,6 +122,7 @@ from .proofs import (  # noqa: E402
     fix,
     fun_prop,
     funext,
+    grind,
     have,
     hyp,
     induction,
@@ -150,6 +151,7 @@ from .proofs import (  # noqa: E402
     show,
     similarly,
     simp,
+    simp_all,
     simp_rw,
     simpa,
     split_ifs,
@@ -225,6 +227,7 @@ __all__ = [
     # theorems & proofs
     "Theorem", "Hypothesis", "theorem", "latex", "ring", "omega", "positivity", "rfl", "decide",
     "constructor", "assumption", "linarith", "nlinarith", "norm_num", "simp", "intro", "exact",
+    "grind", "simp_all",
     "apply", "rw", "rewrite", "rev", "use", "steps", "branches", "raw_tactic", "ref", "hyp",
     # verification
     "verify_all", "check_all", "explain_failure", "fact", "search_facts", "derivation",

@@ -782,7 +782,7 @@ def verify_rewrites(rewrites: list[Restructured], project: object = None, **kw: 
 _BARE = ("ring", "omega", "positivity", "rfl", "decide", "constructor", "assumption")
 _TRANSPARENT = re.compile(
     r"(?P<t>ring|omega|positivity|rfl|decide|constructor|assumption|linarith|nlinarith|"
-    r"norm_num|simp|rw|unfold)(?P<only> only)?(?: \[(?P<items>.*)\])?"
+    r"norm_num|simp_all|simp|grind|rw|unfold)(?P<only> only)?(?: \[(?P<items>.*)\])?"
     r"(?P<names>(?: [^\W\d][\w'.₀-₉]*)+)??(?: at(?P<at>(?: [^\W\d][\w'₀-₉]*)+))?")
 
 
