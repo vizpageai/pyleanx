@@ -119,7 +119,7 @@ For every d : Datum with `Admissible d` (hd): there is s : Solution such that
 `0 ≤ d.f₀ z`, … and for every x, `divergence d.B₀ x = 0`.
 
 1. From `hd.population_increment H` (using [population_increment]), obtain M, A, P₀, …
-2. Provide `⟨M, A, P₀, hM, hA, ?_⟩`; 1 part (?_) remain to be shown.
+2. Provide `⟨M, A, P₀, hM, hA, ?_⟩`; 1 part (?_) remains to be shown.
 …
 ```
 

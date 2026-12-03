@@ -79,6 +79,19 @@ def _group(s: str, i: int) -> tuple[str, int]:
     return (s[i], i + 1) if i < len(s) else ("", i)
 
 
+_KEPT = 0xE100
+_TEX_ESCAPES = (("\\textbackslash{}", "\\"), ("\\^{}", "^"), ("\\~{}", "~"), ("\\_", "_"),
+                ("\\#", "#"), ("\\%", "%"), ("\\&", "&"), ("\\$", "$"), ("\\{", "{"),
+                ("\\}", "}"))
+
+
+def _untex(s: str) -> str:
+    """The Lean text that :mod:`pyleanx.render.latex` escaped for ``\\texttt``."""
+    for tex, ch in _TEX_ESCAPES:
+        s = s.replace(tex, ch)
+    return s
+
+
 def _atomic(t: str) -> bool:
     return bool(re.fullmatch(r"[\w′|∠]+|\(.*\)|\|.*\|", t)) and " " not in t.strip("()|")
 
@@ -86,6 +99,7 @@ def _atomic(t: str) -> bool:
 def latex_text(s: str) -> str:
     """Unicode text for the LaTeX PyLeanX produces (display only)."""
     out: list[str] = []
+    kept: list[str] = []  # Lean text: one private-use character each until the end
     i = 0
     while i < len(s):
         c = s[i]
@@ -107,9 +121,13 @@ def latex_text(s: str) -> str:
                 arg, i = _group(s, i)
                 a = latex_text(arg)
                 out.append(f"√{a}" if re.fullmatch(r"\w|\d+|\(.*\)", a) else f"√({a})")
+            elif cmd == "texttt":  # Lean text (pl.lean_term): shown as written
+                arg, i = _group(s, i)
+                out.append(chr(_KEPT + len(kept)))
+                kept.append(_untex(arg))
             elif cmd in ("text", "operatorname", "mathrm", "mathbf", "mathcal"):
                 arg, i = _group(s, i)
-                out.append(arg)
+                out.append(latex_text(arg) if "\\" in arg and cmd != "text" else arg)
             elif cmd == "mathbb":
                 arg, i = _group(s, i)
                 out.append(_BB.get(arg, arg))
@@ -160,6 +178,8 @@ def latex_text(s: str) -> str:
     text = re.sub(r"\) ([A-Za-z])(?![A-Za-z])", r")\1", text)  # (1 + k) x → (1 + k)x
     text = text.replace(") (", ")(")  # (2k + 1) (k + 1) → (2k + 1)(k + 1)
     text = re.sub(r"(?<![A-Za-z])([A-Za-z]) ([A-Za-z])(?![A-Za-z])", r"\1\2", text)
+    for k, lean in enumerate(kept):
+        text = text.replace(chr(_KEPT + k), lean)
     return text
 
 
@@ -201,6 +221,10 @@ class ProseStep:
 def _sentence(s: ProseStep, md: bool) -> str:
     body = s.latex if md else s.text
     reason = s.reason
+    if s.kind == "words":  # a Lean tactic in words: already a sentence
+        if not reason:
+            return body
+        return f"{body} — *{reason}*" if md else f"{body}  ({reason})"
     if s.kind == "conclude":
         tail = f" ({reason})" if reason else ""
         return f"{body}{tail}."
@@ -250,6 +274,7 @@ class Prose:
     steps: list[ProseStep] = field(default_factory=list)
     avoid: tuple[str, ...] = ()
     status: str = ""  # "" when no verification result was supplied
+    statement_md: str = ""  # markdown of the statement when it is laid out as a list
 
     def __str__(self) -> str:
         out = [f"Theorem ({self.name}). {self.statement}", "Proof."]
@@ -263,8 +288,13 @@ class Prose:
         return _hide_casts(self._markdown())
 
     def _markdown(self) -> str:
-        out = [f"**Theorem** (`{self.name}`). ${self.statement_latex}$", "", "*Proof.*", ""]
-        out.extend(_lines(self.steps, "", 0, True, True))
+        stated = self.statement_md or f"${self.statement_latex}$"
+        out = [f"**Theorem** (`{self.name}`). {stated}", "", "*Proof.*", ""]
+        lines = _lines(self.steps, "", 0, True, True)
+        for k, nxt in enumerate(lines[1:]):
+            if nxt.startswith(" ") and nxt.strip():  # a sub-step: on its own line
+                lines[k] += "  "
+        out.extend(lines)
         if self.avoid:
             out.append("\nWithout using: " + ", ".join(f"`{a}`" for a in self.avoid) + ".")
         status: list[str] = []
@@ -291,7 +321,37 @@ def _hide_casts(text: str) -> str:
 
 
 def _m(e: Expr) -> str:
+    from .terms import LeanTerm
+
+    if isinstance(e, LeanTerm) and "`" not in e.text:  # Lean text: code, which wraps
+        return f"`{plain(e)}`"
     return f"${e.to_latex()}$"
+
+
+def _md_words(words: str) -> str:
+    """Words with `code` spans, safe as markdown: ``_ * $`` outside the spans escaped."""
+    parts = words.split("`")
+    for k in range(0, len(parts), 2):
+        parts[k] = re.sub(r"([_*$\[\]<])", r"\\\1", parts[k])
+    return "`".join(parts)
+
+
+def _conjuncts(text: str) -> list[str]:
+    """``A ∧ B ∧ C`` split at the conjunctions outside brackets and binders."""
+    depth, parts, start = 0, [], 0
+    for i, ch in enumerate(text):
+        depth += (ch in "(⟨[{") - (ch in ")⟩]}")
+        if depth:
+            continue
+        if ch in "→↔∨":  # a weaker connective: not a conjunction
+            return [text.strip()]
+        if ch in "∀∃λ∑∏∫" or text.startswith("fun ", i):
+            break  # a binder takes the rest
+        if ch == "∧":
+            parts.append(text[start:i].strip())
+            start = i + 1
+    parts.append(text[start:].strip())
+    return parts
 
 
 def _let_texts(t: Let) -> tuple[str, str]:
@@ -379,6 +439,14 @@ class _Reader:
         out: list[ProseStep] = []
         n = start
         for s in _steps(t):
+            if not isinstance(s, _WRITTEN):  # a Lean tactic: in words
+                for st in self.lean(s):
+                    n += 1
+                    if st.name:
+                        self.labels[st.name] = f"{self.prefix}{n}"
+                    out.append(st)
+                target = None
+                continue
             if not isinstance(s, Conclude):
                 n += 1
             here = f"{self.prefix}{n}"
@@ -390,6 +458,28 @@ class _Reader:
             out.append(step)
         self.prefix = saved
         return out
+
+    def lean(self, s: Tactic) -> list[ProseStep]:
+        """A Lean tactic as sentences (:func:`pyleanx.reading.sketch.tactic_steps`); the
+        tactic text itself when it cannot be read."""
+        text = str(s)
+        try:
+            from .reading.sketch import tactic_steps
+
+            out = [self._worded(k) for k in tactic_steps(text)]
+        except Exception:  # noqa: BLE001 - the prose must never fail
+            out = []
+        return out or [ProseStep("lean", text.replace("\n", "; "), "")]
+
+    def _worded(self, k: Any) -> ProseStep:
+        words = k.words or f"`{k.text}`"
+        used = set(re.findall(r"[^\W\d][\w'₀-₉]*", k.text))
+        cited = [f"{n} is step {num}" for n, num in self.labels.items()
+                 if n in used and not k.children]
+        st = ProseStep("words", words, _md_words(words), ", ".join(cited), k.label)
+        if k.children:
+            st.blocks.append(("", "", [self._worded(c) for c in k.children]))
+        return st
 
     def step(self, s: Tactic, target: Expr | None) -> tuple[ProseStep, Expr | None]:
         if isinstance(s, Let):
@@ -403,6 +493,13 @@ class _Reader:
                 st.reason = s.note
                 st.blocks.append(("Proof.", "*Proof.*",
                                   self.block(s.proof, s.prop, f"{self.here}.")))
+            elif s.proof is not None and not st.reason:  # proved by Lean tactics
+                how = self.block(s.proof, s.prop, f"{self.here}.")
+                if len(how) == 1 and how[0].kind == "words" and not how[0].blocks:
+                    one = how[0].text.rstrip(".")
+                    st.reason = one[:1].lower() + one[1:]
+                elif how and all(h.kind == "words" for h in how):
+                    st.blocks.append(("Proof.", "*Proof.*", how))
             return st, target
         if isinstance(s, Conclude):
             reason = self.reason(s.facts, s.note)
@@ -581,12 +678,48 @@ def _statement(thm: Theorem) -> str:
     return stmt[0].upper() + stmt[1:] + "."
 
 
+def _named_statement(thm: Theorem) -> tuple[str, str]:
+    """The statement with one named hypothesis per line (text, markdown)."""
+    from .render.lean import theorem_type_params
+    from .terms import LeanTerm
+
+    lead, lead_md = [], []
+    for p in theorem_type_params(thm):
+        what = p.label or ("type with " + ", ".join(p.classes) if p.classes else "type")
+        lead.append(f"every {what} {p.lean}")
+        lead_md.append(f"every {what} `{p.lean}`")
+    if thm.variables:
+        vt, vtex = _var_list(thm.variables)
+        lead.append("all " + vt)
+        lead_md.append("all " + vtex)
+    c = thm.conclusion
+    parts = _conjuncts(plain(c)) if isinstance(c, LeanTerm) else [plain(c)]
+    if len(parts) > 2:
+        concl = "all of:" + "".join(f"\n    • {p}" for p in parts)
+        concl_md = "all of:\n\n" + "\n".join(f"- `{p}`" for p in parts)
+    else:
+        concl, concl_md = plain(c) + ".", _m(c) + "."
+    text = f"For {' and '.join(lead)}" if lead else ""
+    md = f"For {' and '.join(lead_md)}" if lead_md else ""
+    if thm.assumptions:
+        text += (", assume" if lead else "Assume") + "".join(
+            f"\n    {h.name}: {plain(h.prop)}" for h in thm.assumptions) + "\n  Then "
+        md += (", assume" if lead else "Assume") + "\n\n" + "\n".join(
+            f"- `{h.name}`: {_m(h.prop)}" for h in thm.assumptions) + "\n\nThen "
+    elif lead:
+        text, md = text + ": ", md + ": "
+    return text + concl, md + concl_md
+
+
 def prose(thm: Theorem, result: VerificationResult | None = None) -> Prose:
     """The theorem's proof as readable steps; pass ``thm.verify()``'s result to include
     Lean's verdict. Only ``verified`` results are reported as checked."""
     hyps = {h.name: plain(h.prop) for h in thm.assumptions}
     out = Prose(thm.name, _statement(thm), thm.to_latex(),
                 avoid=tuple(getattr(thm, "avoid", ())))
+    if any(not isinstance(s, _WRITTEN) for s in _steps(thm.proof)):
+        # Lean tactics cite the hypotheses by name: the statement lists them with names
+        out.statement, out.statement_md = _named_statement(thm)
     out.steps = _Reader(hyps).block(thm.proof, thm.conclusion)
     if result is not None:
         if result.verified:

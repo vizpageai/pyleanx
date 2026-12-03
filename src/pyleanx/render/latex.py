@@ -185,11 +185,11 @@ class _Latex:
             from ..reading.notation import math
 
             text = math(e.text)
-            for ch, rep in (("\\", r"\textbackslash{}"), ("_", r"\_"), ("#", r"\#"),
-                            ("%", r"\%"), ("&", r"\&"), ("$", r"\$"), ("{", r"\{"),
-                            ("}", r"\}"), ("^", r"\^{}"), ("~", r"\~{}")):
-                text = text.replace(ch, rep)
-            return rf"\text{{{text}}}", MAX
+            escapes = {"\\": r"\textbackslash{}", "_": r"\_", "#": r"\#", "%": r"\%",
+                       "&": r"\&", "$": r"\$", "{": r"\{", "}": r"\}", "^": r"\^{}",
+                       "~": r"\~{}"}
+            text = "".join(escapes.get(ch, ch) for ch in text)
+            return rf"\texttt{{{text}}}", MAX
         if isinstance(e, TypeTerm):
             return latex_sort(e.type), MAX
         if isinstance(e, Apply):

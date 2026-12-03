@@ -369,6 +369,16 @@ explained; to investigate on an idle machine before claiming batch speedups).
 - Known limits: rewrites keep each step's own proof as Lean text (deeper levels are not
   rewritten); 32 statements are not expressible yet (structure-update syntax, instances on
   terms); rewrites of theorems outside the vendored modules (the main theorem and its two
+- **The proof explained (2026-12-03)**: `examples/navier_stokes_paper.ipynb` follows
+  `OAI.AlternatingNS.alternating` idea by idea. Each of its 11 rewritten proofs is a cell
+  that runs, then `theorem.verify(PROJECT)` and `theorem.prose(verified_proof)`: all 11
+  **verified** one by one (the whole notebook executed with `nbclient`, 0 errors; Lean
+  `v4.34.1`; axioms `propext`, `Classical.choice`, `Quot.sound`). `thm.prose` now
+  writes Lean tactic steps as sentences and shows Lean text unaltered (it printed
+  `U 0 x` as `U 0x`). Unit tests: 548 pass. Limits: the sentences are produced by fixed
+  rules from each tactic's text and are not checked; a step PyLeanX has no rule for is
+  shown as its Lean text; the notebook's explanations were not checked against the
+  preprints.
   halves) are not checked here (206 modules needed).
 
 ### Explaining whole developments (2026-11-21, second part)

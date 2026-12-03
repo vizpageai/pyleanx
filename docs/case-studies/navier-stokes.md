@@ -28,8 +28,11 @@ follows the proof of `OAI.AlternatingNS.alternating` idea by idea (the force as 
 a configuration as a real number, records at separated scales on alternating coordinates,
 one machine step as a shear, the explicit trajectory, the detector, energy uniqueness,
 decay), each with its definitions, its key lemma in words and that lemma's proof rewritten
-in PyLeanX; Lean checks the rewrites it shows. Its prose is a reading of the source, not
-something Lean checked.
+in PyLeanX. Each rewritten proof is a cell that defines `theorem`; the next cell runs
+`verified_proof = theorem.verify(PROJECT)` and `theorem.prose(verified_proof)`, which
+prints the proof as numbered sentences with Lean's verdict (11 proofs, all verified, axioms
+`propext`, `Classical.choice`, `Quot.sound`). The explanations between the cells are a
+reading of the source, not something Lean checked.
 
 ## Survey
 

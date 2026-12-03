@@ -249,6 +249,20 @@ def sketch(decl: Declaration, index: SourceIndex | None = None) -> list[SketchSt
     return steps
 
 
+def tactic_steps(text: str) -> list[SketchStep]:
+    """Lean tactic text (one tactic or several lines of them) as steps in words.
+
+    No source index is used, so no name is resolved to a declaration. This is what
+    :func:`pyleanx.prose` shows for the steps of a proof that are Lean tactics."""
+    from typing import cast
+
+    masked, _ = mask(text)
+    steps = _block(["", *masked.split("\n")], ["", *text.split("\n")], 0,
+                   cast("Declaration", None), None, arms=True)
+    _number(steps, "")
+    return steps
+
+
 def _number(steps: list[SketchStep], prefix: str) -> None:
     for k, s in enumerate(steps, 1):
         s.number = f"{prefix}{k}"
@@ -256,9 +270,10 @@ def _number(steps: list[SketchStep], prefix: str) -> None:
 
 
 def _block(lines: list[str], o_lines: list[str], first_line: int, decl: Declaration,
-           index: SourceIndex | None) -> list[SketchStep]:
+           index: SourceIndex | None, arms: bool = False) -> list[SketchStep]:
     """Steps of a tactic block given as lines (masked + original), the first possibly on
-    the line of ``by``."""
+    the line of ``by``. With ``arms``, an alternative ``| pattern => …`` is a case with
+    its own steps (otherwise one step, which :mod:`.structure` reads itself)."""
     items: list[tuple[int, int, list[str], list[str]]] = []   # (line, indent, masked, orig)
     base: int | None = None
     for k, (ln, ol) in enumerate(zip(lines, o_lines, strict=False)):
@@ -277,12 +292,13 @@ def _block(lines: list[str], o_lines: list[str], first_line: int, decl: Declarat
             items[-1][3].append(ol)
     out: list[SketchStep] = []
     for line, ind, masked, orig in items:
-        out.extend(_steps_of(masked, orig, line, decl, index, ind))
+        out.extend(_steps_of(masked, orig, line, decl, index, ind, arms))
     return out
 
 
 def _steps_of(masked: list[str], orig: list[str], line: int, decl: Declaration,
-              index: SourceIndex | None, ind: int = 0) -> list[SketchStep]:
+              index: SourceIndex | None, ind: int = 0, arms: bool = False
+              ) -> list[SketchStep]:
     first = masked[0]
     source = "\n".join([orig[0], *(ln[ind:] if not ln[:ind].strip() else ln.lstrip()
                                    for ln in orig[1:])]).rstrip()
@@ -293,9 +309,21 @@ def _steps_of(masked: list[str], orig: list[str], line: int, decl: Declaration,
         after = first[1:]
         col = " " * (ind + 1 + len(after) - len(after.lstrip()))
         steps = _block(["", col + after.strip(), *masked[1:]],
-                       ["", col + orig[0][1:].strip(), *orig[1:]], line - 1, decl, index)
+                       ["", col + orig[0][1:].strip(), *orig[1:]], line - 1, decl, index,
+                       arms)
         return [SketchStep("cases", "·", _short(orig[0]), "Case:", line, children=steps,
                            source=source)]
+    arm = re.match(r"\|\s*(.+?)\s*=>", first) if arms else None
+    if arm:
+        # one alternative of `cases … with` / `induction … with` / `match`: its own block
+        rest_ind = [len(ln) - len(ln.lstrip()) for ln in masked[1:] if ln.strip()]
+        col = " " * (min(rest_ind) if rest_ind else ind + 2)
+        after, o_after = first[arm.end():].strip(), orig[0][arm.end():].strip()
+        steps = _block(["", col + after if after else "", *masked[1:]],
+                       ["", col + o_after if after else "", *orig[1:]], line - 1, decl, index,
+                       arms)
+        return [SketchStep("cases", "|", _short(orig[0]), f"Case {arm.group(1)}:", line,
+                           children=steps, source=source)]
     text = "\n".join(masked)
     otext = "\n".join(orig)
     # a nested proof after `:= by` / `by` at the end of the first line
@@ -303,7 +331,7 @@ def _steps_of(masked: list[str], orig: list[str], line: int, decl: Declaration,
     m = re.search(r"(?::=\s*by|\bby)\s*$", first)
     head_text = otext
     if m and len(masked) > 1:
-        nested = _block(["", *masked[1:]], ["", *orig[1:]], line, decl, index)
+        nested = _block(["", *masked[1:]], ["", *orig[1:]], line, decl, index, arms)
         head_text = orig[0]
     out = _classify(text, head_text, line, decl, index, nested)
     out.source = source
@@ -386,7 +414,16 @@ def _classify(text: str, head_text: str, line: int, decl: Declaration,
             rhs = t.split(":=", 1)[1].strip() if ":=" in t else ""
             return step("claim", f"Let {name} be `{_short(math(rhs), 160)}`{cite_txt}.", name)
         return step("claim", f"We have {name}: {lead}{prop_words(claim)}{how}.", name, claim)
-    if tactic in ("let", "set", "letI", "generalize"):
+    if tactic == "generalize":
+        return step("define", f"Give a name to an expression: `{_short(math(rest), 160)}`.")
+    if tactic == "change":
+        goal, _, at = rest.partition(" at ")
+        return step("rewrite", f"Restate {at.strip() or 'the goal'} as "
+                               f"`{_short(math(goal), 160)}` (the same by definition).")
+    if tactic in ("ext", "funext", "ext1"):
+        return step("reduce", "It suffices to prove the equality at each argument or "
+                              f"component{f' ({_names_of(rest)})' if rest else ''}.")
+    if tactic in ("let", "set", "letI"):
         m = re.match(r"([^\W\d][\w'₀-₉]*)", rest)
         name = m.group(1) if m else ""
         defn = rest.split(":=", 1)[1].strip() if ":=" in rest else rest
@@ -398,8 +435,9 @@ def _classify(text: str, head_text: str, line: int, decl: Declaration,
             return step("take", f"Take `{_short(math(rest), 160)}`{cite_txt}.")
         holes = rest.count("?_")
         return step("take", f"Provide `{_short(math(rest), 160)}`{cite_txt}"
-                            + (f"; {holes} part{'s' if holes > 1 else ''} (?_) remain to be "
-                               f"shown." if holes else "."))
+                            + (f"; {holes} part{'s' if holes > 1 else ''} (?_) "
+                               f"remain{'' if holes > 1 else 's'} to be shown."
+                               if holes else "."))
     if tactic in ("exact", "exacts"):
         return step("conclude", f"This follows from `{_short(math(rest), 160)}`{cite_txt}.")
     if tactic in ("apply", "apply_rules"):
@@ -414,11 +452,11 @@ def _classify(text: str, head_text: str, line: int, decl: Declaration,
         return step("cases", f"Distinguish whether {prop_words(rest.split(':', 1)[-1])}.")
     if tactic in ("cases", "induction", "match", "interval_cases", "fin_cases", "split_ifs"):
         word = "induction on" if tactic == "induction" else "cases on"
-        return step("cases", f"By {word} `{_short(rest, 80)}`.")
+        return step("cases", f"By {word} `{_short(rest.removesuffix(' with'), 80)}`.")
     if tactic == "calc":
         return step("compute", f"Compute: {_calc_words(text)}{cite_txt}.")
     if tactic in ("rw", "rwa", "rewrite", "simp_rw", "nth_rw", "nth_rewrite", "erw"):
-        return step("rewrite", f"Rewrite with {_short(rest, 160)}{cite_txt}.")
+        return step("rewrite", f"Rewrite with `{_short(rest, 160)}`{cite_txt}.")
     if tactic in ("filter_upwards",):
         return step("reduce", f"It suffices to check the property at each point "
                               f"(eventually / almost everywhere), using "
@@ -428,7 +466,7 @@ def _classify(text: str, head_text: str, line: int, decl: Declaration,
     if tactic in ("specialize",):
         return step("claim", f"Specialise `{_short(rest, 120)}`.")
     if tactic in ("unfold", "dsimp", "delta", "change", "simp only"):
-        return step("rewrite", f"Unfold {_short(rest, 120)}.")
+        return step("rewrite", f"Unfold `{_short(rest, 120)}`.")
     if tactic in ("classical", "skip", "norm_num1"):
         return step("other", "(Use classical logic.)" if tactic == "classical" else "")
     if tactic in ("gcongr",):

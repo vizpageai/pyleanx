@@ -18,8 +18,16 @@ of every theorem of the 296 modules they need, 4,070 of 4,070
 
 - `examples/navier_stokes_paper.ipynb`: the forced Navier–Stokes proof explained for a
   mathematician: the ideas of `OAI.AlternatingNS.alternating` one per section, each with
-  its Lean definitions, its key lemma in words and the lemma's proof rewritten in PyLeanX;
-  the other four main theorems in brief; a last cell has Lean check the rewrites shown.
+  its Lean definitions, its key lemma in words and the lemma's proof rewritten in PyLeanX
+  as a cell that runs, followed by `theorem.verify(PROJECT)` and
+  `theorem.prose(verified_proof)` (11 rewritten proofs, each verified by Lean); the other
+  four main theorems in brief.
+- `thm.prose(result)` for proofs whose steps are Lean tactics (a proof rewritten from
+  Lean): each tactic is a sentence ("From `…`, obtain a, ha.", "Rewrite with `[ha]`.",
+  cases with their own sub-steps) instead of `[Lean] …`; a step that uses an earlier
+  claim says which step it is; the statement lists the hypotheses with their names, one
+  per line, and a long conjunction as a list. `pyleanx.reading.sketch.tactic_steps(text)`
+  gives these sentences for any Lean tactic text.
 - `pl.Theorem(…, implicit=[i, j])`: variables written `{i j : T}`; rewrites and
   restatements keep the braces of the source (what `wlog … generalizing i j`, or a lemma
   applied later, gives depends on them). `pl.claim(…, proof=pl.exact(t), term=True)`:
@@ -167,6 +175,12 @@ of every theorem of the 296 modules they need, 4,070 of 4,070
 
 ### Fixed
 
+- `thm.prose()` no longer alters Lean text (`pl.lean_term`, `pl.lean_prop`): `U 0 x` was
+  printed `U 0x`, `b ^ n` as `b \^{} n`, `List ℕ` as `List\ \mathbb{N}`. Such text is
+  typeset `\texttt{…}` (was `\text{…}`), and as code in Markdown. In Jupyter the
+  sub-steps of a step (2.1, 2.2) are each on their own line (they ran together).
+- Steps in words: `change` reads "Restate the goal as …" (was "Unfold …"), `generalize`
+  no longer reads "Define …", `ext` is a sentence, "1 part remains" (was "remain").
 - Statements in words: `∀ᵐ x ∂μ, P` reads "for almost every x (μ), P" (was "for every ᵐ,
   x, ∂…"); `Set.Icc a b` reads `[a, b]` (was `Set.[a, b]`).
 - Rewrites, found by Lean on the last modules checked: a theorem proved by the fields
