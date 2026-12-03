@@ -66,3 +66,24 @@ def test_tactic_steps_reads_the_alternatives_of_cases() -> None:
     assert steps[2].children[0].words.startswith("Restate the goal as `a = _`")
     assert steps[2].children[1].words == "Rewrite with `[bar]`."
     assert len(steps[2].children) == 3
+
+
+def test_hidden_cast_does_not_swallow_an_earlier_parenthesis():
+    rho = pl.var("ρ", pl.Fn(pl.Nat, pl.Real))
+    j = pl.symbol("j", pl.Nat)
+    stated = pl.Eq(rho(0), pl.cast(j, pl.Real) / 10)
+    thm = pl.Theorem("cast_after_call", [rho, j], assumptions={"h": stated},
+                     conclusion=stated, proof=pl.exact("h"))
+    assert r"\rho\left(0\right) = \frac{j}{10}" in thm.prose()._repr_markdown_()
+
+
+def test_field_simp_brings_its_import_and_negative_exponents_are_parenthesized():
+    from pyleanx.realvar import rpow
+
+    q, h = pl.symbols("q h", pl.Real)
+    thm = pl.Theorem("neg_exponent", [q, h], assumptions={"hq": q > 0},
+                     conclusion=pl.Eq(rpow(q, -h) * rpow(q, h), 1),
+                     proof=pl.field_simp())
+    lean = thm.to_lean()
+    assert "import Mathlib.Tactic.FieldSimp" in lean
+    assert "q ^ (-h)" in lean

@@ -379,6 +379,28 @@ explained; to investigate on an idle machine before claiming batch speedups).
   rules from each tactic's text and are not checked; a step PyLeanX has no rule for is
   shown as its Lean text; the notebook's explanations were not checked against the
   preprints.
+- **The blow-up paper read (2026-12-03)**: `examples/navier_stokes_blowup.ipynb` reads
+  OpenAI's *Finite time blowup for Navier–Stokes* (165 pages; not the result of the Lean
+  development, and not formalized). Theorem 1.1 stated in PyLeanX and printed with
+  `pl.latex`; Lean **verified** that the statement is well formed (nothing more) and
+  **verified** eight short facts of the proof, 9 of 9 with the statement check (Lean
+  `v4.34.1`, axioms `propext`, `Classical.choice`, `Quot.sound`). SymPy recomputes the
+  main formulas; six plots use a stand-in profile with `h = 0.1`. Executed with
+  `nbclient`, 0 errors. Three defects found and fixed on the way: `pl.field_simp()` had
+  no import, `q ^ -h` was not parenthesized, `thm.prose()` garbled a cast after a
+  function call. Unit tests: 550 pass. Limits: the theorem itself, the existence of the
+  profiles and all the estimates are unchecked; the formal statement is my rendering of
+  the paper's; SymPy and Matplotlib are not dependencies of the package.
+- **The proof explained (2026-12-03)**: `examples/navier_stokes_paper.ipynb` follows
+  `OAI.AlternatingNS.alternating` idea by idea. Each of its 11 rewritten proofs is a cell
+  that runs, then `theorem.verify(PROJECT)` and `theorem.prose(verified_proof)`: all 11
+  **verified** one by one (the whole notebook executed with `nbclient`, 0 errors; Lean
+  `v4.34.1`; axioms `propext`, `Classical.choice`, `Quot.sound`). `thm.prose` now
+  writes Lean tactic steps as sentences and shows Lean text unaltered (it printed
+  `U 0 x` as `U 0x`). Unit tests: 548 pass. Limits: the sentences are produced by fixed
+  rules from each tactic's text and are not checked; a step PyLeanX has no rule for is
+  shown as its Lean text; the notebook's explanations were not checked against the
+  preprints.
   halves) are not checked here (206 modules needed).
 
 ### Explaining whole developments (2026-11-21, second part)

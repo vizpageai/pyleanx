@@ -945,6 +945,14 @@ class Named(Tactic):
     keyword: str = ""
     names: tuple[str, ...] = ()
 
+    #: Mathlib tactics that are not available without their own module.
+    KEYWORD_IMPORTS: ClassVar[dict[str, tuple[str, ...]]] = {
+        "field_simp": ("Mathlib.Tactic.FieldSimp",),
+    }
+
+    def imports(self) -> tuple[str, ...]:
+        return self.KEYWORD_IMPORTS.get(self.keyword, ())
+
     def canonical(self) -> Any:
         return ["named", self.keyword, list(self.names)]
 

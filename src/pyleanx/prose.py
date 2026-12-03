@@ -312,7 +312,9 @@ class Prose:
         return self.to_markdown()
 
 
-_CAST = re.compile(r"\\left\(((?:(?! : \\mathbb).)+?) : \\mathbb\{[RQZNC]\}\\right\)")
+# the cast's own parentheses: nothing between them opens or closes another pair
+_CAST = re.compile(r"\\left\(((?:(?! : \\mathbb|\\left\(|\\right\)).)+?) : "
+                   r"\\mathbb\{[RQZNC]\}\\right\)")
 
 
 def _hide_casts(text: str) -> str:

@@ -16,6 +16,16 @@ of every theorem of the 296 modules they need, 4,070 of 4,070
 
 ### Added
 
+- `examples/navier_stokes_blowup.ipynb`: a reading of OpenAI's paper *Finite time blowup
+  for Navier–Stokes* (a different result from the Lean development above, and not
+  formalized). Theorem 1.1 is stated in PyLeanX with the `OAI` library's operators and
+  printed clause by clause with `pl.latex`; Lean checks that the statement is well formed,
+  not that it is true. Eight short facts the proof uses are PyLeanX theorems verified by
+  Lean (similarity coordinates, energy and Reynolds exponents, the stress cone
+  coordinates, the two wave amplitudes and their positivity, the residual exponents). The
+  main calculations are redone with SymPy (Lemma 4.1, incompressibility, the heat
+  exterior, the increment identity, the pulse rates, the viscosity rescaling), and the
+  mechanism is plotted with a stand-in profile. Needs SymPy, NumPy, SciPy and Matplotlib.
 - `examples/navier_stokes_paper.ipynb`: the forced Navier–Stokes proof explained for a
   mathematician: the ideas of `OAI.AlternatingNS.alternating` one per section, each with
   its Lean definitions, its key lemma in words and the lemma's proof rewritten in PyLeanX
@@ -175,6 +185,11 @@ of every theorem of the 296 modules they need, 4,070 of 4,070
 
 ### Fixed
 
+- `pl.field_simp()` imports `Mathlib.Tactic.FieldSimp` (Lean answered "unknown tactic"
+  unless another step happened to import it).
+- A negative exponent is parenthesized, `q ^ (-h)`: Lean does not parse `q ^ -h`.
+- `thm.prose()` hid a cast `(j : ℝ)` together with an earlier parenthesis of the same
+  formula: `ρ(0) = (j : ℝ)/10` was printed `ρ0) = (j/10`.
 - `thm.prose()` no longer alters Lean text (`pl.lean_term`, `pl.lean_prop`): `U 0 x` was
   printed `U 0x`, `b ^ n` as `b \^{} n`, `List ℕ` as `List\ \mathbb{N}`. Such text is
   typeset `\texttt{…}` (was `\text{…}`), and as code in Markdown. In Jupyter the

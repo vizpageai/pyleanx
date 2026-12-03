@@ -131,6 +131,8 @@ class _ExprRenderer:
             lt = self.sub(e.lhs, lmin, ascribe)
             if e.op == "pow":
                 rt = self.sub(e.rhs, rmin, _needs_ascription(e.rhs.sort, e.rhs))
+                if isinstance(e.rhs, Neg) and not rt.startswith("("):
+                    rt = f"({rt})"  # Lean does not parse `x ^ -y`
             else:
                 rt = self.sub(e.rhs, rmin, ascribe)
             return f"{lt} {sym} {rt}", prec

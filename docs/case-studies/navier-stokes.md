@@ -34,6 +34,12 @@ prints the proof as numbered sentences with Lean's verdict (11 proofs, all verif
 `propext`, `Classical.choice`, `Quot.sound`). The explanations between the cells are a
 reading of the source, not something Lean checked.
 
+A different result should not be confused with this one: OpenAI's paper *Finite time blowup
+for Navier–Stokes* is not part of this Lean development. `examples/navier_stokes_blowup.ipynb`
+reads that paper: its theorem stated in PyLeanX (Lean checks the statement is well formed,
+not that it holds), its main calculations redone with SymPy, eight short facts verified by
+Lean, and the mechanism plotted.
+
 ## Survey
 
 | | |
