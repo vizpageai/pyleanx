@@ -61,7 +61,7 @@ def math(text: str) -> str:
     # coercions: ↑n, ↑(a + b)
     s = re.sub(r"↑(?=[\w(])", "", s)
     # intervals with simple endpoints: Icc a b -> [a, b], Ioc a b -> (a, b]
-    s = re.sub(rf"\bI([co])([co]) ({_ATOM}) ({_ATOM})", _interval, s)
+    s = re.sub(rf"(?:\bSet\.)?\bI([co])([co]) ({_ATOM}) ({_ATOM})", _interval, s)
     # a power of a function value: Lean's `sin x ^ 2` is (sin x)², written sin² x for the
     # named functions and (f x)² otherwise
     s = re.sub(r"(?<![\w.'])([A-Za-z][\w.']*) ([\w'₀-₉]+) \^ (\d)\b(?![.\d])", _fun_power, s)

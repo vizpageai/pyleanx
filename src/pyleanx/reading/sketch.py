@@ -92,6 +92,14 @@ def prop_words(s: str) -> str:
     s = _strip_parens(" ".join(s.split()))
     if not s:
         return ""
+    if s.startswith("∀ᵐ"):
+        # ∀ᵐ x ∂μ, P : "for almost every x (μ), P"
+        k = top_level(s, re.compile(r","))
+        if k >= 0:
+            var, _, measure = s[2:k].partition("∂")
+            where = f" ({math(_strip_parens(measure.strip()))})" if measure.strip() else ""
+            return f"for almost every {_binder_text(var.strip())}{where}, " \
+                   f"{prop_words(s[k + 1:])}"
     for q, word in (("∃!", "there is exactly one"), ("∀", "for every"), ("∃", "there is")):
         if s.startswith(q):
             k = top_level(s, re.compile(r","))

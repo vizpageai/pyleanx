@@ -16,6 +16,10 @@ of every theorem of the 296 modules they need, 4,070 of 4,070
 
 ### Added
 
+- `examples/navier_stokes_paper.ipynb`: the forced Navier–Stokes proof explained for a
+  mathematician: the ideas of `OAI.AlternatingNS.alternating` one per section, each with
+  its Lean definitions, its key lemma in words and the lemma's proof rewritten in PyLeanX;
+  the other four main theorems in brief; a last cell has Lean check the rewrites shown.
 - `pl.Theorem(…, implicit=[i, j])`: variables written `{i j : T}`; rewrites and
   restatements keep the braces of the source (what `wlog … generalizing i j`, or a lemma
   applied later, gives depends on them). `pl.claim(…, proof=pl.exact(t), term=True)`:
@@ -163,6 +167,8 @@ of every theorem of the 296 modules they need, 4,070 of 4,070
 
 ### Fixed
 
+- Statements in words: `∀ᵐ x ∂μ, P` reads "for almost every x (μ), P" (was "for every ᵐ,
+  x, ∂…"); `Set.Icc a b` reads `[a, b]` (was `Set.[a, b]`).
 - Rewrites, found by Lean on the last modules checked: a theorem proved by the fields
   after `where` is one structure block (`exact { field := … }`), no longer `exact
   field := …`; `α →. β` (a partial function) is one type, not a function arrow; the body

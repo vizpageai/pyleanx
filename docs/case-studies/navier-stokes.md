@@ -23,6 +23,14 @@ $ git clone --filter=blob:none --sparse https://github.com/openai/math
 $ python examples/navier_stokes_explorer.py --oai math/lean --html ns.html
 ```
 
+For the mathematics rather than the tooling, read `examples/navier_stokes_paper.ipynb`: it
+follows the proof of `OAI.AlternatingNS.alternating` idea by idea (the force as a residual,
+a configuration as a real number, records at separated scales on alternating coordinates,
+one machine step as a shear, the explicit trajectory, the detector, energy uniqueness,
+decay), each with its definitions, its key lemma in words and that lemma's proof rewritten
+in PyLeanX; Lean checks the rewrites it shows. Its prose is a reading of the source, not
+something Lean checked.
+
 ## Survey
 
 | | |

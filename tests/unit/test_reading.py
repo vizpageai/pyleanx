@@ -264,3 +264,15 @@ Unrelated cutoff statement about angles.
     assert found[0].block.label == "l:gr" and "volterra" in found[0].shared
     assert found[0].block.where == "Energy: lemma (l:gr)"
     assert all(c.block.label != "l:o" for c in found)
+
+
+def test_almost_everywhere_and_qualified_intervals_in_words() -> None:
+    from pyleanx.reading.notation import math
+    from pyleanx.reading.sketch import prop_words
+
+    assert math("t ∈ Set.Icc 0 T") == "t ∈ [0, T]"
+    assert math("t ∈ Set.Ico (k : ℝ) (k + 1)") == "t ∈ [(k : ℝ), (k + 1))"
+    words = prop_words("∀ᵐ x ∂(volume : Measure Space), g x = v x - U x")
+    assert words.startswith("for almost every x (volume : Measure Space), ")
+    assert "ᵐ" not in words and "∂" not in words
+    assert prop_words("∀ᵐ x, f x = 0").startswith("for almost every x, ")
