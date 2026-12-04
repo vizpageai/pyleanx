@@ -37,7 +37,13 @@ of every theorem of the 296 modules they need, 4,070 of 4,070
   coordinates, the two wave amplitudes and their positivity, the residual exponents). The
   main calculations are redone with SymPy (Lemma 4.1, incompressibility, the heat
   exterior, the increment identity, the pulse rates, the viscosity rescaling), and the
-  mechanism is plotted with a stand-in profile. Needs SymPy, NumPy, SciPy and Matplotlib.
+  mechanism is plotted with a stand-in profile. Section 7.3 follows the construction of
+  the singular profile (the paper's Theorem 4.6) piece by piece: the explicit pieces and
+  their shears, the reference integrals (4.34), the loop of admissible shears (4.37), the
+  radial oscillation (4.38) and the repair of the five moments are recomputed with SymPy
+  and NumPy, and three inequalities of the argument are verified by Lean (12 of 12 Lean
+  checks in the notebook). The implicit pieces of the profile are not checked. Needs
+  SymPy, NumPy, SciPy and Matplotlib.
 - `examples/navier_stokes_paper.ipynb`: the forced Navier–Stokes proof explained for a
   mathematician: the ideas of `OAI.AlternatingNS.alternating` one per section, each with
   its Lean definitions, its key lemma in words and the lemma's proof rewritten in PyLeanX

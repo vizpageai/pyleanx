@@ -45,8 +45,9 @@ theorem: it has its own moving-box construction from elementary formulas.
 A different result should not be confused with this one: OpenAI's paper *Finite time blowup
 for Navier–Stokes* is not part of this Lean development. `examples/navier_stokes_blowup.ipynb`
 reads that paper: its theorem stated in PyLeanX (Lean checks the statement is well formed,
-not that it holds), its main calculations redone with SymPy, eight short facts verified by
-Lean, and the mechanism plotted.
+not that it holds), its main calculations redone with SymPy, eleven short facts verified by
+Lean, the mechanism plotted, and the construction of the singular profile (Theorem 4.6)
+followed piece by piece.
 
 ## Survey
 

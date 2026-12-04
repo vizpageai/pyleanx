@@ -357,6 +357,17 @@ explained; to investigate on an idle machine before claiming batch speedups).
   function call. Unit tests: 550 pass. Limits: the theorem itself, the existence of the
   profiles and all the estimates are unchecked; the formal statement is my rendering of
   the paper's; SymPy and Matplotlib are not dependencies of the package.
+- **The constructed singular profile (2026-12-04)**: section 7.3 of
+  `examples/navier_stokes_blowup.ipynb` now follows the proof of the paper's Theorem 4.6
+  (the profile `E, U, Π`): the pieces from the axis to the heat exterior, why the glued
+  profile misses the cone (`v_s = 4/5 < 2` on the reference pair), the loop of admissible
+  shears with the same mean, the oscillation with phase `N log X`, and the five-moment
+  repair. SymPy recomputes (4.34), (4.16) on the reference pair, (4.37) and the shear
+  of (4.38); NumPy shows the oscillation and the repair for one choice of data; Lean
+  **verified** three inequalities (12 of 12 in the notebook; `nbclient`, 0 errors).
+  Limits: the axis solution and its continuation (Propositions B.2, B.5), the outer
+  profile (Appendix A), the cone inequalities along the loop (Lemma C.1) and the edge
+  estimates are not checked; the profile is not computed (its scales exceed `10^49`).
 - **Readable proofs of the five main theorems (2026-12-04)**:
   `examples/navier_stokes_main_theorems.ipynb` gives each declared main theorem of the
   Navier–Stokes development (`balanced_box_routing`, `alternating`,
