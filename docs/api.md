@@ -127,7 +127,14 @@ While writing, check in a persistent Lean process (seconds after the first call;
 res = thm.check()                     # or pl.check_all([thm1, thm2], project=None, timeout=None)
 thm.sanity_check()                    # random samples, no Lean; finds false steps
 pl.explain_failure(thm, res)          # why a step was not accepted, in the proof's words
+report = thm.pin(fast=True)           # search once: record what closed each automatic step
+thm.unpin()                           # back to the full search
 ```
+
+`thm.pin(project=None, *, fast=False, timeout=None)` (and `pl.pin([thm1, …])` for several
+theorems in one run) returns a `PinReport` (`pinned`, `steps`, `skipped`, `trace_result`,
+`to_dict()`); the pins are in `thm.pins` and in `thm.canonical()`. A pinned theorem is
+checked with the recorded alternatives only; `verify()` is still what verifies it.
 
 `check` runs the same Lean source with the same audit and policy as `verify_all`; its results
 have `backend="repl"` and are not cached. At most two import environments are kept per

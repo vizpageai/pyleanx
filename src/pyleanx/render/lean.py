@@ -373,7 +373,9 @@ def _structured_lines(t: Tactic) -> list[str]:
     )
 
     if isinstance(t, (Auto, Justify)):
-        return ["first", *("  | " + alt for alt in t.alternatives())]
+        from ..justify import pinned
+
+        return pinned(t.alternatives())
     if isinstance(t, Claim):
         head = (t.name or "this") + (f" {t.binders}" if t.binders else "")
         if t.as_term and isinstance(t.proof, Exact):
@@ -796,7 +798,7 @@ def render_module(
         b.spans.append(SourceSpan(s, e, "library_fact", None, f"library fact {fact.name}"))
     r = _ExprRenderer(unicode_types)
     dep_lines: dict[str, tuple[int, int]] = {}
-    from ..justify import active_packs, collecting_macros, known_statements
+    from ..justify import active_packs, collecting_macros, known_statements, pin_scope
 
     defined: set[str] = set()  # justification macros already in the file
     for thm in emitted:
@@ -813,10 +815,13 @@ def render_module(
 
             given = derivation(thm).contexts()
             with active_packs(theorem_packs(thm)), collecting_macros() as macros, \
-                    known_statements(given):
+                    known_statements(given), \
+                    pin_scope(thm.name, getattr(thm, "pins", None)):
                 rendered = [(step, render_tactic_lines(step)) for step in thm.proof.flat()]
+            # (a macro no rendered step calls, as when its steps are pinned, is left out)
+            text = "\n".join(ln for _, lines in rendered for ln in lines)
             for name, definition in macros.items():
-                if name not in defined:
+                if name not in defined and name in text:
                     defined.add(name)
                     b.add(*definition)
                     b.add("")

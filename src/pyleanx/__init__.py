@@ -87,6 +87,7 @@ from .faithful import SameStatement, same_statement  # noqa: E402
 from .infoview import DeclView, infoview
 from .libs import add_library, build_library, list_libraries, remove_library  # noqa: E402
 from .pack import DomainPack, domain_pack
+from .pins import PinReport, pin  # noqa: E402
 from .project import LeanProject, find_project
 from .proofgraph import ProofGraph, proof_graph  # noqa: E402
 from .proofs import (  # noqa: E402
@@ -255,7 +256,7 @@ __all__ = [
     "exact_mod_cast", "field_simp",
     "claim", "conclude", "let", "prose", "Prose", "fix", "assume", "take", "choose",
     "suppose_not", "similarly", "case", "cases_on", "induction_on", "chain", "suffices",
-    "type_param", "cite",
+    "type_param", "cite", "pin", "PinReport",
     # libraries, bindings, faithfulness
     "lib", "add_library", "build_library", "list_libraries", "remove_library",
     "same_statement", "SameStatement",

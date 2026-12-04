@@ -167,6 +167,9 @@ class Theorem:
             raise SortError(f"order: {stray} are not arguments of {name}")
         self.origin = caller_origin()
         self.proof: Tactic | None = None
+        #: for steps without an explicit proof, the alternatives Lean found to work
+        #: (step tag -> indices; see :meth:`pin`). Part of the canonical form.
+        self.pins: dict[str, tuple[int, ...]] = {}
         self.validate_statement()
         if proof is not None:
             self.prove(proof)
@@ -208,6 +211,7 @@ class Theorem:
         assert resolved is not None
         check_cited_names(resolved, (h.name for h in self.assumptions), self.name)
         self.proof = with_avoid(resolved, self.avoid)
+        self.pins = {}  # they described the previous proof
         return self
 
     # ------------------------------------------------------------------ rendering
@@ -246,6 +250,8 @@ class Theorem:
             data["namespace"] = self.namespace
         if self.local_instances:
             data["local_instances"] = list(self.local_instances)
+        if self.pins:  # absent when unused (keeps older canonical forms stable)
+            data["pins"] = [[k, list(v)] for k, v in sorted(self.pins.items())]
         from .defs import theorem_definitions
 
         defs = theorem_definitions(self)
@@ -277,6 +283,26 @@ class Theorem:
         from .backend.interface import get_checker
 
         return get_checker("repl")([self], project=project, timeout=timeout)[0]
+
+    def pin(self, project: LeanProject | str | None = None, *, fast: bool = False,
+            timeout: float | None = None) -> Any:
+        """Search once: record which alternative Lean used for each automatic step.
+
+        One Lean run in which every alternative of every step without an explicit proof
+        reports itself when it succeeds. If Lean accepts the proof, the steps are
+        *pinned*: from now on the theorem is rendered, checked and fingerprinted with
+        those alternatives only, so later checks skip the search. ``fast=True`` uses the
+        persistent REPL (:meth:`check`). Returns a :class:`~pyleanx.pins.PinReport`;
+        the pinned proof is verified by :meth:`verify` as usual. Call :meth:`unpin`
+        after changing the proof.
+        """
+        from .pins import pin
+
+        return pin([self], project, fast=fast, timeout=timeout)[0]
+
+    def unpin(self) -> None:
+        """Forget the pins: every step searches among all its alternatives again."""
+        self.pins = {}
 
     def sanity_check(self, samples: int = 300, seed: int = 0) -> Any:
         """Try the statement and each step on random numbers (no Lean; proves nothing).

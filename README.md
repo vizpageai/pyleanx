@@ -81,6 +81,9 @@ print(pythagoras.prose(pythagoras.check()))   # numbered steps, ✔ Checked by L
   `pl.search_facts("…")` finds a fact by what it says.
 * **Fast feedback**: `thm.check()` keeps Lean running and re-checks in seconds;
   `thm.sanity_check()` finds a false step on random numbers before Lean runs.
+* **Search once**: `thm.pin()` records which alternative closed each automatic step, so
+  later checks do not search again (nine written proofs: 11.5 s → 2.4 s per re-check,
+  398 KB → 48 KB of Lean).
 * **Failures in the proof's words**: "Step 3, “…”: Lean could not justify it. Still to
   show: … Hint: …".
 * **What a textbook leaves implicit** (∠ABC = ∠CBA, |AB| = |BA|, distinct vertices, the order of

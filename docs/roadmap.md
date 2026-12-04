@@ -384,6 +384,21 @@ explained; to investigate on an idle machine before claiming batch speedups).
   velocity detection, one for three stacks and sheets). Two proofs were rejected at first
   (a name without its namespace and a rewrite in three stacks; a missing
   `open scoped ContDiff` in alternating) and repaired.
+- **Search once: pins (2026-12-04)**: `thm.pin()` / `pl.pin([...])` (`src/pyleanx/pins.py`).
+  A tracing Lean run in which each alternative of each searched step reports itself
+  (`trace "pyleanx-pin <tag> <i>"`); the indices are stored in `thm.pins` (canonical form)
+  and the theorem is rendered with those alternatives only, including the search repeated
+  inside `(intros; first | …)` alternatives. Real Lean, nine `examples/readable_*.py`
+  proofs: 9 of 9 pinned (51 steps), pinned proofs **verified** 9 of 9 by `verify_all`
+  with the axiom audit; Lean source 398,171 → 48,124 characters; `verify_all` warm
+  18.7 s → 15.6 s; `check_all` in the kept REPL 11.3–11.8 s → 2.4 s (0.9 s on the
+  second pinned check). The first two numbers were measured before nested pins were
+  added, the REPL numbers after. `tests/integration/test_pins_lean.py`: 1 passed
+  (26.7 s); unit tests 564 pass; ruff, mypy, strict mkdocs clean. Limits: a fresh
+  process is dominated by loading imports, which pins do not change; a step inside a
+  repeated block keeps every alternative it used; pins are keyed by the text of a
+  step's alternatives, so upgrading PyLeanX's rules invalidates them (the step then
+  searches in full again).
 - **Rewriter**: about forty tactics as constructs, pattern matches, claims with arguments,
   proofs inside proofs to every depth. Navier–Stokes: 42,714 of 46,682 steps (91.5%), all
   9,729 theorems; Vlasov–Maxwell: 31,715 of 34,610 (91.6%), all 3,436 theorems. Every

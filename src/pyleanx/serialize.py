@@ -490,6 +490,7 @@ def theorem_from_canonical(data: Mapping[str, Any], *, imports: Iterable[str] = 
                       namespace=data.get("namespace", ""), order=data.get("order", ()),
                       type_params=[dec.sort(t) for t in data.get("type_params", [])],
                       local_instances=data.get("local_instances", ()))
+        thm.pins = {str(k): tuple(int(i) for i in v) for k, v in data.get("pins", [])}
     except SerializationError:
         raise
     except (KeyError, TypeError, ValueError, IndexError) as exc:

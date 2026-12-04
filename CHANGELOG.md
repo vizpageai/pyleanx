@@ -16,6 +16,14 @@ of every theorem of the 296 modules they need, 4,070 of 4,070
 
 ### Added
 
+- `thm.pin()` and `pl.pin([...])`: search once. One Lean run records which alternative
+  closed each step that has no explicit proof; the theorem is then rendered, checked and
+  fingerprinted with those alternatives only (`thm.pins`, `thm.unpin()`, `PinReport`).
+  On the nine `examples/readable_*.py` proofs (51 searched steps) the generated Lean goes
+  from 398 KB to 48 KB and a re-check in the kept Lean process from 11.5 s to 2.4 s; a
+  check in a fresh process from 18.7 s to 15.6 s (loading the imports dominates there).
+  The pinning run is not a verification; `verify()` checks the pinned proof as usual, and
+  a pin that no longer fits makes Lean reject the step.
 - `examples/navier_stokes_main_theorems.ipynb`: a readable proof of each of the five
   declared main theorems of OpenAI's forced Navier–Stokes development, written by hand in
   PyLeanX. The steps print as numbered sentences; each is Lean text proved by citing the

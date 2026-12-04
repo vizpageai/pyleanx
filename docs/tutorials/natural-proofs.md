@@ -35,6 +35,54 @@ and save the file: each save re-runs the script, tries every step on random numb
 (below), and checks the theorems with the Lean process kept from the previous save. The
 proofs are printed as numbered steps with Lean's verdict. Stop with Ctrl-C.
 
+## Search once: `thm.pin()`
+
+A step without an explicit proof is checked by a search: Lean tries the step's
+alternatives (certificates, the cited facts in several shapes, automation) one after the
+other, at every check, until one works. Once a proof is accepted, that search has an
+answer, and there is no reason to repeat it:
+
+```py
+report = thm.pin(fast=True)      # one Lean run; fast=True uses the process kept by check()
+print(report)
+res = thm.check()                # re-checks the steps with what was found: no search
+```
+
+```text
+am_gm_two: 5 searched steps pinned; 20 failing alternatives no longer tried
+  step 1: have step1 : (Real.sqrt a - Real.sqrt b) ^ 2 ≥ 0
+      by positivity   (alternative 7 of 20)
+  step 2: have step2 : Real.sqrt a ^ 2 = a
+      by ((with_reducible apply Real.sq_sqrt); all_goals (first | pyleanx_close_adb6535000ea))   (alternative 5 of 42)
+  …
+  step 5: first
+      by linarith   (alternative 3 of 21)
+```
+
+In the pinning run every alternative reports itself when it succeeds. The alternatives
+Lean used are recorded on the theorem (`thm.pins`), and from then on the theorem is
+rendered, checked and fingerprinted with those alternatives only. Measured on the nine
+written proofs of `examples/readable_*.py` (51 searched steps):
+
+| | all alternatives | pinned |
+|---|---|---|
+| generated Lean | 398 KB | 48 KB |
+| re-check in the kept process (`pl.check_all`) | 11.5 s | 2.4 s |
+| check in a fresh process (`pl.verify_all`, imports in the file cache) | 18.7 s | 15.6 s |
+
+The fresh process spends most of its time loading the imports, which pinning does not
+change. `pl.pin([thm1, thm2, …])` pins several theorems in one run.
+
+What a pin is and is not:
+
+* The pinning run is not the verification: `thm.verify()` checks the pinned proof, with
+  the axiom audit, as for any theorem. Pins are part of the theorem's canonical form.
+* A pin cannot make Lean accept anything else. A step is recognised by the text of its
+  alternatives, so a pin does not apply to a step you changed; a pin that no longer closes
+  its step makes Lean reject the proof. `thm.unpin()` returns to the full search;
+  `thm.prove(...)` drops the pins.
+* A step with an explicit proof (`proof=pl.ring()`) is not searched and has nothing to pin.
+
 ## Catch a wrong step before Lean: `thm.sanity_check()`
 
 ```python

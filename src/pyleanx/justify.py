@@ -28,7 +28,7 @@ from __future__ import annotations
 import contextvars
 from collections.abc import Callable, Iterable, Iterator
 from contextlib import contextmanager
-from dataclasses import dataclass, replace
+from dataclasses import dataclass, field, replace
 from typing import Any
 
 SLOTS = ("step", "close", "cheap_close")
@@ -213,6 +213,118 @@ def _first(slot: str, step: Step, active: frozenset[str] | None) -> str:
         if common and items[:len(common)] == common:
             items = [_macro("close", common), *items[len(common):]]
     return "first | " + " | ".join(items)
+
+
+# --- pins: search once, then check only what was found ---------------------------------
+# A step without an explicit proof is `first | alt₁ | alt₂ | …`, and Lean tries the
+# alternatives in order at every check. In a tracing run each alternative reports itself
+# when it succeeds (`(alt; trace "pyleanx-pin <tag> <i>")`); the indices Lean reported are
+# the step's *pin* (see :mod:`pyleanx.pins`). A pinned step is rendered with those
+# alternatives only. A step is identified by the text of its alternatives and its
+# occurrence among the steps with the same text, so a pin cannot apply to a step whose
+# alternatives changed; a pin that no longer fits makes Lean reject the step (unpin and
+# check again), never accept something else.
+
+PIN_MARK = "pyleanx-pin"
+
+
+@dataclass
+class _PinState:
+    pins: dict[str, tuple[int, ...]]
+    trace: bool
+    counts: dict[str, int] = field(default_factory=dict)
+    #: tag -> the step's alternatives in full (what a pin's indices refer to)
+    seen: dict[str, list[str]] = field(default_factory=dict)
+
+
+_PINS: contextvars.ContextVar[_PinState | None] = contextvars.ContextVar(
+    "pyleanx_pins", default=None)
+#: True while a tracing run is rendered (:func:`tracing_pins`)
+_TRACE: contextvars.ContextVar[bool] = contextvars.ContextVar("pyleanx_pin_trace",
+                                                               default=False)
+#: theorem name -> {tag: alternatives} of the theorems rendered while tracing
+_TRACED: contextvars.ContextVar[dict[str, dict[str, list[str]]] | None] = \
+    contextvars.ContextVar("pyleanx_pin_traced", default=None)
+
+
+@contextmanager
+def tracing_pins() -> Iterator[dict[str, dict[str, list[str]]]]:
+    """Within the block, theorems are rendered for a tracing run (pins are ignored); the
+    dict collects, per theorem, each step's tag and alternatives."""
+    found: dict[str, dict[str, list[str]]] = {}
+    t1, t2 = _TRACE.set(True), _TRACED.set(found)
+    try:
+        yield found
+    finally:
+        _TRACE.reset(t1)
+        _TRACED.reset(t2)
+
+
+@contextmanager
+def pin_scope(theorem: str, pins: dict[str, tuple[int, ...]] | None) -> Iterator[None]:
+    """Within the block (the rendering of one theorem's steps), :func:`pinned` applies."""
+    state = _PinState(dict(pins or {}), _TRACE.get())
+    token = _PINS.set(state)
+    try:
+        yield
+    finally:
+        _PINS.reset(token)
+        traced = _TRACED.get()
+        if traced is not None:
+            traced[theorem] = state.seen
+
+
+def pinned(alts: list[str]) -> list[str]:
+    """The Lean lines of the step being rendered, given its alternatives: ``first`` over
+    all of them (no pin), over all of them each reporting itself (tracing run), or over
+    the pinned ones only (one pinned alternative is written by itself)."""
+    import hashlib
+
+    def first(items: list[str]) -> list[str]:
+        return ["first", *("  | " + a for a in items)]
+
+    state = _PINS.get()
+    if state is None or not alts:
+        return first(alts)
+    key = hashlib.sha256("\n".join(alts).encode()).hexdigest()[:10]
+    n = state.counts.get(key, 0)
+    state.counts[key] = n + 1
+    tag = f"{key}.{n}"
+    state.seen[tag] = list(alts)
+    # The later alternatives of a step repeat the search of the first ones after a
+    # preparation (`(intros; first | a | b | …)`); that inner search is pinned too, under
+    # the tag `<tag>/<index of the alternative>`.
+    k = _core_length(alts)
+    inner = "first | " + " | ".join(alts[:k]) if k else ""
+    shown = list(alts)
+    for j in range(k, len(alts) if k else 0):
+        if inner + ")" not in alts[j]:
+            continue
+        sub = f"{tag}/{j}"
+        state.seen[sub] = alts[:k]
+        if state.trace:
+            new = "first | " + " | ".join(
+                f'({a}; trace "{PIN_MARK} {sub} {i}")' for i, a in enumerate(alts[:k]))
+        else:
+            kept = [alts[i] for i in state.pins.get(sub, ()) if 0 <= i < k]
+            new = inner if not kept else kept[0] if len(kept) == 1 else \
+                "first | " + " | ".join(kept)
+        shown[j] = alts[j].replace(inner + ")", new + ")")
+    if state.trace:
+        return first([f'({a}; trace "{PIN_MARK} {tag} {i}")' for i, a in enumerate(shown)])
+    chosen = [shown[i] for i in state.pins.get(tag, ()) if 0 <= i < len(alts)]
+    if len(chosen) == 1:
+        return [chosen[0]]
+    return first(chosen or alts)
+
+
+def _core_length(alts: list[str]) -> int:
+    """How many leading alternatives a later one searches again (0: none does)."""
+    for k in range(len(alts) - 1, 1, -1):
+        inner = "first | " + " | ".join(alts[:k]) + ")"   # the whole search, not a prefix
+        if any(inner in a for a in alts[k:]):
+            return k
+    return 0
 
 
 # --- certificates: search in Python, checking in Lean ---------------------------------
