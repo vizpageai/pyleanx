@@ -1674,21 +1674,30 @@ class Take(_Justified):
 
 @dataclass(frozen=True)
 class Choose(_Justified):
-    """*Choose x with P(x)*: ``obtain ⟨x, h⟩ : ∃ x, P x := by …`` from the cited facts."""
+    """*Choose x with P(x)*: ``obtain ⟨x, h⟩ : ∃ x, P x := by …`` from the cited facts,
+    or by ``proof`` when one is given."""
 
     vars: tuple[Var, ...] = ()
     prop: Expr = None  # type: ignore[assignment]
     names: tuple[str, ...] = ()
+    proof: Tactic | None = None
 
     def statement(self) -> Expr:
         from .expr import Exists
 
         return Exists(list(self.vars), self.prop)
 
+    def justification(self) -> Tactic:
+        return self.proof if self.proof is not None else super().justification()
+
+    def sub_tactics(self) -> tuple[Tactic, ...]:
+        return (self.proof,) if self.proof is not None else ()
+
     def canonical(self) -> Any:
         return ["choose", [v.canonical() for v in self.vars], self.prop.canonical(),
                 list(self.names), [_canon_term(t) for t in self.facts], self.note,
-                list(self.unfold)]
+                list(self.unfold),
+                *([self.proof.canonical()] if self.proof is not None else [])]
 
 
 @dataclass(frozen=True)
@@ -1905,9 +1914,12 @@ def take(*witnesses: object, such_that: object = None, because: object = None,
 
 
 def choose(variables: object, such_that: object, because: object = None, *,
-           names: str | Iterable[str] = "h", note: str = "") -> Choose:
+           names: str | Iterable[str] = "h", note: str = "",
+           proof: Tactic | None = None) -> Choose:
     """*Choose x with P(x)* (by the cited facts): ``P`` may use the new variables, and
-    ``names`` names its parts (``"hp hdiv"`` splits ``A ∧ B`` into two hypotheses)."""
+    ``names`` names its parts (``"hp hdiv"`` splits ``A ∧ B`` into two hypotheses).
+    Give ``proof=`` to prove ``∃ x, P x`` by an explicit tactic instead (as for
+    :func:`claim`)."""
     from .expr import _as_prop
 
     vs = _vars(variables, "pl.choose")
@@ -1917,7 +1929,8 @@ def choose(variables: object, such_that: object, because: object = None, *,
     for n in ns:
         validate_identifier(n, "pl.choose name")
     return Choose(vars=vs, prop=_as_prop(such_that, "pl.choose"), names=tuple(ns),
-                  facts=_facts(because), note=note, origin=caller_origin())
+                  facts=_facts(because), note=note,
+                  proof=_proof_arg(proof, "pl.choose"), origin=caller_origin())
 
 
 def suppose_not(prop: object = None, *, name: str = "h", note: str = "") -> SupposeNot:

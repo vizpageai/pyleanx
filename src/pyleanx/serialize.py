@@ -268,7 +268,8 @@ class _Decoder:
             from .terms import LeanTerm
 
             # Lean text is validated again as it is read back
-            return LeanTerm(str(d[1]), self.sort(d[2]), tuple(d[3]) if len(d) > 3 else ())
+            return LeanTerm(str(d[1]), self.sort(d[2]), tuple(d[3]) if len(d) > 3 else (),
+                            str(d[4]) if len(d) > 4 else "")
         if tag == "structlit":
             return T.StructLit(tuple((n, self.expr(v)) for n, v in d[2]), self.sort(d[1]))
         raise SerializationError(f"unknown expression tag {tag!r}")
@@ -438,7 +439,8 @@ class _Decoder:
         if kw == "choose":
             vs = self.bound(d[1])
             return P.Choose(vars=tuple(vs), prop=self.expr(d[2]), names=tuple(d[3]),
-                            facts=self.facts(d[4]), note=d[5], unfold=tuple(d[6]))
+                            facts=self.facts(d[4]), note=d[5], unfold=tuple(d[6]),
+                            proof=self.opt_tactic(d[7]) if len(d) > 7 else None)
         if kw == "suppose_not":
             return P.SupposeNot(prop=self.expr(d[1]) if d[1] is not None else None,
                                 name=d[2], note=d[3])

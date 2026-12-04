@@ -360,7 +360,7 @@ See the tutorial [Writing proofs like a mathematician](tutorials/written-proofs.
 | `pl.conclude(because=[facts], note="…")` | the goal, closed by the gap filler |
 | `pl.fix(x, …, assume={"h": P})`, `pl.assume(P, name="h")` | `intro x (h : P)` |
 | `pl.take(w, …)` | `refine ⟨w, ?_⟩` |
-| `pl.choose(x, such_that=P, because=…, names="h")` | `obtain ⟨x, h⟩ : ∃ x, P := by <gap filler>` |
+| `pl.choose(x, such_that=P, because=…, names="h")` | `obtain ⟨x, h⟩ : ∃ x, P := by <gap filler>` (or `by <proof>` with `proof=`) |
 | `pl.suppose_not(P=None, name="h")` | `by_contra h_neg; have h : P := …` |
 | `pl.cases_on(pl.case(P₁, *steps, name="h"), …, because=…)` | `have : P₁ ∨ …; rcases … with h \| h` |
 | `pl.induction_on(n, base=[…], step=[…], k=k, ih="ih")` | `induction n with \| zero => … \| succ k ih => …` |
@@ -449,6 +449,7 @@ See [The core](core.md) for the design. The objects users meet:
 | `pl.Theorem(..., opens=["A", "A.B"])` | namespaces opened for this theorem (`open … in`) |
 | `pyleanx add … --narrow-imports` | vendor a library whose files `import Mathlib`, compiling each with only the Mathlib modules it uses |
 | `pl.lean_term(text, sort)`, `pl.lean_prop(text)` | a term or proposition as Lean text (validated; Lean elaborates it) |
+| `pl.lean_prop(text, words="H is continuous")` | the same, printed as that sentence by `thm.prose` and `pl.latex` (Lean reads the text, not the words) |
 | `import pyleanx.certifiers` (`pip install 'pyleanx[certify]'`) | the shipped certifiers: polynomial equalities, inequalities (Positivstellensatz by linear programming), ∃ witnesses, divisibility; `pyleanx.certifiers.disable()` / `.enable()` (an import registers them once) |
 | `pyleanx.packs.load_plugins()` | import the installed domain packages (entry point `pyleanx.packs`) |
 | `pyleanx.backend.interface.get_checker("batch" \| "repl")`, `register_checker` | the kernels `verify` and `check` use; registering one is trusting it |

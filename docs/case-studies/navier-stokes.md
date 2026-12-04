@@ -34,6 +34,14 @@ prints the proof as numbered sentences with Lean's verdict (11 proofs, all verif
 `propext`, `Classical.choice`, `Quot.sound`). The explanations between the cells are a
 reading of the source, not something Lean checked.
 
+`examples/navier_stokes_main_theorems.ipynb` gives each of the five declared main theorems
+a readable proof: a hand-written PyLeanX proof whose numbered steps are sentences, each
+backed by Lean text and proved by citing the development's lemmas by name. Lean verified
+all five (axioms `propext`, `Classical.choice`, `Quot.sound`), and each conclusion is the
+original's as text (up to spacing). Lean checks the Lean text of a step, not the sentence
+or the reason printed with it. The three-stack theorem does not use the box-routing
+theorem: it has its own moving-box construction from elementary formulas.
+
 A different result should not be confused with this one: OpenAI's paper *Finite time blowup
 for Navier–Stokes* is not part of this Lean development. `examples/navier_stokes_blowup.ipynb`
 reads that paper: its theorem stated in PyLeanX (Lean checks the statement is well formed,

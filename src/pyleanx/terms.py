@@ -68,11 +68,15 @@ class LeanTerm(Expr):
     validated like Lean type text (one line, balanced brackets, no command tokens), so it
     cannot escape its place in the generated file. Used where a statement read from Lean
     has parts PyLeanX has no vocabulary for.
+
+    ``words`` is how the text is printed (LaTeX, written proofs): the statement in the
+    reader's words. Display only; Lean checks ``text``.
     """
 
     text: str
     sort: Sort
     imports: tuple[str, ...] = ()
+    words: str = ""
 
     def __post_init__(self) -> None:
         from .types import validate_type_text
@@ -83,20 +87,28 @@ class LeanTerm(Expr):
         return ("leanterm", self.text)
 
     def canonical(self) -> Any:
-        return ["leanterm", self.text, self.sort.canonical(), list(self.imports)]
+        return ["leanterm", self.text, self.sort.canonical(), list(self.imports),
+                *([self.words] if self.words else [])]
 
 
-def lean_term(text: str, sort: Sort = UNKNOWN, imports: Iterable[str] = ()) -> LeanTerm:
-    """A term given as Lean text, of ``sort`` (``pl.lean_term("Real.log (t / θ)", pl.Real)``)."""
+def lean_term(text: str, sort: Sort = UNKNOWN, imports: Iterable[str] = (),
+              words: str = "") -> LeanTerm:
+    """A term given as Lean text, of ``sort`` (``pl.lean_term("Real.log (t / θ)", pl.Real)``).
+    ``words`` is what a printed proof shows in its place (Lean reads ``text``)."""
     imps = tuple(validate_qualified_name(i, "import module") for i in imports)
-    return LeanTerm(text, sort, imps)
+    if not isinstance(words, str) or "\n" in words:
+        raise SortError("words must be one line of text")
+    return LeanTerm(text, sort, imps, words.strip())
 
 
-def lean_prop(text: str, imports: Iterable[str] = ()) -> LeanTerm:
-    """A proposition given as Lean text (``pl.lean_prop("Continuous H")``); Lean checks it."""
+def lean_prop(text: str, imports: Iterable[str] = (), words: str = "") -> LeanTerm:
+    """A proposition given as Lean text (``pl.lean_prop("Continuous H")``); Lean checks it.
+
+    ``words="H is continuous"`` is how the proposition reads in a printed proof
+    (``theorem.prose``, ``pl.latex``); Lean checks the text, not the words."""
     from .types import Prop
 
-    return lean_term(text, Prop, imports)
+    return lean_term(text, Prop, imports, words)
 
 
 @dataclass(frozen=True, eq=False, repr=False)

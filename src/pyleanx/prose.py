@@ -187,6 +187,9 @@ def plain(e: Expr, functions: tuple[str, ...] = ()) -> str:
     """Readable one-line text for an expression (from its LaTeX display): sin² x, f′(t),
     ∠ABC, AD/AB, √(ab), ∀ t ∈ ℝ. Display only; Lean checks the expression itself."""
     del functions  # function application already prints as f(x)
+    words = getattr(e, "words", "")
+    if words:  # Lean text given with its reading
+        return str(words)
     return latex_text(e.to_latex())
 
 
@@ -325,6 +328,8 @@ def _hide_casts(text: str) -> str:
 def _m(e: Expr) -> str:
     from .terms import LeanTerm
 
+    if isinstance(e, LeanTerm) and e.words:  # Lean text with its reading: the words
+        return _md_words(e.words)
     if isinstance(e, LeanTerm) and "`" not in e.text:  # Lean text: code, which wraps
         return f"`{plain(e)}`"
     return f"${e.to_latex()}$"
@@ -364,6 +369,9 @@ def _let_texts(t: Let) -> tuple[str, str]:
         args = ", ".join(x.name for x in t.value.vars)
         return (f"Let {v}({args}) = {plain(t.value.body)}",
                 f"Let ${v}({args}) = {t.value.body.to_latex()}$")
+    words = getattr(t.value, "words", "")
+    if words:  # Lean text given with its reading: words, not a formula
+        return f"Let {v} = {words}", f"Let ${v}$ = {_md_words(words)}"
     return f"Let {v} = {plain(t.value)}", f"Let ${v} = {t.value.to_latex()}$"
 
 
@@ -507,7 +515,7 @@ class _Reader:
             reason = self.reason(s.facts, s.note)
             if target is not None and target._key() == FALSE._key():
                 text, tex = "This is a contradiction", "This is a contradiction"
-            elif target is not None:
+            elif target is not None and len(getattr(target, "words", "")) <= _RESTATED:
                 text, tex = f"Hence {plain(target)}", f"Hence {_m(target)}"
             else:
                 text, tex = "This proves the claim", "This proves the claim"
@@ -680,8 +688,13 @@ def _statement(thm: Theorem) -> str:
     return stmt[0].upper() + stmt[1:] + "."
 
 
-def _named_statement(thm: Theorem) -> tuple[str, str]:
-    """The statement with one named hypothesis per line (text, markdown)."""
+#: a goal stated in more words than this is not repeated by the closing "Hence …"
+_RESTATED = 80
+
+
+def _named_statement(thm: Theorem, names: bool = True) -> tuple[str, str]:
+    """The statement with one hypothesis per line (text, markdown), named when the proof
+    cites hypotheses by name."""
     from .render.lean import theorem_type_params
     from .terms import LeanTerm
 
@@ -705,11 +718,15 @@ def _named_statement(thm: Theorem) -> tuple[str, str]:
     md = f"For {' and '.join(lead_md)}" if lead_md else ""
     if thm.assumptions:
         text += (", assume" if lead else "Assume") + "".join(
-            f"\n    {h.name}: {plain(h.prop)}" for h in thm.assumptions) + "\n  Then "
+            f"\n    {h.name + ': ' if names else '• '}{plain(h.prop)}"
+            for h in thm.assumptions) + "\n  Then "
         md += (", assume" if lead else "Assume") + "\n\n" + "\n".join(
-            f"- `{h.name}`: {_m(h.prop)}" for h in thm.assumptions) + "\n\nThen "
+            f"- {'`' + h.name + '`: ' if names else ''}{_m(h.prop)}"
+            for h in thm.assumptions) + "\n\nThen "
     elif lead:
         text, md = text + ": ", md + ": "
+    if not text:  # no variables and no hypotheses: the conclusion starts the sentence
+        concl, concl_md = concl[:1].upper() + concl[1:], concl_md[:1].upper() + concl_md[1:]
     return text + concl, md + concl_md
 
 
@@ -722,6 +739,10 @@ def prose(thm: Theorem, result: VerificationResult | None = None) -> Prose:
     if any(not isinstance(s, _WRITTEN) for s in _steps(thm.proof)):
         # Lean tactics cite the hypotheses by name: the statement lists them with names
         out.statement, out.statement_md = _named_statement(thm)
+    elif any(getattr(p, "words", "")
+             for p in (thm.conclusion, *(h.prop for h in thm.assumptions))):
+        # sentences do not fit one formula: one hypothesis per line
+        out.statement, out.statement_md = _named_statement(thm, names=False)
     out.steps = _Reader(hyps).block(thm.proof, thm.conclusion)
     if result is not None:
         if result.verified:

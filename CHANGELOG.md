@@ -16,6 +16,18 @@ of every theorem of the 296 modules they need, 4,070 of 4,070
 
 ### Added
 
+- `examples/navier_stokes_main_theorems.ipynb`: a readable proof of each of the five
+  declared main theorems of OpenAI's forced Navier–Stokes development, written by hand in
+  PyLeanX. The steps print as numbered sentences; each is Lean text proved by citing the
+  development's lemmas by name. Lean verified all five; the conclusions are the
+  originals'. The sentences and reasons are not checked by Lean.
+- `pl.lean_prop(text, words=…)` and `pl.lean_term(text, words=…)`: Lean text that prints
+  as a sentence in `prose()` and `pl.latex`. The words are display only; Lean reads the
+  text.
+- `pl.choose(…, proof=…)`: the existence statement proved by the given proof instead of
+  the generated alternatives.
+- `prose()` lists the hypotheses and states the conclusion as a sentence when they have
+  words, and does not repeat a long conclusion at the end of the proof.
 - `examples/navier_stokes_blowup.ipynb`: a reading of OpenAI's paper *Finite time blowup
   for Navier–Stokes* (a different result from the Lean development above, and not
   formalized). Theorem 1.1 is stated in PyLeanX with the `OAI` library's operators and

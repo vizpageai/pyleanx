@@ -188,6 +188,8 @@ class _Latex:
             escapes = {"\\": r"\textbackslash{}", "_": r"\_", "#": r"\#", "%": r"\%",
                        "&": r"\&", "$": r"\$", "{": r"\{", "}": r"\}", "^": r"\^{}",
                        "~": r"\~{}"}
+            if e.words:  # the statement in the reader's words
+                return rf"\text{{{''.join(escapes.get(ch, ch) for ch in e.words)}}}", MAX
             text = "".join(escapes.get(ch, ch) for ch in text)
             return rf"\texttt{{{text}}}", MAX
         if isinstance(e, TypeTerm):

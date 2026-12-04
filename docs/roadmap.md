@@ -335,6 +335,44 @@ explained; to investigate on an idle machine before claiming batch speedups).
   and is fixed (changelog, *Fixed*): binder kinds and order, namespaces, local instances,
   `include`/`omit`, `open A (x)`, statements holding `let`/`match`, citations of
   `lemma.proj`, combinators, terms with tactic blocks.
+- **The proof explained (2026-12-03)**: `examples/navier_stokes_paper.ipynb` follows
+  `OAI.AlternatingNS.alternating` idea by idea. Each of its 11 rewritten proofs is a cell
+  that runs, then `theorem.verify(PROJECT)` and `theorem.prose(verified_proof)`: all 11
+  **verified** one by one (the whole notebook executed with `nbclient`, 0 errors; Lean
+  `v4.34.1`; axioms `propext`, `Classical.choice`, `Quot.sound`). `thm.prose` now
+  writes Lean tactic steps as sentences and shows Lean text unaltered (it printed
+  `U 0 x` as `U 0x`). Unit tests: 548 pass. Limits: the sentences are produced by fixed
+  rules from each tactic's text and are not checked; a step PyLeanX has no rule for is
+  shown as its Lean text; the notebook's explanations were not checked against the
+  preprints.
+- **The blow-up paper read (2026-12-03)**: `examples/navier_stokes_blowup.ipynb` reads
+  OpenAI's *Finite time blowup for Navier–Stokes* (165 pages; not the result of the Lean
+  development, and not formalized). Theorem 1.1 stated in PyLeanX and printed with
+  `pl.latex`; Lean **verified** that the statement is well formed (nothing more) and
+  **verified** eight short facts of the proof, 9 of 9 with the statement check (Lean
+  `v4.34.1`, axioms `propext`, `Classical.choice`, `Quot.sound`). SymPy recomputes the
+  main formulas; seven plots use a stand-in profile with `h = 0.1`. The notebook is written as a story for a PDE reader: the mechanism first (vortex, residual in an annulus, pulses fed by centrifugal instability and killed by shear tilting, the cone), then the proof step by step. Executed with
+  `nbclient`, 0 errors. Three defects found and fixed on the way: `pl.field_simp()` had
+  no import, `q ^ -h` was not parenthesized, `thm.prose()` garbled a cast after a
+  function call. Unit tests: 550 pass. Limits: the theorem itself, the existence of the
+  profiles and all the estimates are unchecked; the formal statement is my rendering of
+  the paper's; SymPy and Matplotlib are not dependencies of the package.
+- **Readable proofs of the five main theorems (2026-12-04)**:
+  `examples/navier_stokes_main_theorems.ipynb` gives each declared main theorem of the
+  Navier–Stokes development (`balanced_box_routing`, `alternating`,
+  `balanced_three_stack_realization`, `sheet_theorem`, `main_result`) a hand-written
+  PyLeanX proof whose steps are sentences; each step is Lean text with a sentence
+  (`pl.lean_prop(text, words=…)`) and is proved by citing the development's lemmas by
+  name. Lean **verified** 5 of 5 (Lean `v4.34.1`, axioms `propext`, `Classical.choice`,
+  `Quot.sound`); the conclusions equal the originals' as text. Core additions:
+  `words=` on `pl.lean_term`/`pl.lean_prop` (display only, never sent to Lean),
+  `pl.choose(…, proof=…)`, and a statement layout in `prose()` for worded statements.
+  Unit tests: 555 pass. Limits: Lean checks the Lean text of each step, not the sentence
+  or the reason printed beside it, which are my reading of the source; the proofs stop at
+  the development's own lemmas (three levels for box routing and alternating, two for
+  velocity detection, one for three stacks and sheets). Two proofs were rejected at first
+  (a name without its namespace and a rewrite in three stacks; a missing
+  `open scoped ContDiff` in alternating) and repaired.
 - **Rewriter**: about forty tactics as constructs, pattern matches, claims with arguments,
   proofs inside proofs to every depth. Navier–Stokes: 42,714 of 46,682 steps (91.5%), all
   9,729 theorems; Vlasov–Maxwell: 31,715 of 34,610 (91.6%), all 3,436 theorems. Every
@@ -369,60 +407,6 @@ explained; to investigate on an idle machine before claiming batch speedups).
 - Known limits: rewrites keep each step's own proof as Lean text (deeper levels are not
   rewritten); 32 statements are not expressible yet (structure-update syntax, instances on
   terms); rewrites of theorems outside the vendored modules (the main theorem and its two
-- **The proof explained (2026-12-03)**: `examples/navier_stokes_paper.ipynb` follows
-  `OAI.AlternatingNS.alternating` idea by idea. Each of its 11 rewritten proofs is a cell
-  that runs, then `theorem.verify(PROJECT)` and `theorem.prose(verified_proof)`: all 11
-  **verified** one by one (the whole notebook executed with `nbclient`, 0 errors; Lean
-  `v4.34.1`; axioms `propext`, `Classical.choice`, `Quot.sound`). `thm.prose` now
-  writes Lean tactic steps as sentences and shows Lean text unaltered (it printed
-  `U 0 x` as `U 0x`). Unit tests: 548 pass. Limits: the sentences are produced by fixed
-  rules from each tactic's text and are not checked; a step PyLeanX has no rule for is
-  shown as its Lean text; the notebook's explanations were not checked against the
-  preprints.
-- **The blow-up paper read (2026-12-03)**: `examples/navier_stokes_blowup.ipynb` reads
-  OpenAI's *Finite time blowup for Navier–Stokes* (165 pages; not the result of the Lean
-  development, and not formalized). Theorem 1.1 stated in PyLeanX and printed with
-  `pl.latex`; Lean **verified** that the statement is well formed (nothing more) and
-  **verified** eight short facts of the proof, 9 of 9 with the statement check (Lean
-  `v4.34.1`, axioms `propext`, `Classical.choice`, `Quot.sound`). SymPy recomputes the
-  main formulas; seven plots use a stand-in profile with `h = 0.1`. The notebook is written as a story for a PDE reader: the mechanism first (vortex, residual in an annulus, pulses fed by centrifugal instability and killed by shear tilting, the cone), then the proof step by step. Executed with
-  `nbclient`, 0 errors. Three defects found and fixed on the way: `pl.field_simp()` had
-  no import, `q ^ -h` was not parenthesized, `thm.prose()` garbled a cast after a
-  function call. Unit tests: 550 pass. Limits: the theorem itself, the existence of the
-  profiles and all the estimates are unchecked; the formal statement is my rendering of
-  the paper's; SymPy and Matplotlib are not dependencies of the package.
-- **The proof explained (2026-12-03)**: `examples/navier_stokes_paper.ipynb` follows
-  `OAI.AlternatingNS.alternating` idea by idea. Each of its 11 rewritten proofs is a cell
-  that runs, then `theorem.verify(PROJECT)` and `theorem.prose(verified_proof)`: all 11
-  **verified** one by one (the whole notebook executed with `nbclient`, 0 errors; Lean
-  `v4.34.1`; axioms `propext`, `Classical.choice`, `Quot.sound`). `thm.prose` now
-  writes Lean tactic steps as sentences and shows Lean text unaltered (it printed
-  `U 0 x` as `U 0x`). Unit tests: 548 pass. Limits: the sentences are produced by fixed
-  rules from each tactic's text and are not checked; a step PyLeanX has no rule for is
-  shown as its Lean text; the notebook's explanations were not checked against the
-  preprints.
-- **The blow-up paper read (2026-12-03)**: `examples/navier_stokes_blowup.ipynb` reads
-  OpenAI's *Finite time blowup for Navier–Stokes* (165 pages; not the result of the Lean
-  development, and not formalized). Theorem 1.1 stated in PyLeanX and printed with
-  `pl.latex`; Lean **verified** that the statement is well formed (nothing more) and
-  **verified** eight short facts of the proof, 9 of 9 with the statement check (Lean
-  `v4.34.1`, axioms `propext`, `Classical.choice`, `Quot.sound`). SymPy recomputes the
-  main formulas; six plots use a stand-in profile with `h = 0.1`. Executed with
-  `nbclient`, 0 errors. Three defects found and fixed on the way: `pl.field_simp()` had
-  no import, `q ^ -h` was not parenthesized, `thm.prose()` garbled a cast after a
-  function call. Unit tests: 550 pass. Limits: the theorem itself, the existence of the
-  profiles and all the estimates are unchecked; the formal statement is my rendering of
-  the paper's; SymPy and Matplotlib are not dependencies of the package.
-- **The proof explained (2026-12-03)**: `examples/navier_stokes_paper.ipynb` follows
-  `OAI.AlternatingNS.alternating` idea by idea. Each of its 11 rewritten proofs is a cell
-  that runs, then `theorem.verify(PROJECT)` and `theorem.prose(verified_proof)`: all 11
-  **verified** one by one (the whole notebook executed with `nbclient`, 0 errors; Lean
-  `v4.34.1`; axioms `propext`, `Classical.choice`, `Quot.sound`). `thm.prose` now
-  writes Lean tactic steps as sentences and shows Lean text unaltered (it printed
-  `U 0 x` as `U 0x`). Unit tests: 548 pass. Limits: the sentences are produced by fixed
-  rules from each tactic's text and are not checked; a step PyLeanX has no rule for is
-  shown as its Lean text; the notebook's explanations were not checked against the
-  preprints.
   halves) are not checked here (206 modules needed).
 
 ### Explaining whole developments (2026-11-21, second part)

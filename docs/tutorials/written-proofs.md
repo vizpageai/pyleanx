@@ -496,6 +496,35 @@ by Lean* only for a `verified` result. It is a view of the same steps Lean check
 printed step is a Lean step in `thm.to_lean()` with the same number (`step6_2` is 6.2),
 and `pl.explain(thm)` shows the goals before and after each one.
 
+## A written proof over a library PyLeanX has no vocabulary for
+
+The statements of a large Lean development are written in its own definitions. A proof
+about them can still be written as numbered sentences: give each statement as Lean text
+together with the sentence a reader should see.
+
+```py
+P = lambda text, words: pl.lean_prop(text, words=words)
+
+pl.choose([η], such_that=P("0 < η ∧ η < boxDataBound h k / 8 ∧ …",
+                           "0 < η < R/8 and the boxes enlarged by 2η are still pairwise disjoint"),
+          names="hη hηR hap hbp",
+          note="finitely many disjoint closed boxes are a positive distance apart (exists_rational_padding)",
+          proof=pl.exact(pl.lean_term("exists_rational_padding a b h k … ha hb …")))
+```
+
+```text
+3. Choose η such that 0 < η < R/8 and the boxes enlarged by 2η are still pairwise disjoint.
+   (finitely many disjoint closed boxes are a positive distance apart (exists_rational_padding))
+```
+
+Lean checks the text and the proof; the words and the note are what is printed, and
+nobody checks them, so they must say what the Lean text says. `proof=` on `pl.claim` and
+`pl.choose` gives the term or tactic that proves the step, in place of the gap filler.
+When a statement is given in words, `thm.prose` lists the hypotheses one per line, and
+does not repeat a long conclusion at the end of the proof.
+`examples/navier_stokes_main_theorems.ipynb` writes the five main theorems of a
+10,000-theorem development this way.
+
 ## Limits
 
 * The gap filler is standard automation, not a referee: a step a mathematician accepts may
