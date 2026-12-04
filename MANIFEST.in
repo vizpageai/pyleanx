@@ -3,5 +3,7 @@ graft tests
 graft examples
 graft docs
 prune tests/**/__pycache__
+prune **/.ipynb_checkpoints
 global-exclude *.py[cod] *.ipynb
-exclude examples/Untitled.ipynb
+# generated in a working copy (pyleanx blueprint …), megabytes each
+recursive-exclude examples *_explorer.html *_blueprint.md

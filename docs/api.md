@@ -136,6 +136,14 @@ theorems in one run) returns a `PinReport` (`pinned`, `steps`, `skipped`, `trace
 `to_dict()`); the pins are in `thm.pins` and in `thm.canonical()`. A pinned theorem is
 checked with the recorded alternatives only; `verify()` is still what verifies it.
 
+Pins can be kept between sessions: `pl.pins.check_and_pin(theorems, project=None, *,
+store=None, fast=True, timeout=None)` applies the pins stored in `store`, checks with a
+search only where a step has no pin, checks a theorem rejected with pins once more without
+them, and stores the result. `pl.pins.store_path(project, script)` is the file the command
+line uses (`<project>/.pyleanx/pins/`); `load_pins(theorems, path)`,
+`save_pins(theorems, path)` and `searched(thm)` (tag → alternatives, no Lean) are the parts.
+`pl.pin(theorems, keep=True)` searches only the steps without a pin.
+
 `check` runs the same Lean source with the same audit and policy as `verify_all`; its results
 have `backend="repl"` and are not cached. At most two import environments are kept per
 process (`pyleanx.backend.repl_check.MAX_IMPORT_SETS`); the process is stopped at exit.
@@ -527,6 +535,8 @@ pyleanx show-lean SCRIPT [--project P] [--mathlib-imports] [--unicode-types]
 pyleanx compile SCRIPT [-o OUT.lean]
 pyleanx check SCRIPT [--json] [--include-source] [--no-cache] [--timeout S] [--allow-raw-tactics]
 pyleanx check SCRIPT --watch     # re-check on every save, Lean kept loaded
+pyleanx check SCRIPT --pins      # verify with the stored pins (no search where one is stored)
+pyleanx pin SCRIPT [--fast] [--clear] [--json]   # search once; store what closed each step
 pyleanx new FILE                 # a template written proof to start from
 pyleanx sanity SCRIPT            # try every step on random numbers (no Lean)
 pyleanx facts WORDS...           # find citable facts (installed domain packages too)

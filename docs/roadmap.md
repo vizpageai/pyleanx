@@ -399,6 +399,17 @@ explained; to investigate on an idle machine before claiming batch speedups).
   repeated block keeps every alternative it used; pins are keyed by the text of a
   step's alternatives, so upgrading PyLeanX's rules invalidates them (the step then
   searches in full again).
+- **Stored pins (2026-12-04)**: pins kept between sessions in
+  `<lean project>/.pyleanx/pins/<script>-<hash>.json` (`pl.pins.check_and_pin`,
+  `load_pins`, `save_pins`, `store_path`, `searched`; `pl.pin(..., keep=True)` searches
+  only the steps without a pin). `pyleanx check --watch` uses the store when it runs the
+  real checker; new `pyleanx pin SCRIPT [--fast] [--clear] [--json]` and
+  `pyleanx check SCRIPT --pins`. A theorem rejected while it had stored pins is checked
+  once more without them. Status: 568 unit tests pass (Lean replaced by a fake checker
+  for the store, the round and the command); ruff, mypy, strict mkdocs clean. **Not yet
+  run with real Lean**: `tests/integration/test_pins_lean.py::test_stored_pins_are_used_by_the_next_session`
+  is written and waits for the integration run in progress. Also: the sdist no longer
+  ships notebook checkpoints and generated explorer pages (8 MB → 0.8 MB, `MANIFEST.in`).
 - **Rewriter**: about forty tactics as constructs, pattern matches, claims with arguments,
   proofs inside proofs to every depth. Navier–Stokes: 42,714 of 46,682 steps (91.5%), all
   9,729 theorems; Vlasov–Maxwell: 31,715 of 34,610 (91.6%), all 3,436 theorems. Every

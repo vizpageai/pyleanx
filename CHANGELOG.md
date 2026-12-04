@@ -24,6 +24,14 @@ of every theorem of the 296 modules they need, 4,070 of 4,070
   check in a fresh process from 18.7 s to 15.6 s (loading the imports dominates there).
   The pinning run is not a verification; `verify()` checks the pinned proof as usual, and
   a pin that no longer fits makes Lean reject the step.
+- Pins that outlive the session. `pyleanx check SCRIPT --watch` stores what each search
+  found in the Lean project (`.pyleanx/pins/`), so after a save only the steps that
+  changed search, and the next session starts from the stored answers.
+  `pyleanx pin SCRIPT [--fast] [--clear] [--json]` searches once and stores the result;
+  `pyleanx check SCRIPT --pins` verifies with the stored pins (a theorem rejected with
+  them is verified again without). In Python: `pl.pins.check_and_pin`, `load_pins`,
+  `save_pins`, `store_path`, `searched`, and `pl.pin(..., keep=True)` (steps that have a
+  pin are not searched again).
 - `examples/navier_stokes_main_theorems.ipynb`: a readable proof of each of the five
   declared main theorems of OpenAI's forced Navier–Stokes development, written by hand in
   PyLeanX. The steps print as numbered sentences; each is Lean text proved by citing the
@@ -390,7 +398,9 @@ against the pinned Lean. The extension interface is **beta** (see
   benchmark proofs, 28 are now tried on samples (18 before), with no finding on any of them.
 
 ### Changed
-- The citable-fact catalogues (theorem bank indexing, the agent's import table) come from the
+-- The source distribution no longer contains notebook checkpoints and generated explorer
+  pages (8 MB → 0.8 MB).
+ The citable-fact catalogues (theorem bank indexing, the agent's import table) come from the
   domain registry: the `realvar` and `hilbert` packs are included now, and so is an
   installed domain package once imported. Existing catalogue keys are unchanged.
 - Proofs cite facts by name (`because=[geo.sss, "h"]`); the examples, tutorials and README

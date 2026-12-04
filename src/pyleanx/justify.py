@@ -249,8 +249,9 @@ _TRACED: contextvars.ContextVar[dict[str, dict[str, list[str]]] | None] = \
 
 @contextmanager
 def tracing_pins() -> Iterator[dict[str, dict[str, list[str]]]]:
-    """Within the block, theorems are rendered for a tracing run (pins are ignored); the
-    dict collects, per theorem, each step's tag and alternatives."""
+    """Within the block, theorems are rendered for a tracing run (a step that has a pin
+    keeps it; the others report what closes them); the dict collects, per theorem, each
+    step's tag and alternatives."""
     found: dict[str, dict[str, list[str]]] = {}
     t1, t2 = _TRACE.set(True), _TRACED.set(found)
     try:
@@ -302,20 +303,24 @@ def pinned(alts: list[str]) -> list[str]:
             continue
         sub = f"{tag}/{j}"
         state.seen[sub] = alts[:k]
-        if state.trace:
+        kept = [alts[i] for i in state.pins.get(sub, ()) if 0 <= i < k]
+        if kept:
+            new = kept[0] if len(kept) == 1 else "first | " + " | ".join(kept)
+        elif state.trace:
             new = "first | " + " | ".join(
                 f'({a}; trace "{PIN_MARK} {sub} {i}")' for i, a in enumerate(alts[:k]))
         else:
-            kept = [alts[i] for i in state.pins.get(sub, ()) if 0 <= i < k]
-            new = inner if not kept else kept[0] if len(kept) == 1 else \
-                "first | " + " | ".join(kept)
+            new = inner
         shown[j] = alts[j].replace(inner + ")", new + ")")
-    if state.trace:
-        return first([f'({a}; trace "{PIN_MARK} {tag} {i}")' for i, a in enumerate(shown)])
+    # a step that is already pinned stays pinned in a tracing run (only new steps search)
     chosen = [shown[i] for i in state.pins.get(tag, ()) if 0 <= i < len(alts)]
     if len(chosen) == 1:
         return [chosen[0]]
-    return first(chosen or alts)
+    if chosen:
+        return first(chosen)
+    if state.trace:
+        return first([f'({a}; trace "{PIN_MARK} {tag} {i}")' for i, a in enumerate(shown)])
+    return first(alts)
 
 
 def _core_length(alts: list[str]) -> int:

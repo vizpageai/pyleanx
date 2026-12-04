@@ -77,11 +77,28 @@ What a pin is and is not:
 
 * The pinning run is not the verification: `thm.verify()` checks the pinned proof, with
   the axiom audit, as for any theorem. Pins are part of the theorem's canonical form.
-* A pin cannot make Lean accept anything else. A step is recognised by the text of its
-  alternatives, so a pin does not apply to a step you changed; a pin that no longer closes
-  its step makes Lean reject the proof. `thm.unpin()` returns to the full search;
-  `thm.prove(...)` drops the pins.
+* A pin cannot make Lean accept anything else. A step is recognised by its alternatives
+  (they depend on what the step cites), so a pin does not apply to a step that cites
+  something else. A pin that does not close its step makes Lean reject the proof;
+  `thm.unpin()` returns to the full search, and `thm.prove(...)` drops the pins.
 * A step with an explicit proof (`proof=pl.ring()`) is not searched and has nothing to pin.
+
+### Pins that outlive the session
+
+`pyleanx check my_proof.py --watch` does this by itself: what each search found is kept in
+the Lean project (`.pyleanx/pins/`), so after a save only the steps you changed search,
+and the next session starts with the answers of the last one. From the command line:
+
+```bash
+pyleanx pin my_proof.py            # search once and store what was found (--fast: kept process)
+pyleanx check my_proof.py --pins   # verify, each step with what was found
+pyleanx pin my_proof.py --clear    # forget
+```
+
+In Python the same round is `pl.pins.check_and_pin(theorems, store=path)`, and
+`pl.pins.save_pins` / `pl.pins.load_pins` read and write the file. A stored pin that does
+not fit any more costs one more Lean run for that theorem (it is checked again without
+pins), never the proof.
 
 ## Catch a wrong step before Lean: `thm.sanity_check()`
 

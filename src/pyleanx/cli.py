@@ -293,6 +293,7 @@ def watch(script: str, project: LeanProject, *, poll: float = 0.5,
     """
     import time
 
+    remember = check is None   # the real checker: keep what each search found (pins)
     if check is None:
         from .backend.repl_check import check_all as check
     path = Path(script)
@@ -324,12 +325,23 @@ def watch(script: str, project: LeanProject, *, poll: float = 0.5,
                 if not report.ok:
                     print(f"{t.name}: {report}", flush=True)
             t0 = time.monotonic()
-            results = check(thms, project=project)  # type: ignore[operator]
+            searched = ""
+            if remember:
+                # steps whose search already has an answer (this session or an earlier
+                # one) are checked with it; only new or changed steps search
+                from .pins import check_and_pin, store_path
+
+                reports = check_and_pin(thms, project, store=store_path(project, script))
+                results = [r.trace_result for r in reports if r.trace_result is not None]
+                n_new = sum(len(r.steps) for r in reports)
+                searched = f" ({n_new} steps searched)"
+            else:
+                results = check(thms, project=project)  # type: ignore[operator]
             for t, r in zip(thms, results, strict=True):
                 print(t.prose(r), flush=True)
             n_ok = sum(r.verified for r in results)
-            print(f"{n_ok}/{len(results)} accepted by Lean in {time.monotonic() - t0:.0f}s; "
-                  "waiting for changes (Ctrl-C to stop)", flush=True)
+            print(f"{n_ok}/{len(results)} accepted by Lean in {time.monotonic() - t0:.0f}s"
+                  f"{searched}; waiting for changes (Ctrl-C to stop)", flush=True)
     except KeyboardInterrupt:
         pass
     return 0
@@ -344,7 +356,19 @@ def cmd_check(args: argparse.Namespace) -> int:
             raise PyLeanXError("--watch prints proofs as text; it cannot be combined with --json")
         return watch(args.script, proj)
     thms = load_theorems(args.script)
+    if args.pins:
+        from .pins import load_pins, store_path
+
+        load_pins(thms, store_path(proj, args.script))
     results = verify_all(thms, project=proj, use_cache=not args.no_cache)
+    stale = [t for t, r in zip(thms, results, strict=True) if t.pins and not r.verified]
+    if stale:  # a stored pin may be out of date: those theorems are verified without pins
+        for t in stale:
+            t.unpin()
+        again = dict(zip([t.name for t in stale],
+                         verify_all(stale, project=proj, use_cache=not args.no_cache),
+                         strict=True))
+        results = [again.get(r.theorem, r) for r in results]
     if args.json:
         payload = [r.to_dict() for r in results]
         if not args.include_source:
@@ -357,6 +381,30 @@ def cmd_check(args: argparse.Namespace) -> int:
         n_ok = sum(r.verified for r in results)
         print(f"{n_ok}/{len(results)} verified")
     return 0 if results and all(r.verified for r in results) else 1
+
+
+def cmd_pin(args: argparse.Namespace) -> int:
+    """Search once: record what closed each automatic step, and store it for later runs."""
+    from .pins import check_and_pin, store_path
+
+    proj = _project_from(args)
+    thms = load_theorems(args.script)
+    store = store_path(proj, args.script)
+    if args.clear:
+        store.unlink(missing_ok=True)
+        print(f"removed {store}")
+        return 0
+    reports = check_and_pin(thms, proj, store=store, fast=args.fast, timeout=args.timeout)
+    if args.json:
+        print(json.dumps([r.to_dict() for r in reports], ensure_ascii=False, indent=2))
+    else:
+        for r in reports:
+            print(r)
+        n = sum(len(t.pins) for t in thms)
+        print(f"{sum(r.pinned for r in reports)}/{len(reports)} accepted by Lean; {n} pins in "
+              f"{store}\nThis was a search, not the verification: run "
+              f"`pyleanx check {args.script} --pins`.")
+    return 0 if reports and all(r.pinned for r in reports) else 1
 
 
 # ------------------------------------------------------------------------------ cache
@@ -790,7 +838,20 @@ def build_parser() -> argparse.ArgumentParser:
             s.add_argument("--watch", action="store_true",
                            help="re-check every time the script is saved, keeping Lean "
                                 "loaded (seconds per check after the first)")
+            s.add_argument("--pins", action="store_true",
+                           help="check each automatic step with what `pyleanx pin` or "
+                                "--watch found for it, instead of searching again")
         s.set_defaults(func=func)
+
+    s = sub.add_parser("pin", help="search once: record what closes each automatic step "
+                                   "of a (trusted) script's theorems")
+    s.add_argument("script")
+    s.add_argument("--project")
+    s.add_argument("--fast", action="store_true", help="use the persistent Lean REPL")
+    s.add_argument("--timeout", type=float)
+    s.add_argument("--json", action="store_true")
+    s.add_argument("--clear", action="store_true", help="forget the stored pins")
+    s.set_defaults(func=cmd_pin)
 
     s = sub.add_parser("new", help="write a template script with a written proof")
     s.add_argument("file")

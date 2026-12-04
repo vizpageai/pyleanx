@@ -25,6 +25,7 @@ from __future__ import annotations
 import re
 from collections.abc import Sequence
 from dataclasses import dataclass, field
+from pathlib import Path
 from typing import TYPE_CHECKING, Any
 
 from .justify import PIN_MARK, tracing_pins
@@ -108,17 +109,21 @@ def pins_from(result: VerificationResult,
 
 
 def pin(theorems: Sequence[Theorem], project: LeanProject | str | None = None, *,
-        fast: bool = False, timeout: float | None = None) -> list[PinReport]:
+        fast: bool = False, timeout: float | None = None,
+        keep: bool = False) -> list[PinReport]:
     """Pin the searched steps of ``theorems`` with one tracing Lean run (see the module).
 
     Theorems Lean accepts are pinned; the others are left without pins and their report
-    carries Lean's diagnostics. ``fast=True`` runs in the persistent REPL.
+    carries Lean's diagnostics. ``fast=True`` runs in the persistent REPL. With
+    ``keep=True`` the steps that already have a pin keep it and are not searched again:
+    only new or changed steps search (the report lists those).
     """
     from .backend.interface import get_checker
 
     theorems = list(theorems)
-    for t in theorems:
-        t.pins = {}
+    if not keep:
+        for t in theorems:
+            t.pins = {}
     with tracing_pins() as traced:
         if fast:
             results = get_checker("repl")(theorems, project=project, timeout=timeout)
@@ -128,9 +133,116 @@ def pin(theorems: Sequence[Theorem], project: LeanProject | str | None = None, *
     reports = []
     for thm, res in zip(theorems, results, strict=True):
         if not res.verified:
+            thm.pins = {}
             reports.append(PinReport(thm.name, False, trace_result=res))
             continue
-        pins, steps = pins_from(res, traced.get(thm.name, {}))
-        thm.pins = pins
+        seen = traced.get(thm.name, {})
+        pins, steps = pins_from(res, seen)
+        # pins for steps the proof no longer has are dropped
+        thm.pins = {**{t: ix for t, ix in thm.pins.items() if t in seen}, **pins}
         reports.append(PinReport(thm.name, True, steps, res))
+    return reports
+
+
+def searched(theorem: Theorem) -> dict[str, list[str]]:
+    """The searched steps of ``theorem``: tag -> alternatives (no Lean; the theorem's
+    pins are not changed). A tag with ``/`` is a search repeated inside a step."""
+    from .render.lean import render_module
+
+    if theorem.proof is None:
+        return {}
+    with tracing_pins() as traced:
+        render_module([theorem], audit=False)
+    return traced.get(theorem.name, {})
+
+
+# --- a store of pins, so that a search made once is not repeated in the next session ---
+
+STORE_VERSION = 1
+
+
+def store_path(project: LeanProject | str | None, script: str | Path) -> Path:
+    """Where the pins of the theorems of ``script`` are kept: in the Lean project's
+    ``.pyleanx/pins`` directory, one JSON file per script."""
+    import hashlib
+
+    from .project import find_project
+
+    proj = find_project(project)
+    script = Path(script).resolve()
+    digest = hashlib.sha256(str(script).encode()).hexdigest()[:8]
+    return Path(proj.path) / ".pyleanx" / "pins" / f"{script.stem}-{digest}.json"
+
+
+def load_pins(theorems: Sequence[Theorem], path: str | Path) -> int:
+    """Give each theorem the pins stored for its name in ``path`` (those that fit its
+    present steps). Returns how many steps got a pin. A missing or unreadable file gives
+    none: pins are an optimisation, never needed."""
+    import json
+
+    try:
+        data = json.loads(Path(path).read_text(encoding="utf-8"))
+        stored = data["theorems"] if data.get("version") == STORE_VERSION else {}
+    except (OSError, ValueError, KeyError, AttributeError):
+        return 0
+    n = 0
+    for thm in theorems:
+        have = stored.get(thm.name)
+        if not isinstance(have, dict):
+            continue
+        steps = searched(thm)
+        try:
+            pins = {str(t): tuple(int(i) for i in ix) for t, ix in have.items()
+                    if t in steps and all(0 <= int(i) < len(steps[t]) for i in ix)}
+        except (TypeError, ValueError):
+            continue
+        thm.pins = pins
+        n += len(pins)
+    return n
+
+
+def save_pins(theorems: Sequence[Theorem], path: str | Path) -> None:
+    """Write the pins of ``theorems`` to ``path`` (other theorems' entries are kept)."""
+    import json
+
+    path = Path(path)
+    try:
+        data = json.loads(path.read_text(encoding="utf-8"))
+        stored = dict(data["theorems"]) if data.get("version") == STORE_VERSION else {}
+    except (OSError, ValueError, KeyError, AttributeError):
+        stored = {}
+    for thm in theorems:
+        if thm.pins:
+            stored[thm.name] = {t: list(ix) for t, ix in sorted(thm.pins.items())}
+        else:
+            stored.pop(thm.name, None)
+    path.parent.mkdir(parents=True, exist_ok=True)
+    path.write_text(json.dumps({"version": STORE_VERSION, "theorems": stored}, indent=1,
+                               sort_keys=True, ensure_ascii=False) + "\n", encoding="utf-8")
+
+
+def check_and_pin(theorems: Sequence[Theorem], project: LeanProject | str | None = None, *,
+                  store: str | Path | None = None, fast: bool = True,
+                  timeout: float | None = None) -> list[PinReport]:
+    """One round of "check, and remember what was found".
+
+    The stored pins are applied, and Lean checks the theorems in a tracing run in which
+    only the steps without a pin search. A theorem rejected while it had pins is checked
+    once more without them (a pin may be out of date), so pins never cost a proof. The
+    pins of the accepted theorems are stored. ``report.trace_result`` is Lean's result for
+    each theorem in this run; it is a check of the proof, not its recorded verification.
+    """
+    theorems = list(theorems)
+    if store is not None:
+        load_pins(theorems, store)
+    had = {t.name for t in theorems if t.pins}
+    reports = pin(theorems, project, fast=fast, timeout=timeout, keep=True)
+    stale = [t for t, r in zip(theorems, reports, strict=True)
+             if not r.pinned and t.name in had]
+    if stale:
+        again = dict(zip([t.name for t in stale],
+                         pin(stale, project, fast=fast, timeout=timeout), strict=True))
+        reports = [again.get(r.theorem, r) for r in reports]
+    if store is not None:
+        save_pins(theorems, store)
     return reports

@@ -144,3 +144,123 @@ def test_report_of_a_rejected_proof() -> None:
                                 [Diagnostic("error", "linarith failed", 5, 2)])
     text = str(PinReport("t", False, trace_result=result))
     assert "not pinned" in text and "linarith failed" in text
+
+
+# --- the store, and "check and remember" (Lean replaced by a fake checker) ----------------
+
+def _fake_lean(monkeypatch, *, reject_pinned: bool = False) -> list[int]:
+    """A checker that accepts everything and lets alternative 1 of each traced search
+    report itself. Returns the list of how many searches each run traced."""
+    import re
+
+    from pyleanx.backend import interface
+
+    traced_per_run: list[int] = []
+
+    def checker(theorems, project=None, **_):
+        out, total = [], 0
+        for t in theorems:
+            source = t.to_lean()
+            tags = list(dict.fromkeys(re.findall(PIN_MARK + r" (\S+) \d+", source)))
+            total += len(tags)
+            if reject_pinned and t.pins:
+                out.append(VerificationResult(t.name, Status.REJECTED,
+                                              [Diagnostic("error", "stale pin", 1, 1)]))
+                continue
+            diags = [Diagnostic("information", f"{PIN_MARK} {tag} 1", 5, 2,
+                                span_label="step") for tag in tags]
+            out.append(VerificationResult(t.name, Status.VERIFIED, diags, axioms=("propext",)))
+        traced_per_run.append(total)
+        return out
+
+    monkeypatch.setattr(interface, "get_checker", lambda name: checker)
+    return traced_per_run
+
+
+def test_store_round_trip_and_pins_that_do_not_fit(tmp_path) -> None:
+    from pyleanx.pins import load_pins, save_pins, searched
+
+    thm = _thm()
+    steps = searched(thm)
+    assert thm.pins == {} and len(_steps(steps)) == 2
+    tag = next(iter(steps))
+    thm.pins = {tag: (1,)}
+    path = tmp_path / "deep" / "pins.json"
+    save_pins([thm], path)
+    fresh = _thm()
+    assert load_pins([fresh], path) == 1 and fresh.pins == {tag: (1,)}
+    # a pin for a step the proof does not have, or an index out of range, is not loaded
+    import json
+
+    path.write_text(json.dumps({"version": 1, "theorems": {
+        "two_steps": {"gone.0": [0], tag: [9999]}}}), encoding="utf-8")
+    other = _thm()
+    assert load_pins([other], path) == 0 and other.pins == {}
+    path.write_text("not json", encoding="utf-8")
+    assert load_pins([_thm()], path) == 0
+    assert load_pins([_thm()], tmp_path / "missing.json") == 0
+    # saving a theorem without pins removes its entry
+    save_pins([thm], path)
+    thm.unpin()
+    save_pins([thm], path)
+    assert load_pins([_thm()], path) == 0
+
+
+def test_check_and_pin_searches_a_step_only_once(tmp_path, monkeypatch) -> None:
+    from pyleanx.pins import check_and_pin
+
+    runs = _fake_lean(monkeypatch)
+    store = tmp_path / "pins.json"
+    first = check_and_pin([_thm()], store=store)
+    assert first[0].pinned and len(first[0].steps) == runs[0] > 0
+    # a new session: the same proof, loaded again
+    again = _thm()
+    second = check_and_pin([again], store=store)
+    assert second[0].pinned and second[0].steps == [] and runs[1] == 0
+    assert again.pins and PIN_MARK not in again.to_lean()
+    # a step that cites something else has other alternatives: only that step searches
+    a, b = pl.symbols("a b", pl.Real)
+    edited = pl.Theorem(
+        "two_steps", [a, b], assumptions={"ha": a >= 0, "hb": b >= 0},
+        conclusion=a * b >= 0,
+        proof=pl.proof(pl.claim(a + 1 >= 0, because=["ha"], name="hs"),
+                       pl.conclude(because=["ha", "hb"])))
+    third = check_and_pin([edited], store=store)
+    assert third[0].pinned and 0 < runs[2] < runs[0]
+
+
+def test_a_stale_pin_costs_a_second_run_not_the_proof(tmp_path, monkeypatch) -> None:
+    from pyleanx.pins import check_and_pin, save_pins, searched
+
+    thm = _thm()
+    thm.pins = {next(iter(searched(thm))): (0,)}
+    store = tmp_path / "pins.json"
+    save_pins([thm], store)
+    runs = _fake_lean(monkeypatch, reject_pinned=True)
+    fresh = _thm()
+    reports = check_and_pin([fresh], store=store)
+    assert len(runs) == 2 and reports[0].pinned and fresh.pins
+
+
+def test_command_line_pin_stores_and_clears(tmp_path, monkeypatch, capsys) -> None:
+    from pyleanx import pins
+    from pyleanx.cli import main
+
+    script = tmp_path / "proof.py"
+    script.write_text(
+        "import pyleanx as pl\n"
+        "a, b = pl.symbols('a b', pl.Real)\n"
+        "THEOREMS = [pl.Theorem('two_steps', [a, b], assumptions={'ha': a >= 0, 'hb': b >= 0},\n"
+        "    conclusion=a * b >= 0,\n"
+        "    proof=pl.proof(pl.claim(a + b >= 0, because=['ha', 'hb'], name='hs'),\n"
+        "                   pl.conclude(because=['ha', 'hb'])))]\n",
+        encoding="utf-8")
+    store = tmp_path / "store" / "pins.json"
+    monkeypatch.setattr(pins, "store_path", lambda project, script: store)
+    runs = _fake_lean(monkeypatch)
+    assert main(["pin", str(script)]) == 0
+    out = capsys.readouterr().out
+    assert "1/1 accepted by Lean" in out and "not the verification" in out
+    assert store.exists() and runs[0] > 0
+    assert main(["pin", str(script)]) == 0 and runs[1] == 0      # nothing left to search
+    assert main(["pin", str(script), "--clear"]) == 0 and not store.exists()
