@@ -7,6 +7,8 @@ see [docs/stability.md](docs/stability.md)).
 
 ## [Unreleased]
 
+## [0.3.0] - 2026-12-07
+
 Explaining whole Lean developments, and connecting them to their paper and to PyLeanX.
 
 Checked on OpenAI's forced Navier–Stokes development: Lean verified the PyLeanX rewrite and

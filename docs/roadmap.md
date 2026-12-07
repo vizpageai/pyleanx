@@ -406,10 +406,23 @@ explained; to investigate on an idle machine before claiming batch speedups).
   real checker; new `pyleanx pin SCRIPT [--fast] [--clear] [--json]` and
   `pyleanx check SCRIPT --pins`. A theorem rejected while it had stored pins is checked
   once more without them. Status: 568 unit tests pass (Lean replaced by a fake checker
-  for the store, the round and the command); ruff, mypy, strict mkdocs clean. **Not yet
-  run with real Lean**: `tests/integration/test_pins_lean.py::test_stored_pins_are_used_by_the_next_session`
-  is written and waits for the integration run in progress. Also: the sdist no longer
+  for the store, the round and the command); ruff, mypy, strict mkdocs clean. Real Lean
+  (2026-12-07): `tests/integration/test_pins_lean.py`, 2 passed locally (787 s on a
+  machine short of memory), including `test_stored_pins_are_used_by_the_next_session`. Also: the sdist no longer
   ships notebook checkpoints and generated explorer pages (8 MB → 0.8 MB, `MANIFEST.in`).
+- **Release preparation: 0.3.0 (2026-12-07)**. Version 0.3.0 in `pyleanx.__version__`,
+  `CITATION.cff`, the README and a dated changelog section. Gate: GitHub CI run
+  47883559998 on commit `aaa68ac` (the last commit before the version bump) succeeded
+  in all 14 jobs: lint + types, unit tests on Linux/macOS/Windows with Python
+  3.11–3.13, **lean (integration)**, **lean (examples)**, **lean (benchmark)**, build +
+  clean install. Locally the integration suite could not finish (runs stopped for low
+  memory; 75 of 85 passed across runs, 2 slow tests skipped, and one failure of
+  `test_written_proofs_verify_and_bad_ones_are_rejected` whose message was lost when
+  the run was stopped; the same test passed in CI). Local build without network:
+  `pyleanx-0.3.0.tar.gz` (789 KB) and wheel (454 KB); `twine check --strict` passed on
+  the sdist; 593 unit tests pass with sympy/scipy available. Pins are labelled beta in
+  `docs/stability.md`. Left to the maintainer: push this commit and wait for CI, the
+  PyPI trusted-publisher setup of `docs/releasing.md`, tag `v0.3.0` and push the tag.
 - **Rewriter**: about forty tactics as constructs, pattern matches, claims with arguments,
   proofs inside proofs to every depth. Navier–Stokes: 42,714 of 46,682 steps (91.5%), all
   9,729 theorems; Vlasov–Maxwell: 31,715 of 34,610 (91.6%), all 3,436 theorems. Every

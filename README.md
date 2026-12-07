@@ -45,7 +45,7 @@ theorem square_identity (x y : Real) :
 #print axioms square_identity
 ```
 
-> **Status: alpha (0.2.0).** The Python API, Lean code generation, verification with axiom
+> **Status: alpha (0.3.0).** The Python API, Lean code generation, verification with axiom
 > audit, written proofs and the core (derivation graph, justification rules, certifiers, the
 > extension interface for domain packages) are implemented and tested against real Lean.
 > See [docs/roadmap.md](docs/roadmap.md) for test evidence and known limitations. The API may
