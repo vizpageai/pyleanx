@@ -56,6 +56,13 @@ Public features carry one of two labels:
   the JSON of a blueprint may change. What does not change: a rewrite is reported verified
   only when Lean accepted it with the usual axiom audit.
 
+- **beta** in 0.3, pins: `Theorem.pin` / `pl.pin`, `thm.pins`, `PinReport`, the functions
+  of `pyleanx.pins`, `pyleanx pin` and `pyleanx check --pins`. The tags that identify a
+  searched step, the format of the stored file (`.pyleanx/pins/`) and the wording of the
+  report may change; a release that changes the alternatives of a step makes its old pins
+  not apply (the step searches again). What does not change: a pin only selects among
+  alternatives Lean then checks, and `verify()` with the axiom audit is what verifies.
+
 Which alternatives the gap filler tries, and in which order, and which certificates the
 certifiers propose, is not part of the API: a later release may close more steps (never
 fewer is the aim, and the benchmarks measure it), and Lean checks whatever it produces.
